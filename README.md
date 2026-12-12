@@ -172,6 +172,11 @@ Para o pessoal jogar de casa, hospede o servidor em um serviço que rode Node.js
   sem isso, os cadastros e as fases somem quando o servidor reinicia.
 - O fuso horário das fases é `America/Sao_Paulo` (mude com a variável `GAME_TZ`).
 
+**No Render:** o arquivo `render.yaml` já deixa tudo pronto (plano Starter, disco de 1 GB em `/var/data`).
+No painel do Render: *New → Blueprint* → escolha o repositório do GitHub. Depois, no Google Cloud
+(*Credenciais → seu Client ID → Origens JavaScript autorizadas*), adicione o endereço `https://….onrender.com`.
+O plano gratuito não serve: ele dorme após 15 minutos e apaga os dados a cada reinício.
+
 ## Conversa por voz (quem senta junto)
 
 Quem senta no mesmo banco da praça, no mesmo sofá ou à mesma mesa (cadeiras encostadas na mesa) vê o botão
