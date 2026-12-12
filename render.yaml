@@ -1,0 +1,25 @@
+# Configuração do Render (Blueprint): Dashboard → New → Blueprint → escolha este repositório.
+services:
+  - type: web
+    name: jornada-de-oracao
+    runtime: node
+    plan: starter            # plano pago: não dorme e permite disco persistente
+    region: virginia
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/config
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATA_DIR
+        value: /var/data      # onde fica o db.json (no disco persistente abaixo)
+      - key: GAME_TZ
+        value: America/Sao_Paulo
+      - key: GOOGLE_CLIENT_ID
+        value: 650162539408-6rhclphubp95h77kpnh5jlfj5ghnjng2.apps.googleusercontent.com
+      - key: ANTHROPIC_API_KEY  # opcional: quiz gerado por IA. Deixe em branco para o quiz automático
+        sync: false
+    disk:
+      name: dados
+      mountPath: /var/data
+      sizeGB: 1

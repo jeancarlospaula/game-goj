@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#3b2414">
+  <title>Jornada de Oração</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%233b2414'/><rect x='7' y='2' width='2' height='12' fill='%23f2c94c'/><rect x='4' y='5' width='8' height='2' fill='%23f2c94c'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="ui" hidden>
+    <div id="hud" title="Abrir o Quadro das Fases"></div>
+
+    <div id="topright">
+      <span id="clock" title="Horário do grupo"></span>
+      <span id="where"></span>
+      <span id="online"></span>
+      <button id="btn-perfil" title="Meu caminho">👤</button>
+      <button id="btn-quadro" title="Quadro das Fases">📋</button>
+      <button id="btn-avatar" title="Meu personagem">🎨</button>
+      <button id="btn-help" title="Como jogar">❓</button>
+      <button id="btn-logout" title="Sair">🚪</button>
+    </div>
+
+    <button id="action" hidden></button>
+    <button id="resposta" hidden></button>
+
+    <div id="voz" hidden></div>
+
+    <div id="chat">
+      <button id="chattoggle" title="Conversa">💬</button>
+      <div id="chatlog"></div>
+      <form id="chatform" autocomplete="off">
+        <input id="chatinput" maxlength="200" placeholder="Enter para conversar…">
+      </form>
+    </div>
+  </div>
+
+  <div id="bubbles"></div>
+  <div id="missa-banner" hidden></div>
+  <div id="toasts"></div>
+  <div id="login" hidden></div>
+  <div id="modal" hidden></div>
+  <div id="offline" hidden><span id="offline-msg">Reconectando…</span><button id="offline-btn" hidden>Jogar nesta janela</button></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

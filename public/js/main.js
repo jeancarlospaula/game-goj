@@ -1,0 +1,1333 @@
+// Jornada de Oração: cliente
+import { TILE, W, H, MAP, AREAS, INTERACT, GARDEN_SLOTS, LOTS, tileAt, isWalkable, areaAt, lotAt, isSeat, seatFacing } from './map.js';
+import { renderMap, charSheet, npcSheet, drawGardenFlower, drawLot, SHIRTS } from './art.js';
+import { missaNoMomento, roteiro, atoresNoMomento, faseAtual, momentosDaMissa } from './missa.js';
+import { tempoLiturgico } from './calendario.js';
+import { lotLiberado } from './map.js';
+import { drawPresepio, drawCoroaAdvento, drawCirio, drawVeuRoxo, drawFloresMaria, drawBandeirinhas, drawBarraca, drawLuzesNatal } from './art.js';
+import { BUILDINGS, DECORACOES, ACESSORIOS } from './city.js';
+import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
+import { renderInterior } from './art.js';
+import * as UI from './ui.js';
+import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
+
+const { $, h } = UI;
+const STEP_MS = 170;
+const DIRS = [[0, 1], [-1, 0], [1, 0], [0, -1]]; // baixo, esquerda, direita, cima (também é a direção do sprite)
+const DIAG = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+const DIRS8 = [...DIRS, ...DIAG];
+// para onde o sprite olha ao andar (dx, dy): na diagonal, vira para o lado
+const facingOf = (dx, dy) => (dx < 0 ? 1 : dx > 0 ? 2 : dy < 0 ? 3 : 0);
+// pode ir de (x,y) para (x+dx,y+dy)? Na diagonal, os dois vizinhos precisam estar livres (não corta quina)
+// Só interage com algo do mesmo ambiente (ex.: o mural do Salão só de dentro do Salão, nunca através da parede)
+const sameArea = (ax, ay, bx, by) => C.area(ax, ay) === C.area(bx, by);
+const canStep = (x, y, dx, dy) => C.walk(x + dx, y + dy) && (!dx || !dy || (C.walk(x + dx, y) && C.walk(x, y + dy)));
+
+// ------------------------------------------------------------------ cenas: a cidade e os interiores das construções
+const CIDADE = { id: 'cidade', w: W, h: H, tile: tileAt, walk: isWalkable, seat: isSeat, seatFacing, area: (x, y) => areaAt(x, y).id };
+let C = CIDADE;                       // cena onde o jogador local está
+const cenasInteriores = new Map();
+function cenaDe(id) {
+  if (!id || id === 'cidade') return CIDADE;
+  const lotId = loteDaCena(id);
+  const b = (CIDADE_COMPLETA ? predios() : app.state?.buildings)?.[lotId];
+  const pl = b?.done && planta(b.type, b.moveis);
+  if (!pl) return cenasInteriores.get(id) || CIDADE;
+  const antiga = cenasInteriores.get(id);
+  if (antiga && antiga.chave === pl.chave) return antiga;   // mesma mobília: reaproveita o desenho
+  const def = BUILDINGS[b.type];
+  const velas = [];
+  pl.grid.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'k') velas.push([x, y]); }));
+  const cena = {
+    id, lotId, chave: pl.chave, w: pl.w, h: pl.h, tile: pl.tile, walk: pl.walk, seat: pl.seat, seatFacing: pl.seatFacing, area: () => id,
+    entrada: pl.entrada, canvas: renderInterior(pl), velas, nome: def.pessoal ? `Casa de ${b.ownerName}` : def.nome,
+  };
+  cenasInteriores.set(id, cena);
+  return cena;
+}
+const mesmaCena = e => (e.cena || 'cidade') === C.id;
+// Entrar e sair: normalmente pelo servidor; na visualização (?cidade=completa), só na tela de quem abriu
+function entrarNo(lotId) {
+  if (!CIDADE_COMPLETA) return app.send({ t: 'entrar', lotId });
+  const cena = cenaDe('int:' + lotId);
+  if (cena === CIDADE) return;
+  local.cidadePos = { x: local.x, y: local.y };
+  local.visao = true; local.cena = cena.id; C = cena;
+  const { x, y } = cena.entrada;
+  Object.assign(local, { x, y, rx: x, ry: y, fx: x, fy: y, d: 3, moving: false, sit: false });
+  path = []; pendingInteract = null; saindo = false; lastArea = null;
+}
+function sairDa() {
+  if (!local?.visao) return app.send({ t: 'sair' });
+  const { x, y } = local.cidadePos;
+  local.visao = false; local.cena = 'cidade'; C = CIDADE;
+  Object.assign(local, { x, y, rx: x, ry: y, fx: x, fy: y, d: 0, moving: false, sit: false });
+  path = []; pendingInteract = null; saindo = false; lastArea = null;
+}
+
+// coisas com que se interage dentro das construções
+const INTERACT_INTERIOR = { i: { id: 'lote', label: 'Sobre esta construção' }, S: { id: 'sacrario', label: 'Visitar o Santíssimo' } };
+let saindo = false;
+
+const canvas = $('#game');
+const ctx = canvas.getContext('2d');
+const mapCanvas = renderMap();
+
+const candles = [];
+const lamps = [];
+const windows = [];
+const interactTiles = [];
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const c = MAP[y][x];
+  if (c === 'k') candles.push([x, y]);
+  if (c === 'l') lamps.push([x, y]);
+  if (c === 'G') windows.push([x, y]);
+  if (INTERACT[c]) interactTiles.push([x, y, c]);
+}
+
+// ------------------------------------------------------------------ visualização: ?cidade=completa
+// Mostra todos os lotes construídos, só na tela de quem abriu (não muda nada no servidor).
+const CIDADE_COMPLETA = new URLSearchParams(location.search).get('cidade') === 'completa';
+let prediosVisao = null;
+function predios() {
+  if (!CIDADE_COMPLETA) return app.state?.buildings || {};
+  if (prediosVisao) return prediosVisao;
+  const nomes = ['Maria', 'José', 'Ana', 'Pedro', 'Clara', 'João', 'Teresa', 'Paulo', 'Rita', 'Lucas', 'Marta', 'Tiago', 'Inês', 'Bento', 'Rosa', 'André', 'Lúcia', 'Mateus', 'Cecília', 'Francisco'];
+  const comunitarias = Object.keys(BUILDINGS).filter(t => !BUILDINGS[t].pessoal);
+  const decor = ['cerca', 'flores', 'luzes', 'arvore'];
+  const rnd = i => { let x = Math.imul(i + 1, 2654435761) >>> 0; x ^= x >>> 15; return (x % 1000) / 1000; };
+  prediosVisao = {};
+  let c = 0, casa = 0;
+  LOTS.forEach((lot, i) => {
+    if (TERRENOS_LIVRES_VISAO.has(lot.id)) return;   // terreno vazio para testar a construção
+    // uma construção comunitária a cada 3 lotes (todas aparecem), o resto são casas
+    const comunitaria = i % 3 === 1;
+    const type = comunitaria ? comunitarias[c++ % comunitarias.length] : 'casa';
+    const d = BUILDINGS[type];
+    prediosVisao[lot.id] = {
+      type, cost: d.custo, progress: d.custo, done: true, completedAt: Date.now(), startedByName: 'Visualização',
+      ownerName: type === 'casa' ? nomes[casa++ % nomes.length] : null, shirt: Math.floor(rnd(i) * 10), moveis: type === 'casa' ? Object.keys(MOVEIS_CASA) : [],
+      decor: type === 'casa' ? decor.filter((_, k) => rnd(i * 7 + k) > 0.45) : [], contributors: {},
+    };
+  });
+  return prediosVisao;
+}
+
+// ------------------------------------------------------------------ modo de teste (?cidade=completa)
+// Na visualização, construir, doar, mobiliar, decorar e comprar acessórios acontecem só na tela, com tijolos de teste.
+const TERRENOS_LIVRES_VISAO = new Set(['L1-5']);  // primeiro lote à direita da avenida
+const teste = { bricks: 999, itens: [], acc: null };
+const ACOES_TESTE = new Set(['build', 'contribute', 'cancelBuild', 'comprar', 'equipar']);
+
+// Estado do servidor com as coisas do modo de teste por cima
+function estadoDeTeste(st) {
+  if (!CIDADE_COMPLETA || !st) return st;
+  return {
+    ...st, buildings: predios(), completedCount: Math.max(st.completedCount, 99),
+    members: st.members.map(m => (m.id === app.me?.id ? { ...m, bricks: teste.bricks, avatar: { ...m.avatar, acc: teste.acc || undefined } } : m)),
+  };
+}
+
+function acaoDeTeste(msg) {
+  const me = app.me, b = predios()[msg.lotId];
+  const aviso = t => UI.toast('🧪 ' + t);
+  if (msg.t === 'build') {
+    const d = BUILDINGS[msg.type];
+    if (!d || b) return;
+    predios()[msg.lotId] = {
+      type: msg.type, cost: d.custo, progress: 0, done: false, startedBy: me.id, startedByName: me.name, startedAt: Date.now(),
+      ownerId: d.pessoal ? me.id : null, ownerName: d.pessoal ? me.name : null, shirt: me.avatar?.shirt ?? 0, contributors: {}, decor: [], moveis: [],
+    };
+    aviso(`Obra começada: ${d.pessoal ? 'sua casa' : d.nome}. Doe tijolos de teste para terminar.`);
+  } else if (msg.t === 'contribute') {
+    if (!b || b.done) return;
+    const pagar = Math.min(msg.amount | 0, teste.bricks, b.cost - b.progress);
+    if (pagar <= 0) return;
+    teste.bricks -= pagar; b.progress += pagar;
+    (b.contributors[me.id] ||= { name: me.name, amount: 0 }).amount += pagar;
+    if (b.progress >= b.cost) { b.done = true; b.completedAt = Date.now(); aviso(`${BUILDINGS[b.type].emoji} Ficou pronta! Entre para ver por dentro.`); burst(); }
+  } else if (msg.t === 'cancelBuild') {
+    if (!b || b.done) return;
+    teste.bricks += b.contributors[me.id]?.amount || 0;
+    delete predios()[msg.lotId];
+  } else if (msg.t === 'comprar') {
+    const tabela = { movel: MOVEIS_CASA, decoracao: DECORACOES, acessorio: ACESSORIOS }[msg.tipo];
+    const it = tabela?.[msg.item];
+    if (!it) return;
+    if (teste.bricks < it.custo) return aviso(`Faltam ${it.custo - teste.bricks} tijolos de teste.`);
+    if (msg.tipo === 'acessorio') { if (teste.itens.includes(msg.item)) return; teste.itens.push(msg.item); teste.acc = msg.item; }
+    else {
+      if (!b?.done) return;
+      const lista = msg.tipo === 'movel' ? (b.moveis ||= []) : (b.decor ||= []);
+      if (lista.includes(msg.item)) return;
+      lista.push(msg.item);
+    }
+    teste.bricks -= it.custo;
+    aviso(`Comprado: ${it.nome}.`);
+  } else if (msg.t === 'equipar') {
+    teste.acc = msg.item || null;
+  }
+  if (msg.t === 'comprar' && msg.tipo === 'acessorio' || msg.t === 'equipar') local.avatar = { ...local.avatar, acc: teste.acc || undefined };
+  atualizarTeste(msg);
+}
+
+// Redesenha o que depende do modo de teste (HUD, painel aberto, interior)
+function atualizarTeste(msg) {
+  app.state = estadoDeTeste(app.state);
+  UI.renderHud(app);
+  if (C !== CIDADE) C = cenaDe(C.id);
+  const painel = $('#modal .panel');
+  if (painel?.dataset.lot) UI.openLote(app, painel.dataset.lot);
+  if (painel?.dataset.painel === 'perfil') app.send({ t: 'perfilGet' });
+}
+
+// ------------------------------------------------------------------ estado
+const app = {
+  ws: null, me: null, state: null, token: localStorage.getItem('token'),
+  send(msg) {
+    if (CIDADE_COMPLETA && ACOES_TESTE.has(msg.t)) return acaoDeTeste(msg);              // modo de teste: só na tela
+    if (local?.visao && ['move', 'sit', 'entrar', 'sair'].includes(msg.t)) return; // dentro de um prédio da visualização: só na tela
+    if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(msg));
+  },
+  // envia e espera a resposta de um tipo
+  waiters: new Map(),
+  request(msg, replyType, timeout = 90000) {
+    return new Promise((resolve, reject) => {
+      const list = this.waiters.get(replyType) || [];
+      const timer = setTimeout(() => reject(new Error('timeout')), timeout);
+      list.push(v => { clearTimeout(timer); resolve(v); });
+      this.waiters.set(replyType, list);
+      this.send(msg);
+    });
+  },
+  openPanel(id, arg) {
+    if (!this.state) return;
+    ({ lectio: UI.openLectio, terco: UI.openTerco, quadro: UI.openQuadro, mural: UI.openMural, sacrario: UI.openSacrario, quiz: UI.openQuiz, lote: UI.openLote,
+      intencoes: UI.openIntencoes, viasacra: UI.openViaSacra, presepio: UI.openPresepio, perfil: UI.openPerfil })[id]?.(this, arg);
+  },
+};
+window.app = app;
+app.visaoCidade = CIDADE_COMPLETA; // ?cidade=completa: o HUD mostra um aviso
+
+const players = new Map(); // id -> entidade
+let local = null;           // entidade do jogador local
+let confetti = [];
+
+function makeEntity(p) {
+  return { id: p.id, name: p.name, avatar: p.avatar, x: p.x, y: p.y, d: p.d || 0, rx: p.x, ry: p.y, fx: p.x, fy: p.y, t0: 0, moving: false, walkT: 0, bubble: null, sit: !!p.s, cena: p.cena || 'cidade' };
+}
+
+// ------------------------------------------------------------------ rede
+let loginUI = null;
+let reconnectDelay = 1000;
+
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+  app.ws = ws;
+  ws.onopen = () => {
+    reconnectDelay = 1000;
+    $('#offline').hidden = true;
+    if (app.token) app.send({ t: 'auth', token: app.token });
+    else showLogin();
+  };
+  ws.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    onMessage(m);
+  };
+  ws.onclose = () => {
+    if (app.kicked) return;
+    if (app.me) $('#offline').hidden = false;
+    setTimeout(connect, reconnectDelay);
+    reconnectDelay = Math.min(reconnectDelay * 1.6, 10000);
+  };
+}
+
+async function showLogin(error) {
+  await configPronta;
+  loginUI = UI.showLoginGoogle({ error });
+  if (!app.config.googleClientId) { loginUI.setError('O login com Google ainda não foi configurado no servidor (GOOGLE_CLIENT_ID no arquivo .env).'); return; }
+  app.googleBotao(document.querySelector('#login .google-btn'), credential => app.send({ t: 'google', credential }))
+    .catch(() => loginUI.setError('Não consegui carregar o botão do Google. Verifique a internet e recarregue a página.'));
+}
+
+// ------------------------------------------------------------------ login com Google (Google Identity Services)
+app.config = { googleClientId: null };
+const configPronta = fetch('/api/config').then(r => r.json()).then(c => { app.config = c; }).catch(() => {});
+let gsiCarregando = null;
+function carregarGoogle() {
+  gsiCarregando ||= new Promise((resolve, reject) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+    sc.onload = resolve; sc.onerror = () => { gsiCarregando = null; reject(new Error('não carregou')); };
+    document.head.append(sc);
+  });
+  return gsiCarregando;
+}
+// Desenha o botão oficial do Google em `el`; devolve false se o login com Google não estiver configurado
+app.googleBotao = async (el, onCredential) => {
+  await configPronta;
+  if (!app.config.googleClientId || !el) return false;
+  await carregarGoogle();
+  google.accounts.id.initialize({ client_id: app.config.googleClientId, callback: r => onCredential(r.credential), ux_mode: 'popup', auto_select: false });
+  google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', locale: 'pt-BR', width: Math.min(320, el.clientWidth || 300) });
+  return true;
+};
+
+function onMessage(m) {
+  if (CIDADE_COMPLETA && m.t === 'perfil') { // perfil do servidor com os tijolos e acessórios de teste
+    Object.assign(m, { bricks: teste.bricks, itens: teste.itens, acc: teste.acc, minhaCasa: Object.entries(predios()).find(([, b]) => b.ownerId === app.me?.id && b.done)?.[0] || null });
+  }
+  const ws = app.waiters.get(m.t);
+  if (ws?.length) { app.waiters.delete(m.t); ws.forEach(fn => fn(m)); }
+  switch (m.t) {
+    case 'authError':
+      if (!m.msg) { app.token = null; localStorage.removeItem('token'); showLogin(); }
+      else if (loginUI) loginUI.setError(m.msg);
+      else showLogin(m.msg);
+      break;
+    case 'googleNovo':
+      loginUI = UI.showGoogleCadastro({
+        nome: m.nome,
+        onSubmit: (name, nascimento, avatar, convite) => app.send({ t: 'googleCadastro', ticket: m.ticket, name, nascimento, avatar, convite }),
+        onVoltar: () => showLogin(),
+      });
+      break;
+    case 'welcome': {
+      app.token = m.token; localStorage.setItem('token', m.token);
+      app.me = m.me; app.state = estadoDeTeste(m.state);
+      syncClock(m.state);
+      players.clear();
+      local = makeEntity(m.me);
+      C = CIDADE; saindo = false;
+      players.set(m.me.id, local);
+      for (const p of m.players) players.set(p.id, makeEntity(p));
+      UI.hideLogin();
+      onVozGrupo({ voz: false, membros: [] }); // conexão nova: nenhuma conversa de voz aberta
+      $('#ui').hidden = false;
+      UI.renderHud(app);
+      updateOnline();
+      loginUI = null;
+      if (!localStorage.getItem('helpSeen')) { localStorage.setItem('helpSeen', '1'); UI.openHelp(); }
+      (m.avisos || []).forEach((txt, i) => setTimeout(() => UI.toast(txt, 8000), 800 + i * 1200)); // recados que chegaram enquanto estava fora
+      for (const mb of m.state.members) if (mb.aniversarioHoje && mb.id !== m.me.id) setTimeout(() => UI.toast(`🎂 Hoje é aniversário de ${mb.name}! Dê parabéns no Quadro das Fases.`, 8000), 2500);
+      break;
+    }
+    case 'vozGrupo': onVozGrupo(m); break;
+    case 'rtc': onRtc(m); break;
+    case 'join': players.set(m.player.id, makeEntity(m.player)); updateOnline(); break;
+    case 'cena': {
+      // alguém (ou eu) entrou numa construção ou voltou para a cidade
+      const e = players.get(m.id); if (!e) break;
+      Object.assign(e, { cena: m.cena, x: m.x, y: m.y, rx: m.x, ry: m.y, fx: m.x, fy: m.y, d: m.d, moving: false, sit: false });
+      if (e === local) {
+        C = cenaDe(m.cena);
+        path = []; pendingInteract = null; saindo = false; lastArea = null;
+        if (C === CIDADE && m.cena !== 'cidade') app.send({ t: 'sair' }); // não consegui montar o interior: volta para a cidade
+      }
+      break;
+    }
+    case 'leave': players.delete(m.id); updateOnline(); break;
+    case 'move': {
+      const e = players.get(m.id); if (!e) break;
+      if (Math.abs(m.x - e.x) + Math.abs(m.y - e.y) > 3) { e.rx = e.fx = m.x; e.ry = e.fy = m.y; }
+      else { e.fx = e.rx; e.fy = e.ry; }
+      e.dur = STEP_MS * Math.max(1, Math.hypot(m.x - e.fx, m.y - e.fy));
+      e.x = m.x; e.y = m.y; e.d = m.d; e.t0 = performance.now(); e.moving = true; e.sit = !!m.s;
+      break;
+    }
+    case 'chat': {
+      const e = players.get(m.id);
+      if (e) e.bubble = { text: m.text, until: performance.now() + 7000 };
+      addChat(m.name, m.text, m.id === app.me?.id);
+      break;
+    }
+    case 'avatar': {
+      const e = players.get(m.id); if (e) e.avatar = m.avatar;
+      if (m.id === app.me?.id) app.me.avatar = m.avatar;
+      break;
+    }
+    case 'state': {
+      const prevComplete = app.state?.todayComplete;
+      app.state = estadoDeTeste(m.state);
+      syncClock(m.state);
+      if (C !== CIDADE) C = cenaDe(C.id); // a mobília pode ter mudado: redesenha o interior
+      if (app.me) {
+        const mine = m.state.members.find(x => x.id === app.me.id);
+        if (mine) app.me.isAdmin = mine.isAdmin;
+      }
+      UI.renderHud(app);
+      updateOnline();
+      // Atualiza o quadro/mural se estiver aberto
+      const title = $('#modal .panel h2')?.textContent;
+      if (title === 'Quadro das Fases') UI.openQuadro(app);
+      if (title === 'Mural da Palavra') UI.openMural(app);
+      if ($('#modal .panel')?.dataset.lot) UI.openLote(app, $('#modal .panel').dataset.lot);
+      void prevComplete;
+      break;
+    }
+    case 'celebrate': celebrate(m); break;
+    case 'meta': UI.toast(`🏆 Meta do mês cumprida: ${m.texto}! +${m.bonus} 🧱 para cada um`, 9000); burst(); break;
+    case 'perfil': if ($('#modal .panel')?.dataset.painel === 'perfil') UI.openPerfil(app, m); break;
+    case 'intencoes': if ($('#modal .panel')?.dataset.painel === 'intencoes') UI.openIntencoes(app, m); break;
+    case 'missaRespOk': respondidas.add(`${missaAtual?.hora}-${m.idx}`); break;
+    case 'sitDenied':
+      if (local) {
+        local.sit = false; local.fx = local.rx; local.fy = local.ry; local.x = m.x; local.y = m.y;
+        local.dur = STEP_MS; local.t0 = performance.now(); local.moving = true;
+        UI.toast('Esse lugar já está ocupado.');
+      }
+      break;
+    case 'built': UI.toast(m.text, 7000); burst(); break;
+    case 'toast': UI.toast(m.text); break;
+    case 'newDay': UI.resetDailyCaches(); UI.toast('☀️ Um novo dia começou: nova fase, nova missão!'); break;
+    case 'kicked':
+      app.kicked = true;
+      $('#offline-msg').textContent = m.msg;
+      $('#offline-btn').hidden = false;
+      $('#offline-btn').onclick = () => location.reload();
+      $('#offline').hidden = false;
+      break;
+  }
+}
+
+function updateOnline() {
+  $('#online').textContent = `${players.size} online`;
+}
+
+// ------------------------------------------------------------------ chat
+function addChat(name, text, mine) {
+  const log = $('#chatlog');
+  log.append(h('div', { class: 'msg' + (mine ? ' mine' : '') }, h('b', {}, name + ': '), text));
+  while (log.children.length > 60) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+  $('#chat').classList.add('has');
+}
+$('#chatform').onsubmit = e => {
+  e.preventDefault();
+  const inp = $('#chatinput');
+  const text = inp.value.trim();
+  if (text) app.send({ t: 'chat', text });
+  inp.value = '';
+  inp.blur();
+};
+iniciarVoz(app);
+$('#chattoggle').onclick = () => $('#chat').classList.toggle('open');
+
+// ------------------------------------------------------------------ entrada
+const keys = new Set();
+const tapped = new Set(); // teclas tocadas desde o último passo (para toques rápidos e combinações)
+const KEYMAP = { ArrowDown: 0, s: 0, S: 0, ArrowLeft: 1, a: 1, A: 1, ArrowRight: 2, d: 2, D: 2, ArrowUp: 3, w: 3, W: 3 };
+let path = [];
+let pendingInteract = null;
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { UI.closeModal(); $('#chatinput').blur(); return; }
+  if (e.target.matches('input, textarea')) return;
+  if (UI.modalOpen() || !local) return;
+  if (e.key in KEYMAP) {
+    e.preventDefault();
+    keys.add(KEYMAP[e.key]); tapped.add(KEYMAP[e.key]); path = []; pendingInteract = null;
+    if (!e.repeat) {
+      finishStepIfDone(performance.now());
+      if (!local.moving) stepFromKeys(local.chainAt); // responde na hora, sem esperar o próximo quadro
+      else upgradeToDiagonal();               // segunda seta logo no começo do passo: vira diagonal
+    }
+  }
+  else if (e.key === 'e' || e.key === 'E' || e.key === ' ') { e.preventDefault(); doInteract(); }
+  else if (e.key === 'Enter') { e.preventDefault(); $('#chat').classList.add('open'); $('#chatinput').focus(); }
+});
+window.addEventListener('keyup', e => { if (e.key in KEYMAP) keys.delete(KEYMAP[e.key]); });
+window.addEventListener('blur', () => keys.clear());
+
+// Caminho mais curto em 8 direções (Dijkstra; passo diagonal custa √2)
+function findPath(sx, sy, tx, ty) {
+  if (sx === tx && sy === ty) return [];
+  const W = C.w, H = C.h; // tamanho da cena atual
+  const N = W * H, start = sy * W + sx, goal = ty * W + tx;
+  const dist = new Float64Array(N).fill(Infinity);
+  const prev = new Int32Array(N).fill(-1);
+  const heap = []; // [custo, nó] — heap binário
+  const push = (c, n) => { heap.push([c, n]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  dist[start] = 0; prev[start] = start; push(0, start);
+  while (heap.length) {
+    const [c, cur] = pop();
+    if (cur === goal) break;
+    if (c > dist[cur]) continue;
+    const cx = cur % W, cy = (cur / W) | 0;
+    for (const [dx, dy] of DIRS8) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || !canStep(cx, cy, dx, dy)) continue;
+      const n = ny * W + nx, nc = c + (dx && dy ? Math.SQRT2 : 1);
+      if (nc < dist[n]) { dist[n] = nc; prev[n] = cur; push(nc, n); }
+    }
+  }
+  if (prev[goal] === -1) return null;
+  const out = [];
+  for (let c = goal; c !== sy * W + sx; c = prev[c]) out.push([c % W, (c / W) | 0]);
+  return out.reverse();
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (!local || UI.modalOpen()) return;
+  const { x: wx, y: wy } = screenToWorld(e.clientX, e.clientY);
+  const tx = Math.floor(wx), ty = Math.floor(wy);
+  const c = C.tile(tx, ty);
+  const lot = C !== CIDADE ? null : lotAt(tx, ty);
+  if (lot) {
+    const b = predios()[lot.id];
+    const entrar = b?.done && entraveis(b.type);
+    const adj = adjacentToLot(lot, local.x, local.y);
+    if (adj) { face(adj[0], adj[1]); if (entrar) entrarNo(lot.id); else app.openPanel('lote', lot.id); return; }
+    if (entrar) { // vai até a porta (calçada em frente) e entra
+      for (const [x, y] of [[lot.x + 1, lot.y + lot.h], [lot.x + 2, lot.y + lot.h]]) {
+        const p = isWalkable(x, y) && findPath(local.x, local.y, x, y);
+        if (p) { path = p; pendingInteract = { entrar: lot.id }; return; }
+      }
+    }
+    let best = null;
+    for (let x = lot.x - 1; x <= lot.x + lot.w; x++) for (let y = lot.y - 1; y <= lot.y + lot.h; y++) {
+      if (!isWalkable(x, y) || !adjacentToLot(lot, x, y)) continue;
+      const p = findPath(local.x, local.y, x, y);
+      if (p && (!best || p.length < best.length)) best = p;
+    }
+    if (best) { path = best; pendingInteract = entrar ? { entrar: lot.id } : { lot: lot.id }; }
+    return;
+  }
+  if (C.seat(tx, ty) && !(local.sit && local.x === tx && local.y === ty)) {
+    if (Math.abs(tx - local.x) <= 1 && Math.abs(ty - local.y) <= 1 && sameArea(local.x, local.y, tx, ty)) { sitAt(tx, ty); return; }
+    // cadeira é chão: anda até ela; banco é sólido: anda até o lado
+    const alvos = C.walk(tx, ty) ? [[tx, ty]] : DIRS8.map(([dx, dy]) => [tx + dx, ty + dy]).filter(([x, y]) => C.walk(x, y) && sameArea(x, y, tx, ty));
+    let best = null;
+    for (const [x, y] of alvos) { const p = findPath(local.x, local.y, x, y); if (p && (!best || p.length < best.length)) best = p; }
+    if (best) { path = best; pendingInteract = { sit: [tx, ty] }; }
+    return;
+  }
+  const alvo = C === CIDADE ? INTERACT[c] : INTERACT_INTERIOR[c] && { ...INTERACT_INTERIOR[c], arg: C.lotId };
+  if (alvo) {
+    // anda até ao lado do objeto e interage
+    if (Math.abs(tx - local.x) + Math.abs(ty - local.y) === 1 && sameArea(local.x, local.y, tx, ty)) { face(tx, ty); app.openPanel(alvo.id, alvo.arg); return; }
+    let best = null;
+    for (const [dx, dy] of DIRS) {
+      const nx = tx + dx, ny = ty + dy;
+      if (!C.walk(nx, ny) || !sameArea(nx, ny, tx, ty)) continue; // chega pelo lado de dentro
+      const p = findPath(local.x, local.y, nx, ny);
+      if (p && (!best || p.length < best.length)) best = p;
+    }
+    if (best) { path = best; pendingInteract = { x: tx, y: ty, id: alvo.id, arg: alvo.arg }; }
+    return;
+  }
+  if (C.walk(tx, ty)) {
+    const p = findPath(local.x, local.y, tx, ty);
+    if (p) { path = p; pendingInteract = null; spawnClickMark(tx, ty); }
+  }
+});
+
+let clickMark = null;
+function spawnClickMark(x, y) { clickMark = { x, y, t: performance.now() }; }
+
+function face(tx, ty) {
+  const dx = Math.sign(tx - local.x), dy = Math.sign(ty - local.y);
+  const d = DIRS.findIndex(([a, b]) => a === dx && b === dy);
+  if (d >= 0 && d !== local.d) { local.d = d; app.send({ t: 'move', x: local.x, y: local.y, d }); }
+}
+
+// devolve o tile do lote vizinho a (x,y), ou null
+function adjacentToLot(lot, x, y) {
+  for (const [dx, dy] of DIRS) if (lotAt(x + dx, y + dy) === lot) return [x + dx, y + dy];
+  return null;
+}
+
+function lotLabel(lot) {
+  const b = predios()[lot.id];
+  if (!b) return (app.state?.completedCount ?? 0) < lot.unlock ? 'Terreno bloqueado' : 'Construir aqui';
+  const def = BUILDINGS[b.type];
+  if (!b.done) return `Ajudar na obra: ${def.pessoal ? 'casa de ' + b.ownerName : def.nome}`;
+  return def.pessoal ? `Casa de ${b.ownerName}` : def.nome;
+}
+
+function seatTaken(x, y) {
+  for (const e of players.values()) if (e !== local && e.sit && mesmaCena(e) && e.x === x && e.y === y) return true;
+  return false;
+}
+
+function nearbyInteract() {
+  if (!local) return null;
+  if (local.sit) return { id: 'levantar', label: 'Levantar', x: local.x, y: local.y };
+  const [fx, fy] = DIRS[local.d];
+  const order = [[fx, fy], ...DIRS.filter(([a, b]) => a !== fx || b !== fy)];
+  if (C !== CIDADE) {
+    // dentro de uma construção: placa, sacrário e a porta
+    for (const [dx, dy] of [[0, 0], ...order]) {
+      const x = local.x + dx, y = local.y + dy, c = C.tile(x, y);
+      if (INTERACT_INTERIOR[c] && (dx || dy)) return { ...INTERACT_INTERIOR[c], arg: C.lotId, x, y };
+      if (c === 'E') return { id: 'sair', label: 'Sair', x, y };
+    }
+  }
+  for (const [dx, dy] of C === CIDADE ? order : []) {
+    const x = local.x + dx, y = local.y + dy;
+    const c = tileAt(x, y);
+    if (INTERACT[c] && sameArea(local.x, local.y, x, y)) {
+      const it = { ...INTERACT[c], x, y };
+      if (it.id === 'presepio') {
+        if (!app.state?.presepio) continue;              // o presépio só existe na Novena e no Natal
+        it.label = tempoHoje().novena ? `Rezar a Novena de Natal (${tempoHoje().novena}º dia)` : 'Visitar o presépio';
+      }
+      if (it.id === 'viasacra' && !tempoHoje().viaSacra) it.label = 'Via Sacra';
+      return it;
+    }
+    const lot = lotAt(x, y);
+    if (lot) {
+      const b = predios()[lot.id];
+      if (b?.done && entraveis(b.type)) return { id: 'entrar', arg: lot.id, label: `Entrar: ${lotLabel(lot)}`, x, y };
+      return { id: 'lote', arg: lot.id, label: lotLabel(lot), x, y };
+    }
+  }
+  // comunhão espiritual: perto do padre ou do diácono durante a comunhão
+  if (C === CIDADE && missaAtual?.fase?.id === 'comunhao' && areaAt(local.x, local.y).id === 'igreja') {
+    const min = npcs.find(n => (n.tipo === 'padre' || n.tipo === 'diacono') && !n.moving && Math.max(Math.abs(n.rx - local.x), Math.abs(n.ry - local.y)) <= 1.5);
+    if (min) return { id: 'comunhao', label: 'Comunhão espiritual', x: min.x, y: min.y, npc: min.id };
+  }
+  // assentos: o próprio lugar (cadeira) ou um vizinho livre
+  for (const [dx, dy] of [[0, 0], ...order]) {
+    const x = local.x + dx, y = local.y + dy;
+    if (C.seat(x, y) && !seatTaken(x, y) && sameArea(local.x, local.y, x, y)) return { id: 'sentar', label: 'Sentar', x, y };
+  }
+  return null;
+}
+
+function doInteract() {
+  const it = nearbyInteract();
+  if (!it) return;
+  if (it.id === 'levantar') return standUp();
+  if (it.id === 'sentar') return sitAt(it.x, it.y);
+  if (it.id === 'entrar') { face(it.x, it.y); return entrarNo(it.arg); }
+  if (it.id === 'sair') return sairDa();
+  if (it.id === 'comunhao') {
+    app.send({ t: 'missaComunhao' });
+    face(it.x, it.y);
+    bencaoLocal = { id: it.npc, texto: 'O Corpo de Cristo.', until: performance.now() + 5000 };
+    return UI.openComunhao();
+  }
+  face(it.x, it.y); app.openPanel(it.id, it.arg);
+}
+
+// ------------------------------------------------------------------ sentar
+function sitAt(x, y) {
+  if (!C.seat(x, y)) return;
+  if (seatTaken(x, y)) { UI.toast('Esse lugar já está ocupado.'); return; }
+  if (!local.sit) { local.standX = local.x; local.standY = local.y; }
+  path = []; pendingInteract = null;
+  local.fx = local.rx; local.fy = local.ry;
+  local.x = x; local.y = y; local.d = C.seatFacing(x, y);
+  local.dur = STEP_MS; local.t0 = performance.now(); local.moving = true; local.sit = true;
+  app.send({ t: 'sit', x, y });
+}
+
+// Levanta para onde estava antes de sentar (ou para qualquer vizinho livre)
+function standUp() {
+  const opts = [[local.standX, local.standY], ...DIRS8.map(([dx, dy]) => [local.x + dx, local.y + dy])];
+  for (const [x, y] of opts) {
+    if (x == null || !C.walk(x, y) || Math.abs(x - local.x) > 1 || Math.abs(y - local.y) > 1) continue;
+    local.sit = false;
+    local.fx = local.x; local.fy = local.y; local.x = x; local.y = y;
+    local.dur = STEP_MS; local.t0 = performance.now(); local.moving = true;
+    app.send({ t: 'move', x, y, d: local.d });
+    return true;
+  }
+  return false;
+}
+$('#action').onclick = doInteract;
+
+// ------------------------------------------------------------------ movimento
+// Dá um passo de (dx, dy), que pode ser diagonal
+// start: quando o passo começa (para encadear passos sem pausas entre eles)
+function tryMove(dx, dy, start = performance.now()) {
+  if (local.sit) {
+    if (!canStep(local.x, local.y, dx, dy)) return standUp(); // do banco, levanta para o lado de onde veio
+    local.sit = false;
+  }
+  const d = facingOf(dx, dy);
+  if (!canStep(local.x, local.y, dx, dy)) {
+    if (d !== local.d) { local.d = d; app.send({ t: 'move', x: local.x, y: local.y, d }); } // só vira; avisa só se mudou
+    return false;
+  }
+  local.d = d;
+  local.fx = local.ox = local.x; local.fy = local.oy = local.y;
+  local.x += dx; local.y += dy;
+  local.dur = STEP_MS * (dx && dy ? Math.SQRT2 : 1);
+  local.t0 = start; local.moving = true;
+  app.send({ t: 'move', x: local.x, y: local.y, d });
+  // pisou na porta de saída de uma construção
+  if (C !== CIDADE && C.tile(local.x, local.y) === 'E' && !saindo) { saindo = true; path = []; setTimeout(sairDa, local.dur); }
+  return true;
+}
+
+// Se a segunda seta chega logo no começo de um passo reto, transforma o passo em diagonal
+function upgradeToDiagonal() {
+  const now = performance.now();
+  if (!local.moving || now - local.t0 > 90) return;
+  const sdx = local.x - local.ox, sdy = local.y - local.oy;
+  if (sdx && sdy) return; // já é diagonal
+  const k = new Set([...keys, ...tapped]);
+  const dx = (k.has(2) ? 1 : 0) - (k.has(1) ? 1 : 0);
+  const dy = (k.has(0) ? 1 : 0) - (k.has(3) ? 1 : 0);
+  if (!dx || !dy || (sdx && sdx !== dx) || (sdy && sdy !== dy)) return;
+  if (!canStep(local.ox, local.oy, dx, dy)) return;
+  tapped.clear();
+  local.fx = local.rx; local.fy = local.ry;          // continua de onde está desenhado
+  local.x = local.ox + dx; local.y = local.oy + dy;
+  local.d = facingOf(dx, dy);
+  local.dur = STEP_MS * Math.hypot(local.x - local.fx, local.y - local.fy);
+  local.t0 = now;
+  app.send({ t: 'move', x: local.x, y: local.y, d: local.d });
+}
+
+// Junta as teclas apertadas (ex.: ↑ + →) num passo; se a diagonal estiver bloqueada, desliza pela parede
+function stepFromKeys(start) {
+  const k = new Set([...keys, ...tapped]);
+  tapped.clear();
+  if (!k.size) return;
+  const dx = (k.has(2) ? 1 : 0) - (k.has(1) ? 1 : 0);
+  const dy = (k.has(0) ? 1 : 0) - (k.has(3) ? 1 : 0);
+  if (!dx && !dy) return;
+  if (dx && dy) {
+    if (canStep(local.x, local.y, dx, dy)) return tryMove(dx, dy, start);
+    if (canStep(local.x, local.y, dx, 0)) return tryMove(dx, 0, start);
+    if (canStep(local.x, local.y, 0, dy)) return tryMove(0, dy, start);
+  }
+  return tryMove(dx, dy, start);
+}
+
+// Encerra o passo atual se o tempo dele já acabou; guarda quando o próximo pode emendar
+function finishStepIfDone(now) {
+  local.chainAt = undefined;
+  if (local.moving && now - local.t0 >= (local.dur || STEP_MS)) {
+    local.moving = false;
+    const end = local.t0 + local.dur;
+    if (now - end < 60) local.chainAt = end; // emenda o próximo passo exatamente no fim do anterior
+  }
+}
+
+function updateLocal(now) {
+  if (!local) return;
+  finishStepIfDone(now);
+  const start = local.chainAt ?? now;
+  if (local.moving || UI.modalOpen()) return;
+  if (keys.size || tapped.size) {
+    stepFromKeys(start);
+  } else if (path.length) {
+    const [nx, ny] = path.shift();
+    const dx = nx - local.x, dy = ny - local.y;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || !tryMove(dx, dy, start)) path = [];
+  } else if (pendingInteract) {
+    const p = pendingInteract; pendingInteract = null;
+    if (p.sit) {
+      if (Math.abs(p.sit[0] - local.x) <= 1 && Math.abs(p.sit[1] - local.y) <= 1 && sameArea(local.x, local.y, p.sit[0], p.sit[1])) sitAt(p.sit[0], p.sit[1]);
+    } else if (p.entrar) {
+      const lot = LOTS.find(l => l.id === p.entrar);
+      if (lot && local.x >= lot.x - 1 && local.x <= lot.x + lot.w && local.y >= lot.y - 1 && local.y <= lot.y + lot.h) entrarNo(p.entrar);
+    } else if (p.lot) {
+      const lot = LOTS.find(l => l.id === p.lot);
+      const adj = lot && adjacentToLot(lot, local.x, local.y);
+      if (adj) { face(adj[0], adj[1]); app.openPanel('lote', p.lot); }
+    } else if (Math.abs(p.x - local.x) + Math.abs(p.y - local.y) === 1 && sameArea(local.x, local.y, p.x, p.y)) { face(p.x, p.y); app.openPanel(p.id, p.arg); }
+  }
+}
+
+function updateEntity(e, now) {
+  if (e.moving) {
+    const k = Math.min(1, (now - e.t0) / (e.dur || STEP_MS));
+    e.rx = e.fx + (e.x - e.fx) * k;
+    e.ry = e.fy + (e.y - e.fy) * k;
+    e.walkT += 1;
+    if (k >= 1 && e !== local) e.moving = false;
+  } else { e.rx = e.x; e.ry = e.y; }
+}
+
+// ------------------------------------------------------------------ câmera / desenho
+let scale = 3, dpr = 1, camX = 0, camY = 0, viewW = 0, viewH = 0;
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.floor(innerWidth * dpr);
+  canvas.height = Math.floor(innerHeight * dpr);
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+  const zoom = Math.max(2, Math.floor(Math.min(innerWidth / (TILE * 18), innerHeight / (TILE * 12))));
+  scale = zoom * dpr;
+  viewW = canvas.width / scale; viewH = canvas.height / scale;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function screenToWorld(sx, sy) {
+  return { x: (sx * dpr / scale + camX) / TILE, y: (sy * dpr / scale + camY) / TILE };
+}
+
+function drawEntity(e, now) {
+  const sheet = e.sheet || charSheet(e.avatar);
+  const px = e.rx * TILE, py = e.ry * TILE - 3;
+  const sentado = e.sit && !e.moving;
+  if (e.prop === 'cruz') drawProp(e, px, py, now);
+  const frame = sentado ? 3 : e.moving ? 1 + (Math.floor(now / 140) % 2) : 0;
+  if (!sentado) {
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath(); ctx.ellipse(px + 8, py + 17, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.drawImage(sheet, frame * TILE, e.d * TILE, TILE, TILE, Math.round(px * scale) / scale, Math.round(py * scale) / scale, TILE, TILE);
+  if (e.prop && e.prop !== 'cruz') drawProp(e, px, py + (sentado ? 3 : 0), now);
+}
+
+// Objetos litúrgicos que os ministros carregam
+function drawProp(e, px, py, now) {
+  const P = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(px + x, py + y, w, h); };
+  const OURO = '#e8c14d', LATAO = '#d4a537';
+  switch (e.prop) {
+    case 'cruz':     // cruz processional
+      P(12, -10, 1, 24, '#9c6b3f');
+      P(12, -17, 1, 8, OURO); P(10, -15, 5, 1, OURO); P(12, -15, 1, 1, '#fff4c2');
+      break;
+    case 'vela': {   // castiçal de procissão
+      const f = Math.sin(now / 90 + px) > 0 ? 0 : 1;
+      P(12, 3, 1, 10, LATAO); P(11, 12, 3, 1, LATAO); P(11, -1, 3, 4, '#f7f2e0');
+      P(12, -3 + f, 1, 2, '#ffb030'); P(12, -2, 1, 1, '#fff3b0');
+      break;
+    }
+    case 'turibulo': { // turíbulo balançando, com fumaça
+      const sw = Math.sin(now / 320) * 2.5;
+      for (let i = 0; i <= 4; i++) P(12 + Math.round(sw * i / 4), 9 + i, 1, 1, '#a77d1f');
+      const cx = 12 + Math.round(sw);
+      P(cx - 1, 14, 3, 3, LATAO); P(cx - 1, 14, 3, 1, OURO);
+      for (let k = 0; k < 3; k++) {
+        const ph = (now / 1600 + k / 3) % 1;
+        ctx.fillStyle = `rgba(235,235,245,${0.55 * (1 - ph)})`;
+        ctx.beginPath(); ctx.arc(px + cx + Math.sin(ph * 6 + k) * 2, py + 13 - ph * 16, 1 + ph * 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+      break;
+    }
+    case 'livro':    // Evangeliário
+      P(4, 8, 8, 6, '#a4232d'); P(4, 8, 8, 1, OURO); P(4, 13, 8, 1, OURO); P(7, 9, 2, 4, OURO); P(6, 10, 4, 1, OURO);
+      break;
+    case 'hostia': { // elevação da hóstia
+      const g = ctx.createRadialGradient(px + 8, py - 6, 0, px + 8, py - 6, 9);
+      g.addColorStop(0, 'rgba(255,250,210,0.8)'); g.addColorStop(1, 'rgba(255,250,210,0)');
+      ctx.fillStyle = g; ctx.fillRect(px - 2, py - 16, 20, 20);
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(px + 8, py - 6, 3, 0, Math.PI * 2); ctx.fill();
+      P(7, -7, 3, 1, '#e8dcc0'); P(8, -8, 1, 3, '#e8dcc0');
+      break;
+    }
+    case 'calice':   // cálice
+      P(5, -10, 6, 3, OURO); P(6, -7, 4, 1, LATAO); P(7, -6, 2, 3, LATAO); P(5, -3, 6, 1, LATAO); P(6, -10, 2, 1, '#fff4c2');
+      break;
+  }
+}
+
+function roundRect(x, y, w, h2, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h2, r); ctx.arcTo(x + w, y + h2, x, y + h2, r);
+  ctx.arcTo(x, y + h2, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+function wrapText(text, maxW) {
+  const words = text.split(' '); const lines = []; let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines.slice(0, 4);
+}
+
+function toScreen(wx, wy) { return [(wx * TILE - camX) * scale, (wy * TILE - camY) * scale]; }
+
+function draw(now) {
+  const W2 = canvas.width, H2 = canvas.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#2f5a2a';
+  ctx.fillRect(0, 0, W2, H2);
+  if (!local) {
+    // fundo bonito atrás do login
+    camX = (Math.sin(now / 9000) * 0.5 + 0.5) * Math.max(0, W * TILE - viewW);
+    camY = Math.max(0, Math.min(H * TILE - viewH, 6 * TILE));
+  } else {
+    const tx = (local.rx + 0.5) * TILE - viewW / 2, ty = (local.ry + 0.5) * TILE - viewH / 2;
+    const cw = C.w * TILE, ch = C.h * TILE;
+    camX = Math.max(0, Math.min(cw - viewW, tx));
+    camY = Math.max(0, Math.min(ch - viewH, ty));
+    if (viewW > cw) camX = (cw - viewW) / 2;   // interior menor que a tela: centralizado
+    if (viewH > ch) camY = (ch - viewH) / 2;
+  }
+  if (C !== CIDADE) { ctx.fillStyle = '#1e140c'; ctx.fillRect(0, 0, W2, H2); }
+  camX = Math.round(camX * scale) / scale; camY = Math.round(camY * scale) / scale;
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.setTransform(scale, 0, 0, scale, -camX * scale, -camY * scale);
+  if (C !== CIDADE) desenharInterior(now);
+  else {
+  ctx.drawImage(mapCanvas, 0, 0);
+
+  // Bairro: lotes, obras e construções (de cima para baixo)
+  const completed = app.state?.completedCount ?? 0;
+  for (const lot of LOTS) {
+    if ((lot.y + 4) * TILE < camY || (lot.y - 2) * TILE > camY + viewH) continue;
+    const b = predios()[lot.id];
+    drawLot(ctx, lot, b, !b && !lotLiberado(lot, completed, predios()).ok, b ? SHIRTS[b.shirt] : null, now);
+  }
+
+  // Jardim que floresce com as fases
+  // Enfeites do tempo litúrgico e das festas
+  const tl = tempoHoje();
+  if (app.state?.presepio) drawPresepio(ctx, 44, 21, app.state.presepio, now);
+  if (tl.id === 'advento') drawCoroaAdvento(ctx, 19, 6, tl.velas, now);
+  if (tl.id === 'quaresma' || tl.id === 'semanaSanta') drawVeuRoxo(ctx, 29, 2);
+  if (tl.id === 'pascoa') drawCirio(ctx, 25, 6, now);
+  if (tl.mes?.nome === 'Mês de Maria') drawFloresMaria(ctx, 52, 28, now);
+  if (tl.id === 'natal') { drawLuzesNatal(ctx, 17, 42, 20, now); drawLuzesNatal(ctx, 3, 23, 27, now); drawLuzesNatal(ctx, 37, 57, 27, now); }
+  if (app.state?.festa) {
+    drawBandeirinhas(ctx, 2, 56, 22.6, now);
+    [[5, 25, '#e85d5d', 'pipoca'], [19, 25, '#3f7fd6', 'doces'], [38, 25, '#3fae5a', 'pipoca'], [52, 25, '#f2a03c', 'doces']].forEach(([x, y, c, r]) => drawBarraca(ctx, x, y, c, r));
+  }
+
+  const extrasPascoa = tl.id === 'pascoa' ? 30 : 0;
+  const flowers = CIDADE_COMPLETA ? GARDEN_SLOTS.length : Math.min(GARDEN_SLOTS.length, (app.state?.completedCount || 0) * 2 + extrasPascoa);
+  for (let i = 0; i < flowers; i++) {
+    const [x, y] = GARDEN_SLOTS[i];
+    const sway = Math.sin(now / 700 + i) * 0.4;
+    drawGardenFlower(ctx, x * TILE + sway, y * TILE, 1, i * 7 + x);
+  }
+
+  // Chamas das velas
+  for (const [x, y] of candles) {
+    const f = Math.sin(now / 90 + x * 3) * 0.5 + Math.sin(now / 53 + y) * 0.5;
+    const ox = x * TILE + 7, oy = y * TILE - 1;
+    ctx.fillStyle = 'rgba(255,200,80,0.18)';
+    ctx.beginPath(); ctx.arc(ox + 1, oy + 2, 6 + f, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffb030'; ctx.fillRect(ox, oy + (f > 0.3 ? 0 : 1), 2, 3);
+    ctx.fillStyle = '#fff3b0'; ctx.fillRect(ox + (f > 0 ? 0 : 1), oy + 2, 1, 2);
+  }
+
+  // Marcadores das missões
+  const me = app.state?.members.find(m => m.id === app.me?.id);
+  for (const [x, y, c] of interactTiles) {
+    const pending = (c === 'L' && me && !me.lectio) || (c === 'N' && me && !me.terco) || (c === 'Q' && me && me.quiz == null);
+    const bob = Math.sin(now / 300 + x) * 1.5;
+    if (pending) {
+      const oy = y * TILE - (c === 'N' ? 22 : 10) + bob;
+      ctx.fillStyle = '#2a1e1a'; ctx.fillRect(x * TILE + 5, oy - 1, 6, 9);
+      ctx.fillStyle = '#ffd34d'; ctx.fillRect(x * TILE + 6, oy, 4, 7);
+      ctx.fillStyle = '#2a1e1a'; ctx.fillRect(x * TILE + 7, oy + 1, 2, 3); ctx.fillRect(x * TILE + 7, oy + 5, 2, 1);
+    } else {
+      const a = (Math.sin(now / 500 + x * 2) + 1) / 2;
+      ctx.fillStyle = `rgba(255,240,170,${0.25 + a * 0.5})`;
+      ctx.fillRect(x * TILE + 3 + ((now / 400 + x) % 10), y * TILE - 2 - a * 4, 1, 1);
+      ctx.fillRect(x * TILE + 12 - ((now / 500 + y) % 8), y * TILE + 2 - a * 3, 1, 1);
+    }
+  }
+
+  } // fim do que só existe na cidade
+
+  // Marca do clique
+  if (clickMark && now - clickMark.t < 500) {
+    const k = (now - clickMark.t) / 500;
+    ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 1;
+    ctx.strokeRect(clickMark.x * TILE + 2 - k * 2, clickMark.y * TILE + 2 - k * 2, 12 + k * 4, 12 + k * 4);
+  }
+
+  // Personagens (ordenados por profundidade)
+  const ents = [...[...players.values()].filter(mesmaCena), ...(C === CIDADE ? npcs : [])].sort((a, b) => a.ry - b.ry);
+  for (const e of ents) drawEntity(e, now);
+
+  // Dia e noite (dentro das construções a luz está sempre acesa)
+  if (C === CIDADE) drawLighting(now, ents);
+
+  // Textos em resolução de tela
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const fs = Math.round(12 * dpr);
+
+  // Nomes dos lugares
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `700 ${Math.round(13 * dpr)}px system-ui, sans-serif`;
+  for (const a of C === CIDADE ? Object.values(AREAS) : []) {
+    const [sx, sy] = toScreen(a.x + a.w / 2, a.y - 0.45);
+    const tw = ctx.measureText(a.name).width + 16 * dpr;
+    ctx.fillStyle = 'rgba(40,25,15,0.72)';
+    roundRect(sx - tw / 2, sy - 10 * dpr, tw, 20 * dpr, 6 * dpr); ctx.fill();
+    ctx.fillStyle = '#ffe9b0'; ctx.fillText(a.name, sx, sy + 1);
+  }
+
+  // Placas das construções e barras de progresso das obras
+  ctx.font = `600 ${Math.round(11 * dpr)}px system-ui, sans-serif`;
+  for (const lot of C === CIDADE ? LOTS : []) {
+    const b = predios()[lot.id];
+    const [sx, sy] = toScreen(lot.x + lot.w / 2, lot.y + lot.h + 0.55);
+    if (sx < -100 || sy < -50 || sx > W2 + 100 || sy > H2 + 50) continue;
+    const near = local && Math.abs(local.x - (lot.x + 2)) <= 5 && Math.abs(local.y - (lot.y + 1)) <= 4;
+    if (b && !b.done) {
+      const def = BUILDINGS[b.type];
+      const bw = 92 * dpr, bh = 8 * dpr, k = Math.min(1, b.progress / b.cost);
+      const [, ty] = toScreen(0, lot.y - 0.35);
+      ctx.fillStyle = 'rgba(30,20,10,0.8)'; roundRect(sx - bw / 2 - 3 * dpr, ty - bh / 2 - 3 * dpr, bw + 6 * dpr, bh + 6 * dpr, 4 * dpr); ctx.fill();
+      ctx.fillStyle = '#5a4030'; ctx.fillRect(sx - bw / 2, ty - bh / 2, bw, bh);
+      ctx.fillStyle = '#f2c94c'; ctx.fillRect(sx - bw / 2, ty - bh / 2, bw * k, bh);
+      if (near) {
+        const t = `${def.emoji} ${def.pessoal ? 'Casa de ' + b.ownerName : def.nome} · ${b.progress}/${b.cost} 🧱`;
+        const tw = ctx.measureText(t).width + 10 * dpr;
+        ctx.fillStyle = 'rgba(30,20,10,0.8)'; roundRect(sx - tw / 2, sy - 8 * dpr, tw, 16 * dpr, 4 * dpr); ctx.fill();
+        ctx.fillStyle = '#ffe9b0'; ctx.fillText(t, sx, sy);
+      }
+    } else if (b?.done && near) {
+      const def = BUILDINGS[b.type];
+      const t = def.pessoal ? `Casa de ${b.ownerName}` : `${def.emoji} ${def.nome}`;
+      const tw = ctx.measureText(t).width + 10 * dpr;
+      ctx.fillStyle = 'rgba(255,248,230,0.92)'; roundRect(sx - tw / 2, sy - 8 * dpr, tw, 16 * dpr, 4 * dpr); ctx.fill();
+      ctx.fillStyle = '#3b2414'; ctx.fillText(t, sx, sy);
+    }
+  }
+
+  ctx.font = `600 ${fs}px system-ui, sans-serif`;
+  for (const e of ents) {
+    // nome dos ministros só aparece de perto (não polui a procissão); as falas aparecem sempre
+    const mostraNome = !e.npc || (local && !e.moving && Math.max(Math.abs(e.rx - local.x), Math.abs(e.ry - local.y)) <= 2.5);
+    const [sx, sy] = toScreen(e.rx + 0.5, e.ry - 0.25);
+    const m = app.state?.members.find(x => x.id === e.id);
+    const label = (m?.titulo ? m.titulo.emoji + ' ' : '') + e.name + (m?.done ? ' 🙏' : '') + (m?.aniversarioHoje ? ' 🎂' : '') + (m?.descansando ? ' 😴' : '') + (falando.has(e.id) ? ' 🔊' : '');
+    if (mostraNome) {
+      const tw = ctx.measureText(label).width + 10 * dpr;
+      ctx.fillStyle = e === local ? 'rgba(120,70,20,0.85)' : e.npc ? 'rgba(74,42,106,0.88)' : 'rgba(20,20,30,0.7)';
+      roundRect(sx - tw / 2, sy - 9 * dpr, tw, 17 * dpr, 5 * dpr); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(label, sx, sy);
+    }
+
+  }
+  updateBubbles(ents, now);
+
+  // Confete da fase concluída
+  if (confetti.length) {
+    for (const c of confetti) {
+      c.x += c.vx; c.y += c.vy; c.vy += 0.05 * dpr; c.r += c.vr;
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r);
+      ctx.fillStyle = c.col; ctx.fillRect(-4 * dpr, -2 * dpr, 8 * dpr, 4 * dpr);
+      ctx.restore();
+    }
+    confetti = confetti.filter(c => c.y < H2 + 20);
+  }
+}
+
+function burst() {
+  const cols = ['#f6d25a', '#f28bb0', '#7fc8f8', '#8be08b', '#ffffff'];
+  for (let i = 0; i < 90; i++) {
+    confetti.push({ x: canvas.width / 2 + (Math.random() - 0.5) * 200 * dpr, y: canvas.height * 0.3, vx: (Math.random() - 0.5) * 6 * dpr, vy: -Math.random() * 5 * dpr, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, col: cols[i % cols.length] });
+  }
+}
+
+// ------------------------------------------------------------------ dia e noite
+// Hora do grupo: fuso e relógio vêm do servidor, para todos verem a mesma hora (e a mesma missa).
+// Para testar: ?hora=9.9 começa às 9h54 e o tempo corre; ?vel=20 acelera 20x.
+const params = new URLSearchParams(location.search);
+const horaTeste = params.get('hora');
+const velTeste = params.has('vel') ? Math.max(0, Number(params.get('vel')) || 0) : 1; // vel=0 congela o relógio de teste
+const inicioPagina = Date.now();
+let clockOffset = 0;
+function syncClock(state) { if (state?.now) clockOffset = state.now - Date.now(); }
+const fmtHora = {};
+function gameSeconds() {
+  if (horaTeste !== null && horaTeste !== '' && !isNaN(+horaTeste)) {
+    return (((+horaTeste) * 3600 + ((Date.now() - inicioPagina) / 1000) * velTeste) % 86400 + 86400) % 86400;
+  }
+  const tz = app.state?.tz || 'America/Sao_Paulo';
+  const f = fmtHora[tz] ||= new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  const agora = Date.now() + clockOffset;
+  const [hh, mm, ss] = f.format(new Date(agora)).split(':').map(Number);
+  return hh * 3600 + mm * 60 + ss + (agora % 1000) / 1000;
+}
+const gameHour = () => gameSeconds() / 3600;
+
+// Noite das 18h às 6h, com meia hora de transição antes das 18h e depois das 6h
+function skyAt(h) {
+  let dark;
+  if (h >= 18 || h < 6) dark = 1;
+  else if (h < 6.5) dark = 1 - (h - 6) / 0.5;    // amanhecer
+  else if (h >= 17.5) dark = (h - 17.5) / 0.5;   // entardecer
+  else dark = 0;
+  let tint = null;
+  if (h >= 6 && h < 8) tint = [255, 190, 110, 0.16 * (1 - (h - 6) / 2)];               // manhã dourada
+  else if (h >= 16.5 && h < 18) tint = [255, 140, 60, 0.18 * Math.min(1, (h - 16.5))];  // pôr do sol
+  return { dark, tint };
+}
+
+let horaAtual = gameHour(), horaLida = 0;
+const lightCv = document.createElement('canvas');
+const lctx = lightCv.getContext('2d');
+const FIREFLIES = Array.from({ length: 22 }, (_, i) => {
+  const left = i % 2 === 0;
+  return { x: (left ? 3 : 43) + ((i * 7.31) % 13), y: 3 + ((i * 5.17) % 18), p: i * 1.7 };
+});
+
+function drawLighting(now, ents) {
+  if (now - horaLida > 1000) { horaAtual = gameHour(); horaLida = now; updateClock(horaAtual); }
+  const { dark, tint } = skyAt(horaAtual);
+  const w = canvas.width, hgt = canvas.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (tint) { ctx.fillStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},${tint[3]})`; ctx.fillRect(0, 0, w, hgt); }
+  if (dark <= 0.01) return;
+
+  if (lightCv.width !== w || lightCv.height !== hgt) { lightCv.width = w; lightCv.height = hgt; }
+  const L = lctx;
+  L.globalCompositeOperation = 'source-over';
+  L.clearRect(0, 0, w, hgt);
+  L.fillStyle = `rgba(10,16,46,${0.7 * dark})`;
+  L.fillRect(0, 0, w, hgt);
+  L.globalCompositeOperation = 'destination-out';
+
+  // luzes acesas dentro da igreja, do salão e do centro de pastoral
+  for (const id of ['igreja', 'salao', 'pastoral']) {
+    const a = AREAS[id];
+    const [sx, sy] = toScreen(a.x + 1, a.y + 1);
+    L.fillStyle = 'rgba(0,0,0,0.7)';
+    L.fillRect(sx, sy, (a.w - 2) * TILE * scale, (a.h - 2) * TILE * scale);
+  }
+  const R = r => r * TILE * scale;
+  const visible = (sx, sy, rr) => sx > -rr && sy > -rr && sx < w + rr && sy < hgt + rr;
+  const hole = (wx, wy, r, strength = 1) => {
+    const [sx, sy] = toScreen(wx, wy), rr = R(r);
+    if (!visible(sx, sy, rr)) return;
+    const g = L.createRadialGradient(sx, sy, 0, sx, sy, rr);
+    g.addColorStop(0, `rgba(0,0,0,${strength})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    L.fillStyle = g; L.fillRect(sx - rr, sy - rr, rr * 2, rr * 2);
+  };
+  const flick = (i) => 1 + Math.sin(now / 120 + i * 3) * 0.04;
+  lamps.forEach(([x, y], i) => hole(x + 0.5, y + 0.3, 3.4 * flick(i)));
+  candles.forEach(([x, y], i) => hole(x + 0.5, y, 1.7 * flick(i + 9), 0.85));
+  windows.forEach(([x, y]) => hole(x + 0.5, y + 1, 1.6, 0.6));
+  const tlL = tempoHoje();
+  if (tlL.id === 'natal') for (const [x0, x1, y] of [[17, 42, 20], [3, 23, 27], [37, 57, 27]]) for (let x = x0; x < x1; x += 3) hole(x + 0.5, y + 0.2, 1.2, 0.5);
+  if (app.state?.presepio) hole(46, 21, 3, 0.9);
+  const builtLots = LOTS.filter(l => predios()[l.id]?.done);
+  builtLots.forEach(l => hole(l.x + 2, l.y + 2.6, 2.8, 0.85));
+  for (const e of ents) hole(e.rx + 0.5, e.ry + 0.5, 2, 0.6);   // lanterninha de cada um
+  ctx.drawImage(lightCv, 0, 0);
+
+  // brilho quente das luzes
+  ctx.globalCompositeOperation = 'lighter';
+  const glow = (wx, wy, r, rgb, a) => {
+    const [sx, sy] = toScreen(wx, wy), rr = R(r);
+    if (!visible(sx, sy, rr)) return;
+    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr);
+    g.addColorStop(0, `rgba(${rgb},${a * dark})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g; ctx.fillRect(sx - rr, sy - rr, rr * 2, rr * 2);
+  };
+  lamps.forEach(([x, y], i) => glow(x + 0.5, y + 0.1, 2.2 * flick(i), '255,200,110', 0.35));
+  candles.forEach(([x, y], i) => glow(x + 0.5, y, 1.1 * flick(i + 9), '255,170,70', 0.4));
+  windows.forEach(([x, y]) => glow(x + 0.5, y + 0.8, 1.3, '150,140,255', 0.25));
+  builtLots.forEach(l => glow(l.x + 2, l.y + 2.4, 1.8, '255,190,100', 0.22));
+
+  // vaga-lumes na praça
+  for (const f of FIREFLIES) {
+    const a = Math.max(0, Math.sin(now / 700 + f.p)) * dark;
+    if (a < 0.05) continue;
+    const wx = f.x + Math.sin(now / 2300 + f.p) * 1.2, wy = f.y + Math.cos(now / 1900 + f.p) * 0.8;
+    glow(wx, wy, 0.35, '220,255,120', 0.8 * a);
+    const [sx, sy] = toScreen(wx, wy);
+    ctx.fillStyle = `rgba(240,255,170,${a})`;
+    ctx.fillRect(sx - scale / 2, sy - scale / 2, scale, scale);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function updateClock(h) {
+  const el = $('#clock'); if (!el) return;
+  const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+  const icon = h >= 18 || h < 6 ? '🌙' : h < 8 ? '🌅' : h >= 16.5 ? '🌇' : '☀️';
+  el.textContent = `${icon} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+// ------------------------------------------------------------------ balões de fala
+// Ficam numa camada da página acima do HUD e dos menus. Durante a missa, para quem está dentro da igreja,
+// as falas dos ministros que estariam fora da tela ficam presas na borda, com o nome de quem fala.
+const bubbleEls = new Map();
+function updateBubbles(ents, now) {
+  const layer = $('#bubbles');
+  const vivos = new Set();
+  const naIgreja = local && C === CIDADE && areaAt(local.x, local.y).id === 'igreja';
+  const W = innerWidth, Hh = innerHeight;
+  // começa abaixo do que estiver no topo: faixa da missa e avisos
+  let topoMin = 12;
+  const banner = $('#missa-banner');
+  if (!banner.hidden) { const r = banner.getBoundingClientRect(); if (r.top < Hh / 2) topoMin = Math.max(topoMin, r.bottom + 6); }
+  const toasts = $('#toasts');
+  if (toasts.children.length) topoMin = Math.max(topoMin, toasts.getBoundingClientRect().bottom + 6);
+  const baseMax = Hh - (innerWidth <= 700 ? 130 : 70);           // nem os botões de baixo
+  const presos = [];
+  for (const e of ents) {
+    if (!e.bubble || e.bubble.until <= now) continue;
+    const [sxd, syd] = toScreen(e.rx + 0.5, e.ry - 0.25);
+    let x = sxd / dpr, y = syd / dpr - 14;                        // ponta do balão (CSS px)
+    const fixar = !!(e.npc && naIgreja);
+    const fora = x < 0 || x > W || y < topoMin || y > baseMax;
+    if (fora && !fixar) continue;                                  // fala de jogador fora da tela: fica só no chat
+    let el = bubbleEls.get(e.id);
+    if (!el) { el = h('div', { class: 'bubble' }); layer.append(el); bubbleEls.set(e.id, el); }
+    vivos.add(e.id);
+    const preso = !!(fixar && fora);
+    const chave = (preso ? '1' : '0') + e.bubble.text;
+    if (el.dataset.k !== chave) {
+      el.dataset.k = chave;
+      el.replaceChildren(...(preso ? [h('b', { class: 'quem' }, e.name + ':')] : []), e.bubble.text);
+      el.classList.toggle('npc', !!e.npc);
+      el.classList.toggle('preso', preso);
+      el._w = el.offsetWidth; el._h = el.offsetHeight;
+    }
+    const w = el._w, bh = el._h;
+    x = Math.min(Math.max(x, 8 + w / 2), W - 8 - w / 2);
+    let top = y - bh - 6;
+    if (preso) { top = Math.min(Math.max(top, topoMin), baseMax - bh); presos.push({ el, x, top, w, bh }); }
+    else el.style.transform = `translate(${Math.round(x - w / 2)}px, ${Math.round(top)}px)`;
+  }
+  // falas presas na borda: empilha para não se sobreporem
+  presos.sort((a, b) => a.top - b.top || a.x - b.x);
+  const usados = [];
+  for (const p of presos) {
+    let top = p.top;
+    for (const u of usados) {
+      const cruzaX = Math.abs(p.x - u.x) < (p.w + u.w) / 2 + 6;
+      if (cruzaX && top < u.top + u.bh + 6 && top + p.bh > u.top - 6) top = u.top + u.bh + 6;
+    }
+    usados.push({ ...p, top });
+    p.el.style.transform = `translate(${Math.round(p.x - p.w / 2)}px, ${Math.round(top)}px)`;
+  }
+  for (const [id, el] of bubbleEls) if (!vivos.has(id)) { el.remove(); bubbleEls.delete(id); }
+}
+
+// Interior da construção onde o jogador está
+function desenharInterior(now) {
+  ctx.drawImage(C.canvas, 0, 0);
+  for (const [x, y] of C.velas) {
+    const f = Math.sin(now / 90 + x * 3) * 0.5 + Math.sin(now / 53 + y) * 0.5;
+    const ox = x * TILE + 7, oy = y * TILE - 1;
+    ctx.fillStyle = 'rgba(255,200,80,0.2)'; ctx.beginPath(); ctx.arc(ox + 1, oy + 2, 6 + f, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffb030'; ctx.fillRect(ox, oy + (f > 0.3 ? 0 : 1), 2, 3);
+    ctx.fillStyle = '#fff3b0'; ctx.fillRect(ox + (f > 0 ? 0 : 1), oy + 2, 1, 2);
+  }
+}
+
+function celebrate(info) {
+  const phase = info.phase ?? info;
+  const cols = ['#f6d25a', '#f28bb0', '#7fc8f8', '#8be08b', '#ffffff', '#ff9f43'];
+  for (let i = 0; i < 220; i++) {
+    confetti.push({ x: Math.random() * canvas.width, y: -Math.random() * canvas.height * 0.5, vx: (Math.random() - 0.5) * 3 * dpr, vy: Math.random() * 2 * dpr, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, col: cols[i % cols.length] });
+  }
+  UI.openModal('Fase concluída!', h('div', { class: 'done-msg' },
+    h('div', { class: 'big-emoji' }, '🎉🙏🌸'),
+    h('h3', {}, `Fase ${phase} concluída!`),
+    h('p', {}, 'Todo o grupo cumpriu a missão de hoje. Novas flores nasceram no jardim da Matriz!'),
+    info.bonus ? h('p', { class: 'ok' }, `+${info.bonus} 🧱 para cada um que cumpriu (${info.membros} irmão${info.membros > 1 ? 's' : ''}${info.mult > 1 ? `, ×${info.mult} pela sequência de ${info.seq} dias` : ''})`) : '',
+    info.seq >= 2 ? h('p', {}, `🔥 ${info.seq} dias seguidos! Não deixem a corrente quebrar.`) : '',
+    h('p', { class: 'muted' }, '“Onde dois ou três estiverem reunidos em meu nome, eu estou ali, no meio deles.” (Mt 18,20)'),
+    h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: UI.closeModal }, 'Amém!'))));
+}
+
+// ------------------------------------------------------------------ tempo litúrgico do dia
+let tlCache = { dia: null, v: { id: 'comum' } };
+function tempoHoje() {
+  const d = app.state?.today; if (!d) return tlCache.v;
+  if (tlCache.dia !== d) tlCache = { dia: d, v: tempoLiturgico(d) };
+  return tlCache.v;
+}
+
+// ------------------------------------------------------------------ missa
+const MOMENTOS = momentosDaMissa();
+const respondidas = new Set();
+let npcs = [];
+let missaAtual = null;      // { hora, t, fase }
+let liturgiaMissa = null, liturgiaDia = null;
+let bencaoLocal = null;     // balão "O Corpo de Cristo" só para quem comungou
+const avisosMissa = new Set();
+const VARIANTE = { A1: 0, A2: 1, C1: 0, C2: 1 };
+
+function updateMissa(now) {
+  const hoje = app.state?.today;
+  if (hoje && liturgiaDia !== hoje) {
+    liturgiaDia = hoje;
+    UI.loadLiturgia(hoje).then(l => { liturgiaMissa = l; }).catch(() => {});
+  }
+  const m = missaNoMomento(gameSeconds());
+  if (!m) { npcs = []; missaAtual = null; $('#missa-banner').hidden = true; $('#resposta').hidden = true; return; }
+  const r = roteiro(liturgiaMissa);
+  const fase = faseAtual(r, m.t);
+  missaAtual = { ...m, fase };
+  npcs = atoresNoMomento(r, m.t).map(a => {
+    const fala = bencaoLocal && bencaoLocal.id === a.id && bencaoLocal.until > now ? bencaoLocal.texto : a.fala;
+    return {
+      id: a.id, name: a.nome, npc: true, tipo: a.tipo,
+      sheet: npcSheet(a.tipo, liturgiaMissa?.cor, VARIANTE[a.id.slice(4)] || 0),
+      rx: a.x, ry: a.y, x: Math.round(a.x), y: Math.round(a.y), d: a.d, moving: a.moving, sit: a.sentado,
+      prop: a.objeto, bubble: fala ? { text: fala, until: now + 500 } : null,
+    };
+  });
+
+  // faixa no topo e avisos
+  const banner = $('#missa-banner');
+  const txt = m.t < 0
+    ? `⛪ Missa das ${m.hora}h começa em ${Math.max(1, Math.ceil(-m.t / 60))} min · Igreja Matriz`
+    : `⛪ Missa das ${m.hora}h · ${fase?.titulo || ''}`;
+  if (banner.textContent !== txt) banner.textContent = txt;
+  banner.hidden = false;
+  // botão de resposta do povo (conta para a participação na missa)
+  const btnR = $('#resposta');
+  const naIgreja = local && C === CIDADE && areaAt(local.x, local.y).id === 'igreja';
+  const idx = naIgreja && m.t >= 0 ? MOMENTOS.respostas.findIndex(r => m.t >= r.t - 2 && m.t <= r.t + 9) : -1;
+  if (idx >= 0 && !UI.modalOpen()) {
+    const feita = respondidas.has(`${m.hora}-${idx}`);
+    const txt = feita ? '✔ Respondido' : `🙏 Responder: “${MOMENTOS.respostas[idx].texto}”`;
+    if (btnR.textContent !== txt) btnR.textContent = txt;
+    btnR.disabled = feita; btnR.dataset.idx = idx; btnR.hidden = false;
+  } else btnR.hidden = true;
+
+  if (local) {
+    const chave = `${hoje}-${m.hora}`;
+    if (m.t < -200 && !avisosMissa.has(chave + 'pre')) { avisosMissa.add(chave + 'pre'); UI.toast(`🔔 A Missa das ${m.hora}h começa em 5 minutos na Igreja Matriz!`, 7000); }
+    if (m.t >= 0 && m.t < 90 && !avisosMissa.has(chave + 'ini')) { avisosMissa.add(chave + 'ini'); avisosMissa.add(chave + 'pre'); UI.toast(`🔔 A Missa das ${m.hora}h começou! Venha para a Igreja Matriz.`, 7000); }
+  }
+}
+
+$('#resposta').onclick = () => {
+  const idx = Number($('#resposta').dataset.idx);
+  if (!missaAtual || Number.isNaN(idx)) return;
+  app.send({ t: 'missaResposta', idx });
+  respondidas.add(`${missaAtual.hora}-${idx}`); // otimista; o servidor confere
+  if (local) local.bubble = { text: MOMENTOS.respostas[idx].texto, until: performance.now() + 3000 };
+};
+
+// ------------------------------------------------------------------ laço principal
+let lastArea = null;
+function loop(now) {
+  updateLocal(now);
+  for (const e of players.values()) updateEntity(e, now);
+  updateMissa(now);
+  draw(now);
+
+  if (local) {
+    const it = nearbyInteract();
+    const btn = $('#action');
+    if (it && !UI.modalOpen()) { btn.hidden = false; btn.textContent = it.label; } else btn.hidden = true;
+    const lugar = C === CIDADE ? areaAt(local.x, local.y).name : C.nome;
+    if (lugar !== lastArea) { lastArea = lugar; $('#where').textContent = '📍 ' + lugar; }
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ------------------------------------------------------------------ botões
+$('#btn-help').onclick = () => UI.openHelp();
+$('#btn-avatar').onclick = () => app.me && UI.openAvatar(app);
+$('#btn-quadro').onclick = () => app.openPanel('quadro');
+$('#btn-perfil').onclick = () => app.openPanel('perfil');
+$('#btn-logout').onclick = () => {
+  if (!confirm('Sair da sua conta neste aparelho?')) return;
+  app.send({ t: 'logout', token: app.token });
+  localStorage.removeItem('token');
+  location.reload();
+};
+$('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') UI.closeModal(); });
+
+connect();
