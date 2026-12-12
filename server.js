@@ -1176,6 +1176,11 @@ const MIME = {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  // health check: o Render e o monitor externo batem aqui (resposta leve, sem tocar nos dados)
+  if (url.pathname === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ ok: true, online: online.size, uptime: Math.round(process.uptime()) }));
+  }
   if (url.pathname === '/api/config') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(JSON.stringify({ googleClientId: GOOGLE_CLIENT_ID || null }));

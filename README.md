@@ -175,7 +175,10 @@ Para o pessoal jogar de casa, hospede o servidor em um serviço que rode Node.js
 **No Render:** o arquivo `render.yaml` já deixa tudo pronto (plano Starter, disco de 1 GB em `/var/data`).
 No painel do Render: *New → Blueprint* → escolha o repositório do GitHub. Depois, no Google Cloud
 (*Credenciais → seu Client ID → Origens JavaScript autorizadas*), adicione o endereço `https://….onrender.com`.
-O plano gratuito não serve: ele dorme após 15 minutos e apaga os dados a cada reinício.
+O `render.yaml` está no plano **gratuito**: para não dormir, um monitor externo (ex.: UptimeRobot) chama
+`https://….onrender.com/healthz` a cada 5 minutos. **Atenção:** no plano grátis o disco é apagado a cada
+deploy ou reinício, então os dados (cadastros, fases, tijolos) se perdem nessas horas. Para guardar de vez,
+use o plano Starter com disco (`plan: starter`, `DATA_DIR=/var/data` e um bloco `disk`) ou um banco externo.
 
 ## Conversa por voz (quem senta junto)
 
