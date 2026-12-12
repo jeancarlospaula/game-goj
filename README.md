@@ -168,17 +168,32 @@ Para o pessoal jogar de casa, hospede o servidor em um serviço que rode Node.js
 (ex.: Railway, Render, Fly.io ou um VPS). Pontos importantes:
 
 - Comando de início: `npm start`. A porta vem da variável `PORT`.
-- Os dados ficam em `data/db.json`. **Use um disco persistente** e aponte a variável `DATA_DIR` para ele;
-  sem isso, os cadastros e as fases somem quando o servidor reinicia.
+- Os dados ficam em `data/db.json`, ou num Postgres se houver `DATABASE_URL` (recomendado: veja abaixo).
+  Sem nenhum dos dois persistente, os cadastros e as fases somem quando o servidor reinicia.
 - O fuso horário das fases é `America/Sao_Paulo` (mude com a variável `GAME_TZ`).
 
 **No Render:** o arquivo `render.yaml` já deixa tudo pronto (plano Starter, disco de 1 GB em `/var/data`).
 No painel do Render: *New → Blueprint* → escolha o repositório do GitHub. Depois, no Google Cloud
 (*Credenciais → seu Client ID → Origens JavaScript autorizadas*), adicione o endereço `https://….onrender.com`.
 O `render.yaml` está no plano **gratuito**: para não dormir, um monitor externo (ex.: UptimeRobot) chama
-`https://….onrender.com/healthz` a cada 5 minutos. **Atenção:** no plano grátis o disco é apagado a cada
-deploy ou reinício, então os dados (cadastros, fases, tijolos) se perdem nessas horas. Para guardar de vez,
-use o plano Starter com disco (`plan: starter`, `DATA_DIR=/var/data` e um bloco `disk`) ou um banco externo.
+`https://….onrender.com/healthz` a cada 5 minutos. Como o disco do plano grátis é apagado a cada deploy,
+os dados ficam num **Postgres grátis do Supabase** (variável `DATABASE_URL`).
+
+### Banco de dados no Supabase
+
+1. Em supabase.com crie um projeto (região *South America (São Paulo)*) e guarde a senha do banco.
+2. No projeto: **Connect → Session pooler** e copie o endereço `postgresql://postgres.xxxx:[SENHA]@aws-…pooler.supabase.com:5432/postgres`,
+   trocando `[SENHA]` pela senha. Use o *Session pooler*: a conexão direta (`db.xxxx.supabase.co`) não funciona a partir do Render.
+3. No Render, coloque esse endereço em `DATABASE_URL`. Na primeira vez o jogo cria sozinho a tabela `jornada_dados`.
+4. Opcional (mais seguro): em *Database Settings → SSL Configuration* baixe o certificado e cole o conteúdo em `DATABASE_CA`.
+   Sem ele a conexão é criptografada, mas o certificado não é verificado.
+
+O projeto grátis do Supabase pausa após 7 dias sem uso; o jogo faz uma consulta leve a cada 12 horas para evitar isso.
+Se o banco estiver fora do ar, o servidor não sobe (de propósito: começar vazio apagaria os dados).
+
+**Levar os dados do seu computador para o banco** (ex.: sua conta e seus tijolos): no Render, pause o serviço (*Suspend*),
+rode `DATABASE_URL='postgresql://…' npm run enviar-dados -- data/db.json` e depois religue (*Resume*).
+O script mostra o que há no arquivo e no banco e pede confirmação antes de substituir.
 
 ## Conversa por voz (quem senta junto)
 

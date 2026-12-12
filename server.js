@@ -1,7 +1,7 @@
 // Jornada de Oração: servidor multiplayer
 // - Serve os arquivos do jogo (pasta public/)
 // - WebSocket para posições, chat, missões, fases, cidade, missa e comunidade
-// - Persistência simples em data/db.json
+// - Persistência em data/db.json, ou no Postgres se houver DATABASE_URL (armazem.js)
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -18,12 +18,12 @@ import {
 import { tempoLiturgico, addDias, deIso, dataIso, NOVENA_INICIO } from './public/js/calendario.js';
 import { missaNoMomento, momentosDaMissa, DURACAO } from './public/js/missa.js';
 import { gerarQuizAutomatico, gerarQuizIA, iaDisponivel } from './quiz.js';
+import { criarArmazem } from './armazem.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
 const TZ = process.env.GAME_TZ || 'America/Sao_Paulo';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const LITURGIA_API = 'https://liturgia.up.railway.app/v2/';
 // A entrada no jogo é só pelo Google: crie um "ID do cliente OAuth" (aplicativo da Web) e coloque em GOOGLE_CLIENT_ID (.env).
@@ -56,27 +56,45 @@ let db = {
   descanso: {}, lembretes: {}, intencoes: [], rezasDia: {}, parabens: {}, novena: {}, missaRecompensa: {},
   metas: {}, config: {},
 };
+// Se não conseguir ler os dados, o servidor NÃO sobe: começar vazio apagaria tudo na primeira gravação
+const armazem = await criarArmazem({ dataDir: DATA_DIR, databaseUrl: (process.env.DATABASE_URL || '').trim() }).catch(e => {
+  console.error('❌ Não consegui conectar ao banco de dados:', e.message || e.code || String(e), '(confira DATABASE_URL)'); process.exit(1);
+});
 try {
-  if (fs.existsSync(DB_FILE)) db = { ...db, ...JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) };
+  const salvo = await armazem.carregar();
+  if (salvo) db = { ...db, ...salvo };
+  console.log(`  💾 Dados em ${armazem.nome}${salvo ? '' : ' (vazio: começando do zero)'}`);
 } catch (e) {
-  console.error('Não consegui ler o banco de dados, começando vazio:', e.message);
+  console.error('❌ Não consegui ler os dados do jogo:', e.message); process.exit(1);
 }
 
-let saveTimer = null;
-function gravar() {
-  saveTimer = null;
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = DB_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(db, null, 1));
-  fs.renameSync(tmp, DB_FILE);
-}
+// Gravação: espera um instante para juntar várias mudanças; nunca duas gravações ao mesmo tempo; se falhar, tenta de novo
+let saveTimer = null, gravando = null, pendente = false;
 function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(gravar, 250);
+  saveTimer = setTimeout(gravarAgora, 400);
 }
+function gravarAgora() {
+  clearTimeout(saveTimer); saveTimer = null;
+  if (gravando) { pendente = true; return gravando; }
+  gravando = (async () => {
+    do {
+      pendente = false;
+      try { await armazem.gravar(db); }
+      catch (e) { console.error('Falha ao gravar os dados (tento de novo em 5 s):', e.message); pendente = true; await new Promise(r => setTimeout(r, 5000)); }
+    } while (pendente);
+  })().finally(() => { gravando = null; });
+  return gravando;
+}
+// De 12 em 12 horas, uma consulta leve mantém o banco acordado mesmo se ninguém jogar por dias
+setInterval(() => armazem.tocar().catch(e => console.error('Falha ao tocar o banco:', e.message)), 12 * 3600 * 1000).unref();
 // Ao desligar (ex.: nova versão no Render), grava o que estiver pendente antes de sair
-for (const sinal of ['SIGTERM', 'SIGINT']) process.on(sinal, () => {
-  if (saveTimer) { clearTimeout(saveTimer); try { gravar(); } catch (e) { console.error('Falha ao gravar na saída:', e.message); } }
+let saindo = false;
+for (const sinal of ['SIGTERM', 'SIGINT']) process.on(sinal, async () => {
+  if (saindo) return; saindo = true;
+  setTimeout(() => process.exit(1), 9000).unref();
+  if (saveTimer || gravando) await gravarAgora();
+  await armazem.fechar().catch(() => {});
   process.exit(0);
 });
 

@@ -11,8 +11,10 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "24"
-      - key: DATA_DIR
-        value: /tmp/dados     # ATENÇÃO: no plano grátis o disco é apagado a cada deploy ou reinício
+      - key: DATABASE_URL     # Supabase → Connect → Session pooler (porta 5432). Os dados ficam lá, não no disco do Render
+        sync: false
+      - key: DATABASE_CA      # opcional: conteúdo do certificado do Supabase (Database Settings → SSL → Download)
+        sync: false
       - key: GAME_TZ
         value: America/Sao_Paulo
       - key: GOOGLE_CLIENT_ID
