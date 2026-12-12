@@ -1,11 +1,11 @@
 // Jornada de Oração: cliente
-import { TILE, W, H, MAP, AREAS, INTERACT, GARDEN_SLOTS, LOTS, tileAt, isWalkable, areaAt, lotAt, isSeat, seatFacing } from './map.js';
-import { renderMap, charSheet, npcSheet, drawGardenFlower, drawLot, SHIRTS } from './art.js';
+import { TILE, W, H, MAP, AREAS, INTERACT, GARDEN_SLOTS, LOTS, tileAt, isWalkable, areaAt, lotAt, isSeat, seatFacing, lotById } from './map.js';
+import { renderMap, charSheet, npcSheet, drawGardenFlower, drawLot, SHIRTS, cabineRoda } from './art.js';
 import { missaNoMomento, roteiro, atoresNoMomento, faseAtual, momentosDaMissa } from './missa.js';
 import { tempoLiturgico } from './calendario.js';
 import { lotLiberado } from './map.js';
 import { drawPresepio, drawCoroaAdvento, drawCirio, drawVeuRoxo, drawFloresMaria, drawBandeirinhas, drawBarraca, drawLuzesNatal } from './art.js';
-import { BUILDINGS, DECORACOES, ACESSORIOS } from './city.js';
+import { BUILDINGS, DECORACOES, ACESSORIOS, RODA_VOLTA_MS, RODA_CABINES, cabineDeBaixo, PEIXES } from './city.js';
 import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
 import { renderInterior } from './art.js';
 import * as UI from './ui.js';
@@ -117,7 +117,7 @@ function predios() {
 // Na visualização, construir, doar, mobiliar, decorar e comprar acessórios acontecem só na tela, com tijolos de teste.
 const TERRENOS_LIVRES_VISAO = new Set(['L1-5']);  // primeiro lote à direita da avenida
 const teste = { bricks: 999, itens: [], acc: null };
-const ACOES_TESTE = new Set(['build', 'contribute', 'cancelBuild', 'comprar', 'equipar']);
+const ACOES_TESTE = new Set(['build', 'contribute', 'cancelBuild', 'comprar', 'equipar', 'atividade', 'pescaLancar', 'pescaPuxar', 'pescaInfo']);
 
 // Estado do servidor com as coisas do modo de teste por cima
 function estadoDeTeste(st) {
@@ -129,6 +129,7 @@ function estadoDeTeste(st) {
 }
 
 function acaoDeTeste(msg) {
+  if (['atividade', 'pescaLancar', 'pescaPuxar', 'pescaInfo'].includes(msg.t)) return passeioDeTeste(msg);
   const me = app.me, b = predios()[msg.lotId];
   const aviso = t => UI.toast('🧪 ' + t);
   if (msg.t === 'build') {
@@ -202,7 +203,7 @@ const app = {
   },
   openPanel(id, arg) {
     if (!this.state) return;
-    ({ lectio: UI.openLectio, terco: UI.openTerco, quadro: UI.openQuadro, mural: UI.openMural, sacrario: UI.openSacrario, quiz: UI.openQuiz, lote: UI.openLote,
+    ({ lectio: UI.openLectio, terco: UI.openTerco, quadro: UI.openQuadro, mural: UI.openMural, sacrario: UI.openSacrario, quiz: UI.openQuiz, lote: abrirLote,
       intencoes: UI.openIntencoes, viasacra: UI.openViaSacra, presepio: UI.openPresepio, perfil: UI.openPerfil })[id]?.(this, arg);
   },
 };
@@ -214,7 +215,7 @@ let local = null;           // entidade do jogador local
 let confetti = [];
 
 function makeEntity(p) {
-  return { id: p.id, name: p.name, avatar: p.avatar, x: p.x, y: p.y, d: p.d || 0, rx: p.x, ry: p.y, fx: p.x, fy: p.y, t0: 0, moving: false, walkT: 0, bubble: null, sit: !!p.s, cena: p.cena || 'cidade' };
+  return { id: p.id, name: p.name, avatar: p.avatar, x: p.x, y: p.y, d: p.d || 0, rx: p.x, ry: p.y, fx: p.x, fy: p.y, t0: 0, moving: false, walkT: 0, bubble: null, sit: !!p.s, cena: p.cena || 'cidade', at: p.at || null };
 }
 
 // ------------------------------------------------------------------ rede
@@ -303,6 +304,7 @@ function onMessage(m) {
       for (const p of m.players) players.set(p.id, makeEntity(p));
       UI.hideLogin();
       onVozGrupo({ voz: false, membros: [] }); // conexão nova: nenhuma conversa de voz aberta
+      atualizarPasseio();
       $('#ui').hidden = false;
       UI.renderHud(app);
       updateOnline();
@@ -313,6 +315,8 @@ function onMessage(m) {
       break;
     }
     case 'vozGrupo': onVozGrupo(m); break;
+    case 'atividade': { const e = players.get(m.id); if (e) e.at = m.at; if (e === local) atualizarPasseio(); break; }
+    case 'pescaLancada': case 'pescaResultado': case 'pescaInfo': UI.onPesca(app, m); break;
     case 'rtc': onRtc(m); break;
     case 'join': players.set(m.player.id, makeEntity(m.player)); updateOnline(); break;
     case 'cena': {
@@ -420,10 +424,81 @@ const KEYMAP = { ArrowDown: 0, s: 0, S: 0, ArrowLeft: 1, a: 1, A: 1, ArrowRight:
 let path = [];
 let pendingInteract = null;
 
+// ------------------------------------------------------------------ roda gigante e lago da pesca
+function abrirLote(app, lotId) {
+  const b = predios()[lotId];
+  if (b?.done && b.type === 'roda') return app.send({ t: 'atividade', tipo: 'roda', lotId });
+  if (b?.done && b.type === 'lago') return UI.openPesca(app, lotId);
+  return UI.openLote(app, lotId);
+}
+// Quem está na roda aparece dentro da cabine (pequenininho), e o nome acompanha a cabine
+function desenharPassageiros(ents) {
+  const ms = Date.now() + clockOffset;
+  for (const e of ents) {
+    if (e.at?.tipo !== 'roda') continue;
+    const lot = lotById(e.at.lotId); if (!lot) continue;
+    const c = cabineRoda(lot, e.at.cabine, ms);
+    const juntos = ents.filter(o => o.at?.tipo === 'roda' && o.at.lotId === e.at.lotId && o.at.cabine === e.at.cabine);
+    const dx = juntos.length > 1 ? (juntos.indexOf(e) ? 2 : -2) : 0;
+    e.rx = (c.x + dx) / TILE - 0.5; e.ry = c.y / TILE - 0.55; // o nome e os balões seguem a cabine
+    const sheet = e.sheet || charSheet(e.avatar);
+    ctx.drawImage(sheet, 0, 0, TILE, 10, c.x + dx - 4, c.y - 4, 8, 5);
+  }
+}
+// Zoom da vista lá de cima: a câmera se afasta conforme a cabine sobe
+function zoomDoPasseio() {
+  let f = 1;
+  if (local?.at?.tipo === 'roda' && C === CIDADE) {
+    const p = Math.min(1, Math.max(0, (Date.now() + clockOffset - local.at.inicio) / RODA_VOLTA_MS));
+    const altura = (1 - Math.cos(p * Math.PI * 2)) / 2;           // 0 embaixo, 1 no topo
+    const fMin = Math.min(1, Math.max(0.25, canvas.width / (W * TILE) / escalaBase)); // no topo cabe a cidade inteira na largura
+    f = 1 - (1 - fMin) * Math.pow(altura, 1.4);
+    const lot = lotById(local.at.lotId);
+    if (lot) { const c = cabineRoda(lot, local.at.cabine, Date.now() + clockOffset); local.rx = c.x / TILE - 0.5; local.ry = c.y / TILE - 0.55; } // a câmera segue a cabine
+  }
+  if (Math.abs(scale - escalaBase * f) > 1e-6) { scale = escalaBase * f; viewW = canvas.width / scale; viewH = canvas.height / scale; }
+}
+function atualizarPasseio() {
+  const el = $('#passeio');
+  const naRoda = local?.at?.tipo === 'roda';
+  el.hidden = !naRoda;
+  if (naRoda) { path = []; pendingInteract = null; keys.clear(); }
+}
+$('#passeio-descer').onclick = () => app.send({ t: 'atividade', tipo: null });
+// Modo de teste (?cidade=completa): roda e pesca acontecem só na tela
+let testePesca = null;
+function passeioDeTeste(msg) {
+  const agora = Date.now() + clockOffset;
+  if (msg.t === 'atividade') {
+    clearTimeout(passeioDeTeste.timer);
+    local.at = msg.tipo === 'roda' ? { tipo: 'roda', lotId: msg.lotId, cabine: cabineDeBaixo(agora), inicio: agora } : msg.tipo ? { tipo: msg.tipo, lotId: msg.lotId } : null;
+    if (local.at?.tipo === 'roda') passeioDeTeste.timer = setTimeout(() => passeioDeTeste({ t: 'atividade', tipo: null }), RODA_VOLTA_MS);
+    atualizarPasseio();
+    return;
+  }
+  teste.peixes ||= {}; teste.lances ??= 8;
+  const responder = m => setTimeout(() => UI.onPesca(app, m), 50);
+  if (msg.t === 'pescaInfo') return responder({ t: 'pescaInfo', album: teste.peixes, restam: teste.lances, mes: 0 });
+  if (msg.t === 'pescaLancar') {
+    if (teste.lances <= 0) return responder({ t: 'pescaResultado', fim: true, restam: 0 });
+    teste.lances--; const espera = 2500 + Math.random() * 5000; testePesca = Date.now() + espera;
+    return responder({ t: 'pescaLancada', espera, restam: teste.lances });
+  }
+  if (msg.t === 'pescaPuxar' && testePesca) {
+    const dt = Date.now() - testePesca; testePesca = null;
+    if (dt < -150) return responder({ t: 'pescaResultado', cedo: true, restam: teste.lances });
+    if (dt > 1900) return responder({ t: 'pescaResultado', tarde: true, restam: teste.lances });
+    const lista = Object.entries(PEIXES); let r = Math.random() * lista.reduce((s, [, p]) => s + p.peso, 0), peixe = lista[0][0];
+    for (const [id, p] of lista) { if (r < p.peso) { peixe = id; break; } r -= p.peso; }
+    teste.peixes[peixe] = (teste.peixes[peixe] || 0) + 1;
+    return responder({ t: 'pescaResultado', peixe, tijolos: 0, restam: teste.lances, album: teste.peixes, mes: 0 });
+  }
+}
+
 window.addEventListener('keydown', e => {
   if (e.key === 'Escape') { UI.closeModal(); $('#chatinput').blur(); return; }
   if (e.target.matches('input, textarea')) return;
-  if (UI.modalOpen() || !local) return;
+  if (UI.modalOpen() || !local || local.at?.tipo === 'roda') return;
   if (e.key in KEYMAP) {
     e.preventDefault();
     keys.add(KEYMAP[e.key]); tapped.add(KEYMAP[e.key]); path = []; pendingInteract = null;
@@ -469,7 +544,7 @@ function findPath(sx, sy, tx, ty) {
 }
 
 canvas.addEventListener('pointerdown', e => {
-  if (!local || UI.modalOpen()) return;
+  if (!local || UI.modalOpen() || local.at?.tipo === 'roda') return;
   const { x: wx, y: wy } = screenToWorld(e.clientX, e.clientY);
   const tx = Math.floor(wx), ty = Math.floor(wy);
   const c = C.tile(tx, ty);
@@ -543,6 +618,8 @@ function lotLabel(lot) {
   if (!b) return (app.state?.completedCount ?? 0) < lot.unlock ? 'Terreno bloqueado' : 'Construir aqui';
   const def = BUILDINGS[b.type];
   if (!b.done) return `Ajudar na obra: ${def.pessoal ? 'casa de ' + b.ownerName : def.nome}`;
+  if (b.type === 'roda') return '🎡 Andar na roda gigante';
+  if (b.type === 'lago') return '🎣 Pescar no lago';
   return def.pessoal ? `Casa de ${b.ownerName}` : def.nome;
 }
 
@@ -552,7 +629,7 @@ function seatTaken(x, y) {
 }
 
 function nearbyInteract() {
-  if (!local) return null;
+  if (!local || local.at?.tipo === 'roda') return null; // na roda: só o botão "Descer"
   if (local.sit) return { id: 'levantar', label: 'Levantar', x: local.x, y: local.y };
   const [fx, fy] = DIRS[local.d];
   const order = [[fx, fy], ...DIRS.filter(([a, b]) => a !== fx || b !== fy)];
@@ -643,6 +720,7 @@ $('#action').onclick = doInteract;
 // Dá um passo de (dx, dy), que pode ser diagonal
 // start: quando o passo começa (para encadear passos sem pausas entre eles)
 function tryMove(dx, dy, start = performance.now()) {
+  if (local.at?.tipo === 'roda') return false; // na roda gigante não se anda
   if (local.sit) {
     if (!canStep(local.x, local.y, dx, dy)) return standUp(); // do banco, levanta para o lado de onde veio
     local.sit = false;
@@ -746,7 +824,7 @@ function updateEntity(e, now) {
 }
 
 // ------------------------------------------------------------------ câmera / desenho
-let scale = 3, dpr = 1, camX = 0, camY = 0, viewW = 0, viewH = 0;
+let scale = 3, escalaBase = 3, dpr = 1, camX = 0, camY = 0, viewW = 0, viewH = 0;
 function resize() {
   dpr = window.devicePixelRatio || 1;
   canvas.width = Math.floor(innerWidth * dpr);
@@ -754,7 +832,8 @@ function resize() {
   canvas.style.width = innerWidth + 'px';
   canvas.style.height = innerHeight + 'px';
   const zoom = Math.max(2, Math.floor(Math.min(innerWidth / (TILE * 18), innerHeight / (TILE * 12))));
-  scale = zoom * dpr;
+  escalaBase = zoom * dpr;
+  scale = escalaBase;
   viewW = canvas.width / scale; viewH = canvas.height / scale;
 }
 window.addEventListener('resize', resize);
@@ -850,6 +929,7 @@ function draw(now) {
     camX = (Math.sin(now / 9000) * 0.5 + 0.5) * Math.max(0, W * TILE - viewW);
     camY = Math.max(0, Math.min(H * TILE - viewH, 6 * TILE));
   } else {
+    zoomDoPasseio();
     const tx = (local.rx + 0.5) * TILE - viewW / 2, ty = (local.ry + 0.5) * TILE - viewH / 2;
     const cw = C.w * TILE, ch = C.h * TILE;
     camX = Math.max(0, Math.min(cw - viewW, tx));
@@ -871,7 +951,7 @@ function draw(now) {
   for (const lot of LOTS) {
     if ((lot.y + 4) * TILE < camY || (lot.y - 2) * TILE > camY + viewH) continue;
     const b = predios()[lot.id];
-    drawLot(ctx, lot, b, !b && !lotLiberado(lot, completed, predios()).ok, b ? SHIRTS[b.shirt] : null, now);
+    drawLot(ctx, lot, b, !b && !lotLiberado(lot, completed, predios()).ok, b ? SHIRTS[b.shirt] : null, now, Date.now() + clockOffset);
   }
 
   // Jardim que floresce com as fases
@@ -935,7 +1015,8 @@ function draw(now) {
 
   // Personagens (ordenados por profundidade)
   const ents = [...[...players.values()].filter(mesmaCena), ...(C === CIDADE ? npcs : [])].sort((a, b) => a.ry - b.ry);
-  for (const e of ents) drawEntity(e, now);
+  for (const e of ents) if (e.at?.tipo !== 'roda') drawEntity(e, now);
+  if (C === CIDADE) desenharPassageiros(ents);
 
   // Dia e noite (dentro das construções a luz está sempre acesa)
   if (C === CIDADE) drawLighting(now, ents);
@@ -1104,6 +1185,7 @@ function drawLighting(now, ents) {
   if (app.state?.presepio) hole(46, 21, 3, 0.9);
   const builtLots = LOTS.filter(l => predios()[l.id]?.done);
   builtLots.forEach(l => hole(l.x + 2, l.y + 2.6, 2.8, 0.85));
+  builtLots.filter(l => predios()[l.id].type === 'roda').forEach(l => hole(l.x + 2, l.y + 0.3, 2.6, 0.9));
   for (const e of ents) hole(e.rx + 0.5, e.ry + 0.5, 2, 0.6);   // lanterninha de cada um
   ctx.drawImage(lightCv, 0, 0);
 

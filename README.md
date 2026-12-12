@@ -43,6 +43,15 @@ Os valores ficam em `public/js/city.js`.
   oratório (12), crucifixo (8), tapete (8) e plantas (6) são comprados com tijolos pela placa de dentro da casa; os irmãos
   podem dar móveis de presente.
 
+## Lazer no bairro
+
+- **🎣 Lago da Pesca** (obra comunitária): chegue perto e toque em *Pescar*. Lance o anzol, espere a boia afundar (o **!**) e puxe
+  na hora. Peixes para o álbum (lambari, tilápia, tucunaré, pintado e o raro **peixe dourado**, que vale +1 🧱), 8 lançamentos
+  por dia, e a **pesca milagrosa**: quando o grupo junto pesca 153 peixes no mês (Jo 21,11), todos ganham +5 🧱.
+- **🎡 Roda Gigante** (obra comunitária): uma volta de 40 s; lá no alto a câmera se afasta e mostra a cidade inteira.
+  Cabem duas pessoas por cabine (quem entra até 12 s depois de alguém sozinho vai junto) e quem divide a cabine conversa por voz.
+  Quem pesca no mesmo lago também pode conversar por voz.
+
 ## Comunidade e caminho pessoal
 
 - **Dia de descanso:** 2 por mês; nesse dia a fase não depende da pessoa e a sequência do grupo não quebra.

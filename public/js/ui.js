@@ -1,7 +1,7 @@
 // Interface (DOM): login, avatar, missões, quadro, mural, HUD, chat e avisos.
 import { charSheet, SKINS, HAIRS, HAIR_STYLES, SHIRTS, PANTS } from './art.js';
 import { misteriosDoDia, sequenciaDoTerco } from './prayers.js';
-import { BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MIN, DESCANSOS_POR_MES, MEDALHAS, TITULOS, ACESSORIOS, DECORACOES, multiplicadorSequencia } from './city.js';
+import { BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MIN, DESCANSOS_POR_MES, MEDALHAS, TITULOS, ACESSORIOS, DECORACOES, multiplicadorSequencia, PEIXES } from './city.js';
 import { lotById, lotLiberado } from './map.js';
 import { MOVEIS_CASA } from './interiores.js';
 import { tempoLiturgico, NOVENA, ORACAO_NOVENA, PECAS_PRESEPIO, ESTACOES, MEDITACAO_ESTACAO, ORACAO_ESTACAO } from './calendario.js';
@@ -549,6 +549,93 @@ async function partilharResumo(app) {
   partilhar(texto);
 }
 
+// ------------------------------------------------------------------ Lago da pesca
+function albumPeixes(album) {
+  return h('div', { class: 'peixes' }, Object.entries(PEIXES).map(([id, p]) => {
+    const n = album[id] || 0;
+    return h('div', { class: 'peixe' + (n ? ' tem' : '') + (p.raro ? ' raro' : '') },
+      h('span', { class: 'peixe-icone', style: n ? `background:${p.cor}` : '' }, n ? p.emoji : '?'),
+      h('b', {}, n ? p.nome : '???'), h('small', {}, n ? `× ${n}` : (p.raro ? 'raro' : 'não pescado')));
+  }));
+}
+// Minijogo: lança o anzol, espera a boia afundar (o "!") e puxa na hora certa
+let pesca = null;
+export function openPesca(app, lotId) {
+  app.send({ t: 'atividade', tipo: 'pesca', lotId });
+  const cv = h('canvas', { width: 240, height: 110, class: 'pesca-cv' });
+  const status = h('p', { class: 'pesca-status' }, 'Lance o anzol e espere a boia afundar.');
+  const botao = h('button', { class: 'primary pesca-btn', onclick: () => acaoPesca(app) }, '🎣 Lançar o anzol');
+  const info = h('p', { class: 'muted small' });
+  const album = h('div', {});
+  pesca = { estado: 'parado', cv, status, botao, info, album, restam: null, mes: app.state?.pescaMes || 0, mordeuEm: 0, timer: null, raf: 0 };
+  const body = h('div', { class: 'pesca' }, cv, status, botao, info,
+    h('details', { class: 'outras' }, h('summary', {}, '📖 Álbum de peixes'), album),
+    h('p', { class: 'muted small' }, `“Lançai a rede à direita do barco e achareis.” (Jo 21,6) · ✨ Peixe dourado: +${RECOMPENSAS.peixeDourado} 🧱 · O grupo junto quer chegar a ${RECOMPENSAS.pescaMilagrosa} peixes no mês (a pesca milagrosa): +${RECOMPENSAS.pescaMilagrosaPremio} 🧱 para cada um.`));
+  openModal('🎣 Lago da Pesca', body, { onClose: () => { clearTimeout(pesca?.timer); cancelAnimationFrame(pesca?.raf); pesca = null; app.send({ t: 'atividade', tipo: null }); } });
+  atualizarInfoPesca();
+  app.send({ t: 'pescaInfo' });
+  const desenhar = now => { if (!pesca) return; desenharPesca(now); pesca.raf = requestAnimationFrame(desenhar); };
+  pesca.raf = requestAnimationFrame(desenhar);
+}
+function acaoPesca(app) {
+  if (!pesca) return;
+  if (pesca.estado === 'parado') { pesca.estado = 'lancando'; pesca.botao.disabled = true; app.send({ t: 'pescaLancar' }); return; }
+  if (pesca.estado === 'esperando' || pesca.estado === 'mordeu') { clearTimeout(pesca.timer); pesca.estado = 'puxando'; app.send({ t: 'pescaPuxar' }); }
+}
+function atualizarInfoPesca() {
+  if (!pesca) return;
+  pesca.info.textContent = `${pesca.restam == null ? '' : `🎣 ${pesca.restam} ${pesca.restam === 1 ? 'lançamento' : 'lançamentos'} hoje · `}🐟 Peixes do grupo neste mês: ${pesca.mes} / ${RECOMPENSAS.pescaMilagrosa}`;
+}
+export function onPesca(app, m) {
+  if (!pesca) return;
+  if (m.restam != null) pesca.restam = m.restam;
+  if (m.mes != null) pesca.mes = m.mes;
+  if (m.album) pesca.album.replaceChildren(albumPeixes(m.album));
+  if (m.t === 'pescaLancada') {
+    pesca.estado = 'esperando'; pesca.botao.disabled = false; pesca.botao.textContent = '🪝 Puxar!';
+    pesca.status.textContent = 'Espere a boia afundar… e puxe na hora!';
+    pesca.timer = setTimeout(() => {
+      if (!pesca || pesca.estado !== 'esperando') return;
+      pesca.estado = 'mordeu'; pesca.mordeuEm = performance.now(); pesca.botao.classList.add('agora');
+      pesca.status.textContent = '❗ Mordeu! Puxa!';
+      navigator.vibrate?.(120);
+      pesca.timer = setTimeout(() => { if (pesca?.estado === 'mordeu') { pesca.estado = 'puxando'; app.send({ t: 'pescaPuxar' }); } }, 1600);
+    }, m.espera);
+  }
+  if (m.t === 'pescaResultado') {
+    pesca.estado = 'parado'; pesca.botao.classList.remove('agora'); pesca.botao.disabled = false; pesca.botao.textContent = '🎣 Lançar de novo';
+    const p = m.peixe && PEIXES[m.peixe];
+    pesca.status.textContent = m.fim ? 'Por hoje chega de pesca. Volte amanhã! 🌅'
+      : m.cedo ? '😅 Puxou cedo demais: o peixe se assustou.'
+      : m.tarde ? '💨 Demorou: o peixe levou a isca.'
+      : p ? `${p.emoji} Você pescou: ${p.nome}!${m.tijolos ? ` +${m.tijolos} 🧱` : ''}` : '';
+    pesca.peixe = p ? { cor: p.cor, ate: performance.now() + 1500 } : null;
+    if (m.fim || pesca.restam === 0) { pesca.botao.disabled = true; pesca.botao.textContent = 'Volte amanhã'; }
+  }
+  if (m.t === 'pescaInfo' && pesca.restam === 0) { pesca.botao.disabled = true; pesca.botao.textContent = 'Volte amanhã'; pesca.status.textContent = 'Por hoje chega de pesca. Volte amanhã! 🌅'; }
+  atualizarInfoPesca();
+}
+function desenharPesca(now) {
+  const c = pesca.cv.getContext('2d'), W = 240, H = 110;
+  const R = (x, y, w, h, cor) => { c.fillStyle = cor; c.fillRect(Math.round(x), Math.round(y), w, h); };
+  R(0, 0, W, H, '#5aa9e6');
+  for (let i = 0; i < 9; i++) R((i * 47 + now / 40) % (W + 20) - 20, 18 + (i % 4) * 22, 10, 1, '#a9dbf8');
+  R(0, 92, W, 18, '#9b6a42'); for (let x = 0; x < W; x += 16) R(x, 92, 1, 18, '#6b432a');  // píer
+  const bx = 150, linhaY = 40;
+  let by = linhaY + Math.sin(now / 400) * 1.5, afunda = 0;
+  if (pesca.estado === 'mordeu') { afunda = 6 + Math.sin(now / 50) * 2; by = linhaY + afunda; }
+  c.strokeStyle = '#f5f5f5'; c.lineWidth = 1; c.beginPath(); c.moveTo(40, 4); c.quadraticCurveTo(110, 10, bx + 3, by); c.stroke();
+  if (pesca.estado !== 'parado' && pesca.estado !== 'lancando') {
+    R(bx, by - 4, 7, 4, '#e74c3c'); R(bx, by, 7, 3, '#ffffff');
+    if (afunda) for (let i = 0; i < 3; i++) { const r = ((now / 8 + i * 12) % 36); c.strokeStyle = 'rgba(255,255,255,' + (1 - r / 36) + ')'; c.beginPath(); c.ellipse(bx + 3, linhaY + 2, r, r / 3, 0, 0, 7); c.stroke(); }
+    if (pesca.estado === 'mordeu') { c.fillStyle = '#fff'; c.font = 'bold 22px sans-serif'; c.fillText('!', bx + 1, by - 10); }
+  }
+  if (pesca.peixe && now < pesca.peixe.ate) { // peixe saindo da água
+    const k = 1 - (pesca.peixe.ate - now) / 1500, fx = bx - k * 90, fy = linhaY - Math.sin(k * Math.PI) * 32;
+    R(fx, fy, 14, 6, pesca.peixe.cor); R(fx + 14, fy - 1, 4, 8, pesca.peixe.cor); R(fx + 2, fy + 1, 2, 2, '#111');
+  }
+}
+
 // ------------------------------------------------------------------ Mural da Palavra
 export function openMural(app, aba = 'hoje') {
   const s = app.state;
@@ -887,7 +974,9 @@ export async function openPerfil(app, data) {
       h('h3', {}, `Medalhas (${data.medalhas.length} de ${MEDALHAS.length})`),
       h('div', { class: 'medalhas' }, MEDALHAS.map(m => h('div', { class: 'medalha' + (data.medalhas.includes(m.id) ? ' ganha' : '') },
         h('span', {}, m.emoji), h('b', {}, m.nome), h('small', {}, m.desc)))),
-      h('p', { class: 'muted small' }, `📜 ${st.lectios} Lectio · 📿 ${st.tercos} terços · ⛪ ${st.missas} missas · 🙏 ${st.intencoes} intenções · 🧱 ${st.doados} tijolos doados em ${st.obras} obras`));
+      h('p', { class: 'muted small' }, `📜 ${st.lectios} Lectio · 📿 ${st.tercos} terços · ⛪ ${st.missas} missas · 🙏 ${st.intencoes} intenções · 🧱 ${st.doados} tijolos doados em ${st.obras} obras`),
+      h('h3', {}, '🎣 Álbum de peixes'),
+      albumPeixes(data.peixes || {}));
   } else if (abaPerfil === 'album') {
     const COR = { branco: '#f5f2ea', verde: '#3fae5a', roxo: '#7d3fb5', vermelho: '#c0392b', rosa: '#e79ab8' };
     conteudo = h('div', {},

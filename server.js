@@ -14,6 +14,7 @@ import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './public/js/interior
 import {
   BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MIN, DESCANSOS_POR_MES,
   multiplicadorSequencia, tituloDe, MEDALHAS, ACESSORIOS, DECORACOES, metaDoMes,
+  PEIXES, RODA_VOLTA_MS, cabineDeBaixo,
 } from './public/js/city.js';
 import { tempoLiturgico, addDias, deIso, dataIso, NOVENA_INICIO } from './public/js/calendario.js';
 import { missaNoMomento, momentosDaMissa, DURACAO } from './public/js/missa.js';
@@ -54,7 +55,7 @@ const dataDe = ms => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'num
 let db = {
   users: {}, sessions: {}, progress: {}, completed: [], mural: {}, buildings: {}, quiz: {},
   descanso: {}, lembretes: {}, intencoes: [], rezasDia: {}, parabens: {}, novena: {}, missaRecompensa: {},
-  metas: {}, config: {},
+  metas: {}, config: {}, pesca: {}, pescaMes: {},
 };
 // Se não conseguir ler os dados, o servidor NÃO sobe: começar vazio apagaria tudo na primeira gravação
 const armazem = await criarArmazem({ dataDir: DATA_DIR, databaseUrl: (process.env.DATABASE_URL || '').trim() }).catch(e => {
@@ -245,7 +246,11 @@ function grupoDeVoz(cena, x0, y0) {
 function atualizarVoz() {
   const grupos = new Map();
   for (const [ws, c] of conns) {
-    c.grupoVoz = c.uid && c.sit ? grupoDeVoz(c.cena || 'cidade', c.x, c.y) : null;
+    // sentado no mesmo móvel, na mesma cabine da roda gigante ou no mesmo píer do lago
+    c.grupoVoz = !c.uid ? null
+      : c.sit ? grupoDeVoz(c.cena || 'cidade', c.x, c.y)
+      : c.atividade?.tipo === 'roda' ? `roda|${c.atividade.lotId}|${c.atividade.cabine}`
+      : c.atividade?.tipo === 'pesca' ? `pesca|${c.atividade.lotId}` : null;
     if (!c.grupoVoz) { c.voz = false; continue; }
     if (!grupos.has(c.grupoVoz)) grupos.set(c.grupoVoz, []);
     grupos.get(c.grupoVoz).push([ws, c]);
@@ -257,6 +262,23 @@ function atualizarVoz() {
     const txt = JSON.stringify(msg);
     if (txt !== c.ultimoVoz) { c.ultimoVoz = txt; send(ws, { ...msg, ice: ICE_SERVERS }); }
   }
+}
+// ---------------------------------------------------------------- roda gigante e lago da pesca
+const pertoDoLote = (c, lot) => c.cena === 'cidade' && c.x >= lot.x - 1 && c.x <= lot.x + lot.w && c.y >= lot.y - 1 && c.y <= lot.y + lot.h;
+function definirAtividade(ws, c, at) {
+  clearTimeout(c.fimAtividade);
+  if (!c.atividade && !at) return;
+  c.atividade = at;
+  c.pesca = null;
+  if (at?.tipo === 'roda') c.fimAtividade = setTimeout(() => { if (conns.get(ws) === c) definirAtividade(ws, c, null); }, at.inicio + RODA_VOLTA_MS - Date.now() + 500);
+  broadcast({ t: 'atividade', id: c.uid, at });
+  atualizarVoz();
+}
+function sortearPeixe() {
+  const lista = Object.entries(PEIXES), total = lista.reduce((s, [, p]) => s + p.peso, 0);
+  let r = crypto.randomInt(total);
+  for (const [id, p] of lista) { if (r < p.peso) return id; r -= p.peso; }
+  return lista[0][0];
 }
 const naIgrejaDaCidade = c => c.cena === 'cidade' && areaAt(c.x, c.y).id === 'igreja';
 // Lugar livre mais próximo de (x0, y0) na cena: ninguém aparece em cima de outra pessoa,
@@ -521,6 +543,7 @@ function buildState() {
     lembretes: db.lembretes[t] || {},
     parabensDe: db.parabens[t] || {},
     intencoesRecentes: db.intencoes.filter(i => diasAtras(t, 14).includes(i.date)).length,
+    pescaMes: db.pescaMes[t.slice(0, 7)]?.n || 0,
     tz: TZ,
     now: Date.now(), // relógio oficial: missa e dia/noite iguais para todos
   };
@@ -536,7 +559,7 @@ function broadcastState() { broadcast({ t: 'state', state: buildState() }); }
 
 function publicPlayer(ws) {
   const c = conns.get(ws); const u = db.users[c.uid];
-  return { id: u.id, name: u.name, avatar: u.avatar, x: c.x, y: c.y, d: c.d, s: c.sit ? 1 : 0, cena: c.cena || 'cidade' };
+  return { id: u.id, name: u.name, avatar: u.avatar, x: c.x, y: c.y, d: c.d, s: c.sit ? 1 : 0, cena: c.cena || 'cidade', at: c.atividade || null };
 }
 
 function enterGame(ws, user, token) {
@@ -660,6 +683,7 @@ const handlers = {
     const x = m.x | 0, y = m.y | 0;
     if (!caminhavelEm(c.cena, x, y) || Math.abs(x - c.x) + Math.abs(y - c.y) > 3) return;
     const levantou = c.sit;
+    if (c.atividade) definirAtividade(ws, c, null); // andou: desce da roda / larga a vara
     c.x = x; c.y = y; c.d = (m.d | 0) & 3; c.sit = false;
     broadcast({ t: 'move', id: c.uid, x, y, d: c.d, s: 0 }, ws);
     if (levantou) atualizarVoz();
@@ -671,10 +695,68 @@ const handlers = {
     const negar = () => send(ws, { t: 'sitDenied', x: c.x, y: c.y });
     if (!assentoEm(c.cena, x, y) || Math.abs(x - c.x) > 1 || Math.abs(y - c.y) > 1) return negar();
     for (const o of conns.values()) if (o !== c && o.sit && o.cena === c.cena && o.x === x && o.y === y) return negar();
+    if (c.atividade) definirAtividade(ws, c, null);
     if (!c.sit) { c.standX = c.x; c.standY = c.y; }
     c.x = x; c.y = y; c.d = direcaoAssentoEm(c.cena, x, y); c.sit = true;
     broadcast({ t: 'move', id: c.uid, x, y, d: c.d, s: 1 }, ws);
     atualizarVoz();
+  },
+
+  // roda gigante ('roda'), lago ('pesca') ou nada (null)
+  atividade(ws, m) {
+    const c = conns.get(ws); if (!c?.uid) return;
+    if (!m.tipo) return definirAtividade(ws, c, null);
+    const lot = lotById(m.lotId), b = lot && db.buildings[lot.id];
+    const tipoObra = { roda: 'roda', pesca: 'lago' }[m.tipo];
+    if (!tipoObra || !b?.done || b.type !== tipoObra || !pertoDoLote(c, lot) || c.sit) return;
+    if (m.tipo === 'pesca') return definirAtividade(ws, c, { tipo: 'pesca', lotId: lot.id });
+    // roda: duas pessoas por cabine; quem chega até 12 s depois de alguém sozinho vai junto com ele
+    const agora = Date.now();
+    const sozinho = [...conns.values()].find(o => o !== c && o.atividade?.tipo === 'roda' && o.atividade.lotId === lot.id && agora - o.atividade.inicio < 12000
+      && [...conns.values()].filter(x => x.atividade?.tipo === 'roda' && x.atividade.lotId === lot.id && x.atividade.cabine === o.atividade.cabine).length === 1);
+    const at = sozinho ? { ...sozinho.atividade } : { tipo: 'roda', lotId: lot.id, cabine: cabineDeBaixo(agora), inicio: agora };
+    definirAtividade(ws, c, at);
+  },
+
+  // pesca: o servidor sorteia quando o peixe morde; quem puxa na hora certa pesca
+  pescaLancar(ws) {
+    const c = conns.get(ws), u = quem(ws); if (!u || c.atividade?.tipo !== 'pesca') return;
+    const t = today(), dia = db.pesca[t] || (db.pesca[t] = {});
+    if ((dia[u.id] || 0) >= RECOMPENSAS.pescasPorDia) return send(ws, { t: 'pescaResultado', fim: true, restam: 0 });
+    dia[u.id] = (dia[u.id] || 0) + 1;
+    for (const d of Object.keys(db.pesca).sort().slice(0, -3)) delete db.pesca[d];
+    save();
+    const espera = 2500 + crypto.randomInt(5000);
+    c.pesca = { mordida: Date.now() + espera };
+    send(ws, { t: 'pescaLancada', espera, restam: RECOMPENSAS.pescasPorDia - dia[u.id] });
+  },
+  pescaPuxar(ws) {
+    const c = conns.get(ws), u = quem(ws); if (!u || !c.pesca) return;
+    const dt = Date.now() - c.pesca.mordida;
+    c.pesca = null;
+    const restam = RECOMPENSAS.pescasPorDia - (db.pesca[today()]?.[u.id] || 0);
+    if (dt < -150) return send(ws, { t: 'pescaResultado', cedo: true, restam });
+    if (dt > 1900) return send(ws, { t: 'pescaResultado', tarde: true, restam });
+    const peixe = sortearPeixe();
+    u.peixes ||= {}; u.peixes[peixe] = (u.peixes[peixe] || 0) + 1;
+    const tijolos = PEIXES[peixe].raro ? RECOMPENSAS.peixeDourado : 0;
+    award(u.id, tijolos);
+    const mes = today().slice(0, 7), pm = db.pescaMes[mes] || (db.pescaMes[mes] = { n: 0, premiado: false });
+    pm.n++;
+    for (const k of Object.keys(db.pescaMes).sort().slice(0, -3)) delete db.pescaMes[k];
+    if (!pm.premiado && pm.n >= RECOMPENSAS.pescaMilagrosa) {
+      pm.premiado = true;
+      for (const a of ativos()) award(a.id, RECOMPENSAS.pescaMilagrosaPremio);
+      broadcast({ t: 'toast', text: `🐟 Pesca milagrosa! O grupo pescou ${RECOMPENSAS.pescaMilagrosa} peixes este mês. +${RECOMPENSAS.pescaMilagrosaPremio} 🧱 para cada um!` });
+    }
+    if (PEIXES[peixe].raro) broadcast({ t: 'toast', text: `✨ ${u.name} pescou um peixe dourado!` }, ws);
+    save();
+    send(ws, { t: 'pescaResultado', peixe, tijolos, restam, album: u.peixes, mes: pm.n });
+    broadcastState();
+  },
+  pescaInfo(ws) {
+    const u = quem(ws); if (!u) return;
+    send(ws, { t: 'pescaInfo', album: u.peixes || {}, restam: RECOMPENSAS.pescasPorDia - (db.pesca[today()]?.[u.id] || 0), mes: db.pescaMes[today().slice(0, 7)]?.n || 0 });
   },
 
   // liga/desliga a própria voz (só vale sentado num lugar de conversa)
@@ -701,6 +783,7 @@ const handlers = {
     if (!perto) return;
     const pl = planta(b.type, b.moveis);
     const cena = 'int:' + lot.id, lugar = lugarLivre(cena, pl.entrada.x, pl.entrada.y, c);
+    if (c.atividade) definirAtividade(ws, c, null);
     Object.assign(c, { cena, x: lugar.x, y: lugar.y, d: 3, sit: false });
     broadcast({ t: 'cena', id: c.uid, cena: c.cena, x: c.x, y: c.y, d: c.d });
     atualizarVoz();
@@ -1112,6 +1195,7 @@ const handlers = {
       convidados: Object.values(db.users).filter(x => x.invitedBy === u.id).map(x => ({ name: x.name, dias: totals[x.id] || 0, ok: !!x.conviteOk })),
       minhaCasa: Object.entries(db.buildings).find(([, b]) => b.ownerId === u.id && b.done)?.[0] || null,
       googleEmail: u.googleEmail || null,
+      peixes: u.peixes || {},
     });
   },
 

@@ -1,5 +1,7 @@
 // Pixel art gerada por código: tiles do mapa e personagens.
 import { TILE, W, H, MAP, tileAt, areaAt } from './map.js';
+import { anguloRoda, RODA_CABINES } from './city.js';
+export { cabineDeBaixo } from './city.js';
 
 // ------------------------------------------------------------------ paletas de avatar
 export const SKINS = ['#f6d3b3', '#e8b48f', '#c98e62', '#a8693f', '#7d4a2a', '#5a3420'];
@@ -838,6 +840,8 @@ export function buildingSprite(type, roofColor) {
 export function drawLot(ctx, lot, b, locked, roofColor, now) {
   const x = lot.x * TILE, y = lot.y * TILE;
   const P = (px, py, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + px, y + py, w, h); };
+  if (b?.done && b.type === 'roda') return drawRoda(ctx, lot, now);
+  if (b?.done && b.type === 'lago') return drawLago(ctx, lot, now);
   if (b?.done) {
     ctx.drawImage(buildingSprite(b.type, roofColor), x, y - 32);
     for (const d of b.decor || []) desenharDecoracao(ctx, x, y, d, now);
@@ -863,6 +867,66 @@ export function drawLot(ctx, lot, b, locked, roofColor, now) {
   P(31, 22, 2, 18, '#6b4426');
   P(22, 14, 20, 10, '#c9a46a'); P(22, 14, 20, 1, '#e0c08a'); P(22, 23, 20, 1, '#8f6a3c');
   P(31, 16, 2, 6, '#3fae5a'); P(29, 18, 6, 2, '#3fae5a');
+}
+
+// ------------------------------------------------------------------ roda gigante (animada; a rotação é igual para todos)
+const RODA = { cx: 32, cy: 4, r: 24 };
+const CORES_CABINE = ['#d9534f', '#f0ad4e', '#5bc0de', '#5cb85c', '#9b59b6', '#e67e22', '#3498db', '#e84393'];
+// Centro da cabine i (em pixels do mundo), no instante `ms` do relógio do servidor
+export function cabineRoda(lot, i, ms) {
+  const a = anguloRoda(ms) + (i * Math.PI * 2) / RODA_CABINES;
+  return { x: lot.x * TILE + RODA.cx + Math.cos(a) * RODA.r, y: lot.y * TILE + RODA.cy + Math.sin(a) * RODA.r + 6 };
+}
+export function drawRoda(ctx, lot, ms) {
+  const x = lot.x * TILE, y = lot.y * TILE;
+  const P = (px, py, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x + px), Math.round(y + py), w, h); };
+  const { cx, cy, r } = RODA;
+  P(2, 30, 60, 16, '#5b9e48'); P(10, 42, 44, 4, '#c9b48a');            // gramado e piso
+  P(cx - 17, cy, 3, 42, '#7a5236'); P(cx + 14, cy, 3, 42, '#7a5236');  // pés
+  P(cx - 20, 42, 9, 3, '#5e3e26'); P(cx + 11, 42, 9, 3, '#5e3e26');
+  const a0 = anguloRoda(ms);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#cfd8df';
+  for (let i = 0; i < RODA_CABINES; i++) {
+    const a = a0 + (i * Math.PI * 2) / RODA_CABINES;
+    ctx.beginPath(); ctx.moveTo(x + cx, y + cy); ctx.lineTo(x + cx + Math.cos(a) * r, y + cy + Math.sin(a) * r); ctx.stroke();
+  }
+  ctx.strokeStyle = '#eef2f5'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x + cx, y + cy, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 16; i++) { // lampadinhas no aro
+    const a = a0 + (i * Math.PI) / 8, on = Math.floor(ms / 300 + i) % 3 !== 0;
+    P(cx + Math.cos(a) * r - 1, cy + Math.sin(a) * r - 1, 2, 2, on ? '#ffe680' : '#b8a060');
+  }
+  P(cx - 3, cy - 3, 6, 6, '#9a4a2a'); P(cx - 1, cy - 1, 2, 2, '#f2c94c');
+  for (let i = 0; i < RODA_CABINES; i++) {
+    const c = cabineRoda(lot, i, ms), px = c.x - x, py = c.y - y;
+    P(px - 1, py - 6, 2, 3, '#555');
+    P(px - 5, py - 3, 10, 7, CORES_CABINE[i]); P(px - 4, py - 2, 8, 3, '#d6f0ff'); P(px - 5, py + 4, 10, 1, '#00000055');
+  }
+}
+
+// ------------------------------------------------------------------ lago da pesca (animado)
+export function drawLago(ctx, lot, ms) {
+  const x = lot.x * TILE, y = lot.y * TILE;
+  const P = (px, py, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x + px), Math.round(y + py), w, h); };
+  const elipse = (cx, cy, rx, ry, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x + cx, y + cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); };
+  P(0, -4, 64, 50, '#5b9e48');
+  elipse(32, 20, 31, 19, '#8a6a42');   // margem de terra
+  elipse(32, 20, 29, 17, '#3d8fd1');
+  elipse(32, 19, 25, 13, '#5aa9e6');
+  for (let i = 0; i < 6; i++) { const w = Math.sin(ms / 500 + i) * 2; P(12 + i * 7 + w, 12 + (i % 3) * 6, 4, 1, '#a9dbf8'); }
+  // vitórias-régias e juncos
+  P(10, 22, 4, 3, '#3f8a3a'); P(11, 22, 1, 1, '#f4a3c0'); P(48, 10, 4, 3, '#3f8a3a'); P(52, 26, 3, 2, '#3f8a3a');
+  for (const [px, py] of [[3, 12], [5, 26], [58, 14], [60, 24]]) { P(px, py, 1, 6, '#2f6e2c'); P(px + 2, py + 1, 1, 5, '#3f8a3a'); P(px + 1, py - 1, 1, 2, '#7a4a2a'); }
+  // peixe pulando de vez em quando
+  const j = ms % 6000;
+  if (j < 700) { const k = j / 700, fx = 44 - k * 14, fy = 16 - Math.sin(k * Math.PI) * 9; P(fx, fy, 5, 2, '#f39c12'); P(fx + 5, fy, 1, 2, '#e67e22'); }
+  else if (j < 1000) { const k = (j - 700) / 300; P(28 - k * 3, 17, 2 + k * 6, 1, '#d8eefc'); }
+  // píer de madeira até a calçada
+  for (let py = 24; py < 46; py += 3) P(26, py, 12, 2, '#9b6a42');
+  P(26, 24, 1, 22, '#6b432a'); P(37, 24, 1, 22, '#6b432a');
+  P(24, 42, 2, 4, '#6b432a'); P(38, 42, 2, 4, '#6b432a');
 }
 
 // Decorações compradas para a casa

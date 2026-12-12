@@ -73,6 +73,24 @@ button { font: inherit; cursor: pointer; }
 .quadro .premio { font-weight: 700; color: #9a4a2a; }
 .como-funciona ul { margin: 6px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; }
 
+/* ---------- roda gigante e pesca ---------- */
+#passeio { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6;
+  background: rgba(251,245,230,.96); border: 3px solid var(--wood); border-radius: 6px; padding: 6px 10px; font-weight: 700; color: var(--wood); font-size: 14px; display: flex; gap: 10px; align-items: center; white-space: nowrap; }
+#passeio[hidden] { display: none; }
+#passeio button { background: var(--paper2); border: 2px solid var(--wood2); border-radius: 4px; padding: 4px 10px; font-weight: 700; cursor: pointer; }
+.pesca { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.pesca-cv { width: 100%; max-width: 480px; image-rendering: pixelated; border: 3px solid var(--wood); border-radius: 6px; }
+.pesca-status { font-weight: 700; min-height: 1.4em; margin: 0; }
+.pesca-btn { font-size: 18px; padding: 12px 28px; min-width: 200px; }
+.pesca-btn.agora { animation: pulse-btn .35s ease-in-out infinite; background: linear-gradient(#ff8a7a, #e74c3c) !important; color: #fff; }
+@keyframes pulse-btn { 50% { transform: scale(1.08); } }
+.peixes { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; margin-top: 6px; }
+.peixe { border: 2px dashed #d9c9a5; border-radius: 6px; padding: 6px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted); }
+.peixe.tem { border-style: solid; border-color: var(--wood2); color: var(--wood); background: #fffaf0; }
+.peixe.raro.tem { border-color: #e0a32e; background: #fff4d6; }
+.peixe-icone { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #e9dfc8; font-size: 18px; }
+.peixe small { font-size: 11px; }
+
 /* ---------- voz (conversa de quem senta junto) ---------- */
 #voz { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(84px, calc(env(safe-area-inset-bottom) + 84px)); z-index: 5;
   background: rgba(251,245,230,.96); border: 3px solid var(--wood); border-radius: 6px; box-shadow: 0 0 0 2px var(--gold) inset, 0 4px 0 rgba(0,0,0,.35);
