@@ -60,8 +60,36 @@ let db = {
 const armazem = await criarArmazem({ dataDir: DATA_DIR, databaseUrl: (process.env.DATABASE_URL || '').trim() }).catch(e => {
   console.error('❌ Não consegui conectar ao banco de dados:', e.message || e.code || String(e), '(confira DATABASE_URL)'); process.exit(1);
 });
+// Deploy sem perder nada: o Render liga o servidor novo antes de desligar o antigo. O novo só lê os dados
+// depois que o antigo gravou tudo e largou o comando; enquanto isso, responde "atualizando" e os jogadores reconectam sozinhos.
+const INSTANCIA = `${process.env.RENDER_INSTANCE_ID || process.env.HOSTNAME || 'srv'}-${process.pid}-${crypto.randomBytes(3).toString('hex')}`;
+const PAGINA_ATUALIZANDO = '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="3"><meta name="viewport" content="width=device-width">' +
+  '<title>Atualizando…</title><body style="font-family:system-ui;background:#2b1d12;color:#ffe9b0;display:grid;place-items:center;height:100vh;margin:0;text-align:center">' +
+  '<div><p style="font-size:40px;margin:0">🙏</p><p>Atualizando o jogo…<br>Volta sozinho em alguns segundos.</p></div>';
+async function esperarServidorAnterior() {
+  let outro = await armazem.outroVivo(INSTANCIA, 30);
+  if (!outro) return;
+  console.log(`  ⏳ O servidor anterior ainda está no comando: esperando ele gravar e sair…`);
+  const temp = http.createServer((req, res) => {
+    if (req.url.startsWith('/healthz')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"ok":true,"aguardando":true}'); }
+    res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Retry-After': '3', 'Cache-Control': 'no-store' });
+    res.end(PAGINA_ATUALIZANDO);
+  });
+  temp.on('upgrade', (req, socket) => socket.destroy()); // WebSocket: recusa; o jogo tenta de novo sozinho
+  await new Promise((ok, erro) => temp.once('error', erro).listen(PORT, '0.0.0.0', ok));
+  const limite = Date.now() + 90_000;
+  while (outro && Date.now() < limite) {
+    await new Promise(r => setTimeout(r, 1000));
+    outro = await armazem.outroVivo(INSTANCIA, 30).catch(() => outro);
+  }
+  if (outro) console.warn('  ⚠️  O servidor anterior não saiu em 90 s: assumindo mesmo assim (as gravações dele passam a ser recusadas).');
+  temp.closeAllConnections();
+  await new Promise(r => temp.close(r));
+}
 try {
+  await esperarServidorAnterior();
   const salvo = await armazem.carregar();
+  await armazem.assumir(INSTANCIA);
   if (salvo) db = { ...db, ...salvo };
   console.log(`  💾 Dados em ${armazem.nome}${salvo ? '' : ' (vazio: começando do zero)'}`);
 } catch (e) {
@@ -80,20 +108,31 @@ function gravarAgora() {
   gravando = (async () => {
     do {
       pendente = false;
-      try { await armazem.gravar(db); }
-      catch (e) { console.error('Falha ao gravar os dados (tento de novo em 5 s):', e.message); pendente = true; await new Promise(r => setTimeout(r, 5000)); }
+      try { await armazem.gravar(db, INSTANCIA); }
+      catch (e) {
+        if (e.code === 'NAO_SOU_DONO') { console.error('❌ Um servidor mais novo assumiu os dados: este para de gravar e sai.'); process.exit(1); }
+        console.error('Falha ao gravar os dados (tento de novo em 5 s):', e.message); pendente = true; await new Promise(r => setTimeout(r, 5000)); }
     } while (pendente);
   })().finally(() => { gravando = null; });
   return gravando;
 }
 // De 12 em 12 horas, uma consulta leve mantém o banco acordado mesmo se ninguém jogar por dias
 setInterval(() => armazem.tocar().catch(e => console.error('Falha ao tocar o banco:', e.message)), 12 * 3600 * 1000).unref();
-// Ao desligar (ex.: nova versão no Render), grava o que estiver pendente antes de sair
+// Batimento: a cada 10 s avisa que este servidor está no comando (o servidor de um próximo deploy espera por isso)
+setInterval(async () => {
+  try {
+    if (await armazem.batimento(INSTANCIA)) return;
+    if (await armazem.outroVivo(INSTANCIA, 30)) { console.error('❌ Outro servidor assumiu os dados: este sai.'); process.exit(1); }
+    await armazem.assumir(INSTANCIA); // banco ainda sem a linha (nada gravado) ou comando largado: assume
+  } catch (e) { console.error('Falha no batimento do banco:', e.message); }
+}, 10_000).unref();
+// Ao desligar (ex.: nova versão no Render), grava o que estiver pendente, larga o comando e sai
 let saindo = false;
 for (const sinal of ['SIGTERM', 'SIGINT']) process.on(sinal, async () => {
   if (saindo) return; saindo = true;
   setTimeout(() => process.exit(1), 9000).unref();
   if (saveTimer || gravando) await gravarAgora();
+  await armazem.liberar(INSTANCIA).catch(e => console.error('Falha ao largar o comando:', e.message));
   await armazem.fechar().catch(() => {});
   process.exit(0);
 });

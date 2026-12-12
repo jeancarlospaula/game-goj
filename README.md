@@ -191,6 +191,10 @@ os dados ficam num **Postgres grátis do Supabase** (variável `DATABASE_URL`).
 O projeto grátis do Supabase pausa após 7 dias sem uso; o jogo faz uma consulta leve a cada 12 horas para evitar isso.
 Se o banco estiver fora do ar, o servidor não sobe (de propósito: começar vazio apagaria os dados).
 
+**Deploy sem perder nada:** o Render liga o servidor novo antes de desligar o antigo. O novo espera o antigo gravar
+tudo e sair (até ~1 s em geral; até 30 s se o antigo travou) e só então lê os dados. Nesse meio tempo a página mostra
+"Atualizando o jogo…" e os jogadores reconectam sozinhos. Um servidor antigo nunca grava por cima do novo.
+
 **Levar os dados do seu computador para o banco** (ex.: sua conta e seus tijolos): no Render, pause o serviço (*Suspend*),
 rode `DATABASE_URL='postgresql://…' npm run enviar-dados -- data/db.json` e depois religue (*Resume*).
 O script mostra o que há no arquivo e no banco e pede confirmação antes de substituir.

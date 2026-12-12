@@ -457,7 +457,8 @@ export function openQuadro(app) {
   const faltam = obrig.filter(m => !m.done);
   const lembretes = s.lembretes || {};
   const meusLembretes = Object.values(lembretes).filter(l => l.includes(app.me.id)).length;
-  const mult = multiplicadorSequencia(s.sequencia + (s.todayComplete ? 0 : 1));
+  const mult = multiplicadorSequencia(s.sequencia + (s.todayComplete ? 0 : 1)) * (s.festa ? RECOMPENSAS.festa : 1);
+  const premio = Math.round(obrig.length * RECOMPENSAS.faseMembro * mult); // o que cada um ganha se todos cumprirem hoje
 
   const rows = s.members.map(m => {
     const tags = [
@@ -504,20 +505,25 @@ export function openQuadro(app) {
     h('div', { class: 'quadro-top' },
       h('div', { class: 'big-phase' }, h('small', {}, 'Fase'), h('b', {}, String(s.phase))),
       h('div', {},
-        h('p', {}, h('strong', {}, formatDate(s.today))),
+        h('p', {}, h('strong', {}, formatDate(s.today)), s.sequencia >= 2 ? `  ·  🔥 ${s.sequencia} dias seguidos` : ''),
         s.todayComplete
           ? h('p', { class: 'ok' }, '🎉 Fase concluída! Amanhã começa a Fase ' + (s.phase + 1) + '.')
-          : h('p', {}, faltam.length === 1 ? 'Falta 1 pessoa para concluir a fase de hoje.' : `Faltam ${faltam.length} pessoas para concluir a fase de hoje.`),
-        h('p', {}, `🔥 Sequência: ${s.sequencia} dia${s.sequencia === 1 ? '' : 's'} seguido${s.sequencia === 1 ? '' : 's'}${mult > 1 ? ` · bônus de hoje ×${mult}` : ''}${s.festa ? ' · ×2 pela festa!' : ''}`),
-        h('p', { class: 'muted small' }, `Ao concluir a fase, cada um que cumpriu ganha +${RECOMPENSAS.faseMembro} 🧱 por irmão que cumpriu. Quanto maior o grupo, maior o bônus para todos. 3 dias seguidos: ×1,5 · 7 dias: ×2. Quem estiver doente ou viajando pode tirar um dia de descanso (em 👤 Meu caminho).`))),
+          : h('p', {}, faltam.length === 1 ? 'Falta 1 pessoa para concluir a fase.' : `Faltam ${faltam.length} pessoas para concluir a fase.`),
+        !s.todayComplete ? h('p', { class: 'premio' }, `🎁 Se todos cumprirem hoje, cada um ganha +${premio} 🧱`) : '')),
     h('div', { class: 'meta-box' },
-      h('b', {}, `🏆 Meta de ${['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][Number(meta.mes.slice(5)) - 1]}: ${meta.texto}`),
-      h('div', { class: 'obra-bar' }, h('div', { style: `width:${metaPct}%` }), h('span', {}, meta.concluida ? '✔ Cumprida!' : `${meta.progresso} / ${meta.alvo}`)),
-      h('small', { class: 'muted' }, `Quando o grupo cumprir, cada membro ativo ganha +${RECOMPENSAS.metaMes} 🧱.`)),
+      h('b', {}, `🏆 Meta do mês: ${meta.texto}`),
+      h('div', { class: 'obra-bar' }, h('div', { style: `width:${metaPct}%` }), h('span', {}, meta.concluida ? '✔ Cumprida!' : `${meta.progresso} / ${meta.alvo}`))),
     h('div', { class: 'tabela-rolavel' }, h('table', { class: 'members' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Irmãos'), h('th', {}, 'Lectio'), h('th', {}, 'Terço'), h('th', {}, 'Quiz'), h('th', { title: 'Dias com as missões cumpridas' }, 'Dias'), h('th', {}, ''))),
       h('tbody', {}, rows))),
-    h('p', { class: 'muted small' }, `💛 Lembre quem ainda não rezou (${RECOMPENSAS.lembretesPorDia} por dia): se a pessoa cumprir a missão, você ganha +${RECOMPENSAS.lembrete} 🧱.`),
+    h('details', { class: 'outras como-funciona' }, h('summary', {}, '❓ Como funciona'),
+      h('ul', {},
+        h('li', {}, 'A fase passa quando todos fazem a missão do dia.'),
+        h('li', {}, 'Quanto mais gente cumprir, mais tijolos cada um ganha.'),
+        h('li', {}, 'Dias seguidos aumentam o prêmio.'),
+        h('li', {}, `💛 Lembre quem ainda não rezou: se a pessoa cumprir, você ganha +${RECOMPENSAS.lembrete} 🧱.`),
+        h('li', {}, `🏆 Meta do mês cumprida: +${RECOMPENSAS.metaMes} 🧱 para cada um.`),
+        h('li', {}, '😴 Doente ou viajando? Tire um dia de descanso em 👤 Meu caminho.'))),
     h('div', { class: 'actions left' },
       h('button', { onclick: () => partilharResumo(app) }, '📣 Compartilhar o resumo da semana'),
       h('button', { onclick: () => app.openPanel('perfil', 'convidar') }, '✉️ Convidar alguém')),

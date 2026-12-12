@@ -26,6 +26,10 @@ function armazemArquivo(arquivo, dir) {
       fs.renameSync(tmp, arquivo);
     },
     async tocar() {},
+    async outroVivo() { return null; },
+    async assumir() {},
+    async batimento() { return true; },
+    async liberar() {},
     async fechar() {},
   };
 }
@@ -61,19 +65,40 @@ async function armazemPostgres(url) {
     dados jsonb NOT NULL,
     atualizado timestamptz NOT NULL DEFAULT now()
   )`);
+  // troca de servidor no deploy: quem está no comando marca "vivo" a cada poucos segundos
+  await pool.query(`ALTER TABLE ${TABELA} ADD COLUMN IF NOT EXISTS instancia text, ADD COLUMN IF NOT EXISTS vivo timestamptz`);
   return {
     nome: 'Postgres (DATABASE_URL)',
     async carregar() {
       const r = await pool.query(`SELECT dados FROM ${TABELA} WHERE chave = $1`, [CHAVE]);
       return r.rows[0]?.dados ?? null;
     },
-    async gravar(dados) {
-      await pool.query(
-        `INSERT INTO ${TABELA} (chave, dados, atualizado) VALUES ($1, $2, now())
-         ON CONFLICT (chave) DO UPDATE SET dados = EXCLUDED.dados, atualizado = now()`,
-        [CHAVE, JSON.stringify(dados)],
+    // grava só se este servidor ainda for o dono (um servidor antigo nunca grava por cima do novo)
+    async gravar(dados, instancia) {
+      const r = await pool.query(
+        `INSERT INTO ${TABELA} (chave, dados, atualizado, instancia, vivo) VALUES ($1, $2, now(), $3, now())
+         ON CONFLICT (chave) DO UPDATE SET dados = EXCLUDED.dados, atualizado = now()
+         WHERE ${TABELA}.instancia IS NULL OR ${TABELA}.instancia = $3`,
+        [CHAVE, JSON.stringify(dados), instancia],
       );
+      if (r.rowCount === 0) throw Object.assign(new Error('outro servidor assumiu os dados'), { code: 'NAO_SOU_DONO' });
     },
+    // há outro servidor no comando? (marcou "vivo" há menos de `segundos`)
+    async outroVivo(instancia, segundos) {
+      const r = await pool.query(
+        `SELECT instancia FROM ${TABELA} WHERE chave = $1 AND vivo IS NOT NULL AND vivo > now() - make_interval(secs => $2) AND instancia IS DISTINCT FROM $3`,
+        [CHAVE, segundos, instancia],
+      );
+      return r.rows[0]?.instancia || null;
+    },
+    // assume o comando (ou renova): a partir daqui, gravações de outro servidor são recusadas
+    async assumir(instancia) { await pool.query(`UPDATE ${TABELA} SET instancia = $2, vivo = now() WHERE chave = $1`, [CHAVE, instancia]); },
+    async batimento(instancia) {
+      const r = await pool.query(`UPDATE ${TABELA} SET vivo = now() WHERE chave = $1 AND instancia = $2`, [CHAVE, instancia]);
+      return r.rowCount > 0;
+    },
+    // ao desligar: larga o comando, e o servidor novo pode começar na hora
+    async liberar(instancia) { await pool.query(`UPDATE ${TABELA} SET vivo = NULL WHERE chave = $1 AND instancia = $2`, [CHAVE, instancia]); },
     // consulta leve para o banco não ser pausado por inatividade (Supabase grátis pausa após 7 dias sem uso)
     async tocar() { await pool.query(`UPDATE ${TABELA} SET atualizado = atualizado WHERE chave = $1`, [CHAVE]); },
     fechar: () => pool.end(),
