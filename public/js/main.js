@@ -397,7 +397,9 @@ function onMessage(m) {
 }
 
 function updateOnline() {
-  $('#online').textContent = `${players.size} online`;
+  const el = $('#online');
+  el.innerHTML = `<b>${players.size}</b><span class="rot"> online</span>`; // no celular aparece só o número
+  el.title = `${players.size} ${players.size === 1 ? 'pessoa' : 'pessoas'} online agora`;
 }
 
 // ------------------------------------------------------------------ chat

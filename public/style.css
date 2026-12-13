@@ -59,6 +59,7 @@ button { font: inherit; cursor: pointer; }
 }
 #topright span { padding: 0 4px; color: var(--wood2); font-weight: 600; white-space: nowrap; }
 #topright #online::before { content: '●'; color: #3fb35a; margin-right: 4px; }
+#topright #online b { font-weight: 600; }
 #topright button { background: var(--paper2); border: 2px solid var(--wood2); border-radius: 4px; width: 34px; height: 32px; font-size: 16px; padding: 0; }
 #topright button:hover { background: #fff; }
 
@@ -400,9 +401,12 @@ small.titulo { color: var(--muted); font-size: 11px; }
   #hud .missions li small { flex-basis: 100%; padding-left: 24px; font-size: 11px; line-height: 1.2; }
   #hud .missions li small::before { content: '📍 '; }
   #hud .missions li small.nota::before { content: '⭐ '; }
-  #topright { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); right: 10px; padding: 4px; }
+  #topright { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); right: 10px; padding: 4px; gap: 3px; }
   #topright span { display: none; }
   #topright #clock { display: inline; font-size: 12px; padding: 0 2px; }
+  #topright #online { display: inline; font-size: 12px; padding: 0 2px; } /* só o ● e o número */
+  #topright #online::before { margin-right: 2px; }
+  #topright button { width: 31px; height: 30px; font-size: 15px; }
   #voz { bottom: 156px; }
   #minimapa { top: max(10px, env(safe-area-inset-top)); bottom: auto; flex-direction: column; } /* celular: canto superior direito */
   #action { bottom: 70px; font-size: 15px; white-space: nowrap; }
