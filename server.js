@@ -1277,9 +1277,17 @@ const handlers = {
     const u = quem(ws); if (!u) return;
     const b = db.buildings[m.lotId];
     if (!b || b.done || (b.startedBy !== u.id && !u.isAdmin)) return;
-    for (const [uid, ct] of Object.entries(b.contributors)) award(uid, ct.amount, { ranking: false }); // devolução não conta no ranking
+    // cada um recebe de volta exatamente o que doou (devolução não conta no ranking)
+    const def = BUILDINGS[b.type], nome = def.pessoal ? `a casa de ${b.ownerName}` : def.nome;
+    const doadores = Object.entries(b.contributors).filter(([, ct]) => ct.amount > 0);
+    for (const [uid, ct] of doadores) {
+      award(uid, ct.amount, { ranking: false });
+      if (uid !== u.id) notificar(uid, `🏗️ ${u.name} cancelou a obra: ${nome}. Os ${ct.amount} tijolos que você doou voltaram para você.`);
+    }
     delete db.buildings[m.lotId];
     save();
+    const meus = b.contributors[u.id]?.amount || 0, outros = doadores.filter(([uid]) => uid !== u.id).length;
+    send(ws, { t: 'toast', text: `Obra cancelada.${meus ? ` Seus ${meus} tijolos voltaram para você.` : ''}${outros ? ` Os tijolos dos irmãos voltaram para quem doou (${outros} ${outros === 1 ? 'pessoa' : 'pessoas'}).` : ''}` });
     broadcastState();
   },
 
