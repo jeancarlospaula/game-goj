@@ -1,4 +1,4 @@
-// Jornada de Oração: servidor multiplayer
+// Enviados (jornada de oração em comunidade): servidor multiplayer
 // - Serve os arquivos do jogo (pasta public/)
 // - WebSocket para posições, chat, missões, fases, cidade, missa e comunidade
 // - Persistência em data/db.json, ou no Postgres se houver DATABASE_URL (armazem.js)
@@ -1375,7 +1375,7 @@ setInterval(() => {
 setInterval(acompanharMissa, Math.max(200, 10000 / VEL_TESTE));
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n  🙏 Jornada de Oração rodando em http://localhost:${PORT}`);
+  console.log(`\n  🙏 Enviados rodando em http://localhost:${PORT}`);
   console.log(`     Na mesma rede Wi-Fi, outras pessoas podem entrar pelo IP deste computador.\n`);
   if (!GOOGLE_CLIENT_ID) console.warn('  ⚠️  GOOGLE_CLIENT_ID não configurado: ninguém consegue entrar. Coloque o ID no arquivo .env (veja o README).\n');
 });

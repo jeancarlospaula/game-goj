@@ -1,4 +1,6 @@
-# ✝ Jornada de Oração
+# ✝ Enviados
+
+*Jornada de oração em comunidade:* “Ide e anunciai” (Mc 16,15). *Apóstolo* quer dizer **enviado**.
 
 Jogo multiplayer em pixel art (no estilo Gather) para o grupo de oração.
 O cenário tem a **Igreja Matriz**, o **Salão Paroquial** e o **Centro de Pastoral**.
@@ -114,7 +116,7 @@ só o dia e o mês (para os parabéns); o ano fica privado.
 
 ### Como criar o Client ID
 
-1. Acesse https://console.cloud.google.com e crie um projeto (por exemplo, “Jornada de Oração”).
+1. Acesse https://console.cloud.google.com e crie um projeto (por exemplo, “Enviados”).
 2. Em **APIs e serviços → Tela de consentimento OAuth** (ou “Google Auth Platform → Branding”), configure o app:
    nome, e-mail de suporte e público **Externo**. Não é preciso pedir nenhum escopo especial.
 3. Em **Credenciais → Criar credenciais → ID do cliente OAuth**, escolha **Aplicativo da Web** e, em

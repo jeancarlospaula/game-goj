@@ -168,6 +168,7 @@ input, textarea { font: inherit; }
 .logo { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .logo h1 { margin: 0; font-size: 26px; color: var(--wood); }
 .logo .cross { font-size: 30px; color: var(--gold); text-shadow: 0 2px 0 var(--wood); }
+.subtitulo { text-align: center; color: var(--wood2); font-weight: 700; font-style: italic; margin: -2px 0 8px; }
 .tagline { text-align: center; color: var(--muted); font-size: 14px; margin: 0 0 6px; }
 .tabs { display: flex; gap: 6px; }
 .tabs button { flex: 1; box-shadow: none; padding: 8px; font-size: 14px; }
