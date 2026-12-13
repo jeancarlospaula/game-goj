@@ -330,7 +330,7 @@ details.outras summary { cursor: pointer; color: var(--sky); font-weight: 600; f
 .card-adm { position: absolute; top: 2px; right: 4px; z-index: 1; }
 .card-adm summary { list-style: none; cursor: pointer; font-weight: 800; color: var(--muted); padding: 0 4px; }
 .card-adm summary::-webkit-details-marker { display: none; }
-.card-adm[open] > div { position: absolute; right: 0; top: 20px; background: #fff; border: 2px solid var(--wood2); border-radius: 6px; padding: 4px; display: flex; flex-direction: column; gap: 4px; width: 110px; box-shadow: 0 4px 10px rgba(0,0,0,.2); }
+.card-adm[open] > div { position: absolute; right: 0; top: 20px; background: #fff; border: 2px solid var(--wood2); border-radius: 6px; padding: 4px; display: flex; flex-direction: column; gap: 4px; width: 130px; box-shadow: 0 4px 10px rgba(0,0,0,.2); }
 @media (max-width: 480px) { .mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 table.members { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
 table.members th { text-align: left; font-size: 12px; color: var(--muted); border-bottom: 2px solid #e3d6b8; padding: 4px 6px; }

@@ -555,7 +555,7 @@ function buildState() {
       done: missoesCompletas(prog[u.id]), total: totals[u.id] || 0, bricks: u.bricks || 0,
       titulo: tituloDe(totals[u.id] || 0), descansando: descansando(t, u.id),
       aniversarioHoje: u.aniversario === niver, parabens: (db.parabens[t]?.[u.id] || []).length,
-      ultimoAcesso: u.ultimoAcesso || null,
+      ultimoAcesso: u.ultimoAcesso || null, avisos: !!db.push[u.id]?.length,
     }));
   const completed = [...db.completed].sort();
   const muralSemana = diasAtras(t, 7).flatMap(d => (db.mural[d] || []).map(e => ({ ...e, data: d })));
@@ -1340,6 +1340,14 @@ const handlers = {
       db.config.padroeiro = { nome, dia, mes };
       save(); broadcastState();
       return send(ws, { t: 'toast', text: `🎊 Festa de ${nome} marcada para ${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}.` });
+    }
+    if (m.action === 'pushTeste') { // coordenação: manda um aviso de teste para o celular de um irmão
+      const alvo = db.users[m.userId]; if (!alvo) return;
+      if (!PUSH_ATIVO) return erro(ws, 'Os avisos no celular ainda não estão configurados no servidor (chaves VAPID).');
+      const n = db.push[alvo.id]?.length || 0;
+      if (!n) return erro(ws, `${alvo.name} ainda não ativou os avisos no celular.`);
+      enviarPush(alvo.id, `🔔 Aviso de teste de ${me.name}: se você está vendo isto, os lembretes vão chegar aqui. 🙏`);
+      return send(ws, { t: 'toast', text: `🔔 Aviso de teste enviado para ${alvo.name} (${n} ${n === 1 ? 'aparelho' : 'aparelhos'}).` });
     }
     const target = db.users[m.userId];
     if (!target) return;

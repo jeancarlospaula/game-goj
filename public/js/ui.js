@@ -512,6 +512,7 @@ export function openQuadro(app) {
     const status = !m.active ? 'Pausado' : m.descansando ? '😴 Descansando hoje' : m.done ? '🙏 Rezou hoje' : 'Ainda não terminou';
     const adm = meIsAdmin ? h('details', { class: 'card-adm' }, h('summary', { title: 'Coordenação' }, '⋯'),
       h('div', {},
+        h('button', { class: 'mini', disabled: !m.avisos, title: m.avisos ? 'Manda uma notificação de teste para o celular' : 'Ainda não ativou os avisos no celular', onclick: () => app.send({ t: 'admin', action: 'pushTeste', userId: m.id }) }, m.avisos ? '🔔 Aviso de teste' : '🔕 Sem avisos'),
         h('button', { class: 'mini', title: 'Membros pausados não contam para concluir a fase', onclick: () => app.send({ t: 'admin', action: 'toggleActive', userId: m.id }) }, m.active ? 'Pausar' : 'Ativar'),
         m.id !== app.me.id ? h('button', { class: 'mini', onclick: () => app.send({ t: 'admin', action: 'toggleAdmin', userId: m.id }) }, m.isAdmin ? '− coord.' : '+ coord.') : '',
         m.id !== app.me.id ? h('button', { class: 'mini danger', onclick: () => { if (confirm(`Remover ${m.name} do jogo? Essa ação não pode ser desfeita.`)) app.send({ t: 'admin', action: 'remove', userId: m.id }); } }, 'Remover') : '')) : '';
