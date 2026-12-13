@@ -475,7 +475,7 @@ function desenharMinimapa(now) {
   // até onde a cidade já chegou (última rua liberada + uma); a janela vertical acompanha o jogador
   const fases = app.state?.completedCount ?? 0;
   const liberados = LOTS.filter(l => lotLiberado(l, fases, predios()).ok || predios()[l.id]);
-  const fim = Math.min(H, Math.max(46, ...liberados.map(l => l.y + 12)));
+  const fim = Math.min(H, Math.max(46, local.y + 12, ...liberados.map(l => l.y + 12))); // nunca deixa o jogador fora do mapa
   const linhas = Math.min(fim, Math.round((innerWidth > 700 ? 170 : 130) / px));
   const y0 = Math.max(0, Math.min(fim - linhas, Math.round(local.y - linhas / 2)));
   Object.assign(mini, { px, y0, linhas });
