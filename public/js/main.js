@@ -1218,22 +1218,12 @@ function draw(now) {
     ctx.fillStyle = '#fff3b0'; ctx.fillRect(ox + (f > 0 ? 0 : 1), oy + 2, 1, 2);
   }
 
-  // Marcadores das missões
-  const me = app.state?.members.find(m => m.id === app.me?.id);
-  for (const [x, y, c] of interactTiles) {
-    const pending = (c === 'L' && me && !me.lectio) || (c === 'N' && me && !me.terco) || (c === 'Q' && me && me.quiz == null);
-    const bob = Math.sin(now / 300 + x) * 1.5;
-    if (pending) {
-      const oy = y * TILE - (c === 'N' ? 22 : 10) + bob;
-      ctx.fillStyle = '#2a1e1a'; ctx.fillRect(x * TILE + 5, oy - 1, 6, 9);
-      ctx.fillStyle = '#ffd34d'; ctx.fillRect(x * TILE + 6, oy, 4, 7);
-      ctx.fillStyle = '#2a1e1a'; ctx.fillRect(x * TILE + 7, oy + 1, 2, 3); ctx.fillRect(x * TILE + 7, oy + 5, 2, 1);
-    } else {
-      const a = (Math.sin(now / 500 + x * 2) + 1) / 2;
-      ctx.fillStyle = `rgba(255,240,170,${0.25 + a * 0.5})`;
-      ctx.fillRect(x * TILE + 3 + ((now / 400 + x) % 10), y * TILE - 2 - a * 4, 1, 1);
-      ctx.fillRect(x * TILE + 12 - ((now / 500 + y) % 8), y * TILE + 2 - a * 3, 1, 1);
-    }
+  // Brilho nos objetos de oração (as missões que faltam ganham o alfinete vermelho, mais abaixo)
+  for (const [x, y] of interactTiles) {
+    const a = (Math.sin(now / 500 + x * 2) + 1) / 2;
+    ctx.fillStyle = `rgba(255,240,170,${0.25 + a * 0.5})`;
+    ctx.fillRect(x * TILE + 3 + ((now / 400 + x) % 10), y * TILE - 2 - a * 4, 1, 1);
+    ctx.fillRect(x * TILE + 12 - ((now / 500 + y) % 8), y * TILE + 2 - a * 3, 1, 1);
   }
 
   } // fim do que só existe na cidade
@@ -1331,7 +1321,8 @@ function draw(now) {
 
 const NOME_MISSAO = { lectio: 'Lectio', terco: 'Terço', quiz: 'Quiz', novena: 'Novena', viaSacra: 'Via Sacra' };
 function desenharMarcasMissao(now) {
-  const lista = missoesPendentes(); if (!lista.length) return;
+  // durante a missa, nada de marca dentro da igreja (o ambão é da liturgia)
+  const lista = missoesPendentes().filter(ms => !(missaAtual && areaAt(ms.x, ms.y).id === 'igreja')); if (!lista.length) return;
   const W2 = canvas.width, H2 = canvas.height, m = 26 * dpr;
   ctx.font = `800 ${Math.round(11 * dpr)}px system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
