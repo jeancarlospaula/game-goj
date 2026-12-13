@@ -45,6 +45,13 @@ Os valores ficam em `public/js/city.js`.
   oratório (12), crucifixo (8), tapete (8) e plantas (6) são comprados com tijolos pela placa de dentro da casa; os irmãos
   podem dar móveis de presente.
 
+## Lectio com outra passagem
+
+A Lectio usa o Evangelho do dia, mas quem quiser pode tocar em **📖 Rezar com outra passagem** e digitar a referência
+(ex.: *Lc 15,11-32*). A pessoa lê na própria Bíblia (o jogo não mostra o texto: as traduções católicas têm direitos autorais),
+segue os quatro passos e a missão conta igual. No Mural, a palavra aparece com a referência. O Quiz continua sobre as
+leituras do dia, para todos, e tem o botão **📖 Ler as leituras do dia** para ler antes de responder.
+
 ## Confessionário
 
 Na parede da direita da Matriz. É um momento de **preparação**: exame de consciência (com Deus, com o próximo, consigo mesmo),

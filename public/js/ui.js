@@ -226,6 +226,8 @@ function leituraHtml(l, kind) {
 const COR_LIT = { branco: '#f5f2ea', verde: '#3fae5a', roxo: '#7d3fb5', vermelho: '#c0392b', rosa: '#e79ab8', preto: '#222' };
 
 // ------------------------------------------------------------------ Lectio Divina
+// Referência bíblica: livro (pode começar com 1, 2 ou 3) e capítulo; versículos opcionais. Ex.: "Lc 15,11-32", "1Cor 13", "Salmo 23"
+const REF_BIBLICA = /^[1-3]?\s?[A-Za-zÀ-ÿ]{2,}\.?(\s[A-Za-zÀ-ÿ]+){0,2}\s?\d{1,3}([,:.]\s?\d{1,3}[a-z]?([-–]\d{1,3}[a-z]?)?([.;,]\s?\d{1,3}([-–]\d{1,3})?)*)?$/;
 export async function openLectio(app) {
   const s = app.state;
   const me = s.members.find(m => m.id === app.me.id) || {};
@@ -243,7 +245,7 @@ export async function openLectio(app) {
     ...(lit?.leituras?.segundaLeitura || []).map(l => leituraHtml(l)),
   ].join('');
 
-  const state = { step: 0, palavra: '', oracao: '', share: true };
+  const state = { step: 0, palavra: '', oracao: '', share: true, ref: null, escolhendo: false }; // ref: outra passagem escolhida pela pessoa
   const cor = (lit?.cor || '').toLowerCase();
 
   const header = lit
@@ -276,12 +278,36 @@ export async function openLectio(app) {
   function render() {
     stepsBar.replaceChildren(...names.map((n, i) => h('li', { class: i === state.step ? 'on' : i < state.step ? 'done' : '' }, h('span', {}, i + 1), n)));
     clearInterval(timer);
-    if (state.step === 0) {
+    if (state.step === 0 && state.escolhendo) {
+      // escolher outra passagem: a pessoa lê na própria Bíblia (o jogo não mostra o texto)
+      const inp = h('input', { placeholder: 'Ex.: Lc 15,11-32', maxlength: 40, value: state.ref || '' });
+      const erro = h('p', { class: 'erro-campo' });
+      const ok = () => {
+        const ref = inp.value.trim().replace(/\s+/g, ' ');
+        if (!REF_BIBLICA.test(ref)) { erro.textContent = 'Escreva o livro e o capítulo, por exemplo: Lc 15,11-32 ou Salmo 23.'; inp.focus(); return; }
+        state.ref = ref; state.escolhendo = false; render();
+      };
+      inp.oninput = () => { erro.textContent = ''; };
+      inp.onkeydown = e => { if (e.key === 'Enter') ok(); };
+      content.replaceChildren(
+        h('p', { class: 'guide' }, h('b', {}, 'Rezar com outra passagem. '), 'Escolha um trecho da Bíblia que o seu coração está pedindo hoje. Você vai ler na sua Bíblia ou no seu aplicativo; aqui o jogo te guia nos passos da Lectio.'),
+        h('label', { class: 'field' }, 'Qual passagem?', inp), erro,
+        h('p', { class: 'muted small' }, 'O Quiz continua sendo sobre as leituras do dia (ele tem as leituras para você ler antes de responder).'),
+        h('div', { class: 'actions' }, h('button', { onclick: () => { state.escolhendo = false; render(); } }, '← Evangelho do dia'), h('button', { class: 'primary', onclick: ok }, 'Rezar com esta passagem →')));
+      setTimeout(() => inp.focus(), 50);
+    } else if (state.step === 0 && state.ref) {
+      content.replaceChildren(
+        me.lectio ? h('p', { class: 'note ok' }, '✔ Você já fez a Lectio de hoje. Pode rezar de novo se quiser!') : '',
+        h('p', { class: 'guide' }, h('b', {}, '1. Leitura. '), `Abra a sua Bíblia em ${state.ref} e leia devagar, se possível duas vezes, prestando atenção em cada palavra.`),
+        h('div', { class: 'ref-escolhida' }, h('span', {}, '📖'), h('b', {}, state.ref), h('button', { class: 'mini', onclick: () => { state.escolhendo = true; render(); } }, 'Trocar')),
+        h('div', { class: 'actions' }, h('button', { onclick: () => { state.ref = null; render(); } }, '← Evangelho do dia'), countdownButton('Li com atenção →', 25, () => go(1))));
+    } else if (state.step === 0) {
       content.replaceChildren(
         me.lectio ? h('p', { class: 'note ok' }, '✔ Você já fez a Lectio de hoje. Pode rezar de novo se quiser!') : '',
         h('p', { class: 'guide' }, h('b', {}, '1. Leitura. '), 'O que o texto diz? Leia o Evangelho do dia devagar, se possível duas vezes, prestando atenção em cada palavra.'),
         ev ? h('div', { class: 'leitura main', html: leituraHtml(ev) }) : h('p', { class: 'muted' }, 'Leia o Evangelho do dia no seu missal ou aplicativo.'),
         outras ? h('details', { class: 'outras' }, h('summary', {}, 'Ver as outras leituras do dia'), h('div', { html: outras })) : '',
+        h('p', { class: 'outra-passagem' }, h('button', { class: 'link', onclick: () => { state.escolhendo = true; render(); } }, '📖 Rezar com outra passagem')),
         h('div', { class: 'actions' }, countdownButton('Li com atenção →', 25, () => go(1))));
     } else if (state.step === 1) {
       const inp = h('input', { placeholder: 'Ex.: "Faça-se em mim segundo a tua palavra"', maxlength: 160, value: state.palavra });
@@ -290,7 +316,8 @@ export async function openLectio(app) {
       next.onclick = () => go(2);
       content.replaceChildren(
         h('p', { class: 'guide' }, h('b', {}, '2. Meditação. '), 'O que o texto diz para mim, hoje? Releia e perceba qual palavra ou frase tocou o seu coração. Pense na sua vida à luz dela.'),
-        ev ? h('details', { class: 'outras' }, h('summary', {}, 'Reler o Evangelho'), h('div', { html: leituraHtml(ev) })) : '',
+        state.ref ? h('p', { class: 'muted small' }, `Releia ${state.ref} na sua Bíblia, se quiser.`)
+          : ev ? h('details', { class: 'outras' }, h('summary', {}, 'Reler o Evangelho'), h('div', { html: leituraHtml(ev) })) : '',
         h('label', { class: 'field' }, 'A palavra ou frase que me tocou:', inp),
         h('div', { class: 'actions' }, h('button', { onclick: () => go(0) }, '← Voltar'), next));
       setTimeout(() => inp.focus(), 50);
@@ -317,11 +344,11 @@ export async function openLectio(app) {
         h('label', { class: 'check' }, share, 'Compartilhar minha palavra no Mural da Palavra (no Salão Paroquial)'),
         h('div', { class: 'actions' }, h('button', { onclick: () => go(2) }, '← Voltar'),
           countdownButton('Amém 🙏', 60, () => {
-            app.send({ t: 'lectio', palavra: state.palavra, share: state.share });
+            app.send({ t: 'lectio', palavra: state.palavra, share: state.share, ref: state.ref });
             content.replaceChildren(
               h('div', { class: 'done-msg' }, h('div', { class: 'big-emoji' }, '🕊️'), h('h3', {}, 'Lectio Divina concluída!'),
                 h('p', {}, 'Que a Palavra de hoje frutifique em você. Leve essa frase com você ao longo do dia.'),
-                h('p', { class: 'palavra-show' }, `“${state.palavra}”`),
+                h('p', { class: 'palavra-show' }, `“${state.palavra}”`), state.ref ? h('p', { class: 'muted center' }, `— ${state.ref}`) : '',
                 h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: closeModal }, 'Voltar ao jogo'))));
             stepsBar.querySelectorAll('li').forEach(li => { li.className = 'done'; });
           })));
@@ -683,7 +710,7 @@ export function openMural(app, aba = 'hoje') {
   const body = h('div', { class: 'mural' }, tabs,
     h('p', { class: 'muted' }, aba === 'hoje' ? `Palavras que tocaram o coração dos irmãos hoje (${formatDate(s.today)}).` : 'O que Deus falou ao grupo nos últimos 7 dias.'),
     list.length
-      ? h('div', { class: 'notes' }, list.map((e, i) => h('div', { class: 'note-card c' + (i % 4) }, h('p', {}, `“${e.palavra}”`), h('small', {}, '— ' + e.name + (e.data && aba === 'semana' ? ` · ${formatDate(e.data, false)}` : '')))))
+      ? h('div', { class: 'notes' }, list.map((e, i) => h('div', { class: 'note-card c' + (i % 4) }, h('p', {}, `“${e.palavra}”`), e.ref ? h('small', { class: 'ref' }, e.ref) : '', h('small', {}, '— ' + e.name + (e.data && aba === 'semana' ? ` · ${formatDate(e.data, false)}` : '')))))
       : h('p', { class: 'center muted' }, 'Ninguém compartilhou ainda. Faça a Lectio Divina no ambão da Matriz e seja o primeiro!'));
   openModal('Mural da Palavra', body, { wide: true });
 }
@@ -760,6 +787,16 @@ export async function openQuiz(app) {
   const perguntas = data.perguntas;
   const respostas = [];
   let i = 0;
+  // as leituras do dia ficam à mão durante o quiz (para quem rezou outra passagem na Lectio, ou quer conferir)
+  let leiturasEl = '';
+  try {
+    const lit = await loadLiturgia(s.today);
+    const L = lit?.leituras || {};
+    const html = [...(L.primeiraLeitura || []).map(l => leituraHtml(l)), ...(L.salmo || []).map(l => leituraHtml(l, 'salmo')),
+      ...(L.segundaLeitura || []).map(l => leituraHtml(l)), ...(L.evangelho || []).map(l => leituraHtml(l))].join('');
+    if (html) leiturasEl = h('details', { class: 'outras leituras-quiz' }, h('summary', {}, '📖 Ler as leituras do dia'), h('div', { html }));
+  } catch { /* sem liturgia: o quiz segue sem o botão */ }
+  if (!body.isConnected) return;
 
   const mostrarResultado = (res, ganhos) => {
     body.replaceChildren(
@@ -785,7 +822,8 @@ export async function openQuiz(app) {
     body.replaceChildren(
       h('div', { class: 'quiz-top' }, h('span', {}, `Pergunta ${i + 1} de ${perguntas.length}`),
         h('div', { class: 'quiz-dots' }, perguntas.map((_, k) => h('i', { class: k < i ? 'past' : k === i ? 'cur' : '' })))),
-      !me.lectio && i === 0 ? h('p', { class: 'note' }, '💡 Dica: faça a Lectio Divina antes, no ambão da Matriz. Fica bem mais fácil!') : '',
+      !me.lectio && i === 0 ? h('p', { class: 'note' }, '💡 Dica: faça a Lectio Divina antes, no ambão da Matriz, ou leia as leituras logo abaixo. Fica bem mais fácil!') : '',
+      leiturasEl,
       h('h3', { class: 'quiz-q' }, p.pergunta),
       p.citacao ? h('p', { class: 'citacao' }, p.citacao) : '',
       h('div', { class: 'quiz-opts' }, p.opcoes.map((o, k) => h('button', {

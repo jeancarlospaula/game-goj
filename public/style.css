@@ -73,6 +73,14 @@ button { font: inherit; cursor: pointer; }
 .quadro .premio { font-weight: 700; color: #9a4a2a; }
 .como-funciona ul { margin: 6px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; }
 
+/* ---------- lectio com outra passagem ---------- */
+.outra-passagem { text-align: center; margin: 8px 0 0; }
+button.link { background: none; border: 0; color: var(--wood2); font-weight: 700; text-decoration: underline; cursor: pointer; font-size: 14px; padding: 4px; }
+.ref-escolhida { display: flex; align-items: center; justify-content: center; gap: 10px; background: #fbf3df; border: 2px solid var(--gold); border-radius: 6px; padding: 14px; font-size: 20px; margin: 8px 0; }
+.erro-campo { color: #b03a2e; font-size: 13px; margin: 4px 0 0; min-height: 1em; }
+.note-card small.ref { display: block; font-style: italic; opacity: .8; margin-bottom: 2px; }
+.leituras-quiz { margin: 6px 0 10px; }
+
 /* ---------- confessionário ---------- */
 .confissao .aviso-confissao { background: #f3ecfa; border: 2px solid #9b7bc0; color: #4a2d6b; border-radius: 6px; padding: 8px 10px; font-size: 13px; }
 .confissao .exame { margin: 6px 0; } .confissao .exame ul { margin: 4px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }

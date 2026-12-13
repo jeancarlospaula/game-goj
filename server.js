@@ -839,14 +839,15 @@ const handlers = {
     const t = today();
     const p = dayProgress(t)[u.id] ||= {};
     const first = !p.lectio;
-    p.lectio = { at: Date.now() };
+    const ref = norm(m.ref).slice(0, 40) || null; // outra passagem escolhida pela pessoa (ou o Evangelho do dia)
+    p.lectio = { at: Date.now(), ...(ref ? { ref } : {}) };
     if (first) award(u.id, RECOMPENSAS.lectio);
     // A oração pessoal (oratio) NÃO é enviada nem salva. Só a palavra, se a pessoa quiser compartilhar.
     const palavra = norm(m.palavra).slice(0, 160);
     if (m.share && palavra) {
       const list = db.mural[t] ||= [];
       const i = list.findIndex(e => e.uid === u.id);
-      const entry = { uid: u.id, name: u.name, palavra, at: Date.now() };
+      const entry = { uid: u.id, name: u.name, palavra, at: Date.now(), ...(ref ? { ref } : {}) };
       if (i >= 0) list[i] = entry; else list.push(entry);
     }
     save();
