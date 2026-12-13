@@ -96,7 +96,7 @@ button.link { background: none; border: 0; color: var(--wood2); font-weight: 700
 #minimapa button { background: var(--paper2); border: 3px solid var(--wood); border-radius: 6px; width: 40px; height: 36px; font-size: 18px; padding: 0; cursor: pointer; }
 
 /* ---------- roda gigante e pesca ---------- */
-#passeio { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6;
+#passeio { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 54px); right: 10px; z-index: 6;
   background: rgba(251,245,230,.96); border: 3px solid var(--wood); border-radius: 6px; padding: 6px 10px; font-weight: 700; color: var(--wood); font-size: 14px; display: flex; gap: 10px; align-items: center; white-space: nowrap; }
 #passeio[hidden] { display: none; }
 #passeio button { background: var(--paper2); border: 2px solid var(--wood2); border-radius: 4px; padding: 4px 10px; font-weight: 700; cursor: pointer; }
@@ -136,7 +136,7 @@ button.link { background: none; border: 0; color: var(--wood2); font-weight: 700
 #chattoggle { display: none; }
 
 /* ---------- avisos ---------- */
-#toasts { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 30; pointer-events: none; }
+#toasts { position: fixed; top: 110px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 30; pointer-events: none; }
 .toast { background: var(--paper); padding: 9px 16px; font-weight: 600; font-size: 14px; animation: drop .35s ease-out; transition: opacity .5s, transform .5s; }
 .toast.out { opacity: 0; transform: translateY(-10px); }
 @keyframes drop { from { opacity: 0; transform: translateY(-14px); } }
@@ -343,11 +343,11 @@ kbd { background: #fff; border: 2px solid var(--wood2); border-bottom-width: 3px
 #resposta:disabled { animation: none; opacity: .85; }
 
 /* ---------- missa ---------- */
-#missa-banner {
-  position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 15;
+#missa-banner { /* computador/tablet: logo abaixo da barra de botões, alinhado à direita (não cobre a barra nem o quadro da fase) */
+  position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 54px); right: 10px; z-index: 15;
   background: linear-gradient(#4a2a6a, #3a1f55); color: #ffe9b0; font-weight: 700; font-size: 14px;
   padding: 7px 16px; border-radius: 20px; border: 2px solid var(--gold); box-shadow: 0 3px 0 rgba(0,0,0,.35);
-  white-space: nowrap; max-width: calc(100vw - 20px); overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  white-space: nowrap; max-width: calc(100vw - 330px); overflow: hidden; text-overflow: ellipsis; pointer-events: none;
 }
 
 /* ---------- comunidade, caminho pessoal e tempos litúrgicos ---------- */
@@ -411,7 +411,9 @@ small.titulo { color: var(--muted); font-size: 11px; }
   #minimapa { top: max(10px, env(safe-area-inset-top)); bottom: auto; flex-direction: column; } /* celular: canto superior direito */
   #action { bottom: 70px; font-size: 15px; white-space: nowrap; }
   #action::after { content: none; }
-  #missa-banner { top: auto; bottom: 120px; font-size: 12px; padding: 5px 12px; }
+  #missa-banner { top: auto; bottom: 120px; left: 50%; right: auto; transform: translateX(-50%); max-width: calc(100vw - 20px); font-size: 12px; padding: 5px 12px; }
+  #passeio { top: max(10px, env(safe-area-inset-top)); left: 50%; right: auto; transform: translateX(-50%); }
+  #toasts { top: 70px; }
   #resposta { bottom: 160px; font-size: 13px; }
   #hud .phase-done { font-size: 12px; }
   #chat { width: auto; right: auto; padding: 0; background: none; border: 0; }
