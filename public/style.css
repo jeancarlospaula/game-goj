@@ -146,9 +146,13 @@ button.link { background: none; border: 0; color: var(--wood2); font-weight: 700
 #chatlog .chat-dia { text-align: center; color: rgba(255,255,255,.75); font-size: 11px; font-weight: 700; margin: 6px 0 3px; }
 #chatlog .chat-dia::before, #chatlog .chat-dia::after { content: '—'; margin: 0 6px; opacity: .5; }
 #chatlog .chat-novas { text-align: center; color: #ffb3a8; font-size: 11px; font-weight: 700; margin: 6px 0 3px; border-top: 1px solid rgba(255,140,120,.6); padding-top: 3px; }
-#chatlog .apagar { position: absolute; right: 0; top: 0; background: none; border: 0; padding: 0 2px; font-size: 12px; opacity: .35; cursor: pointer; }
+#chatlog .msg { padding-right: 26px; }
+#chatlog .msg:hover { background: rgba(255,255,255,.08); border-radius: 3px; }
+#chatlog .apagar { position: absolute; right: 1px; top: 50%; transform: translateY(-50%); width: 20px; height: 18px; padding: 0;
+  background: #f1e6cc; border: 1px solid #8a6a4a; border-radius: 4px; font-size: 11px; line-height: 16px; opacity: .55; cursor: pointer; }
 #chatlog .msg:hover .apagar, #chatlog .apagar:focus { opacity: 1; }
-@media (pointer: coarse) { #chatlog .apagar { opacity: .7; } }
+#chatlog .apagar:hover { background: #ffd2c8; border-color: #b8323c; }
+@media (pointer: coarse) { #chatlog .apagar { opacity: .85; } }
 /* computador: chat minimizado vira só o botão 💬 */
 @media (min-width: 701px) {
   #chat.fechado { width: auto; padding: 0; background: none; border: 0; box-shadow: none; }
