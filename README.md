@@ -1,4 +1,4 @@
-# ✝ Enviados
+# ✝ Servos
 
 *Jornada de oração em comunidade:* “Ide e anunciai” (Mc 16,15). *Apóstolo* quer dizer **enviado**.
 
@@ -129,7 +129,7 @@ só o dia e o mês (para os parabéns); o ano fica privado.
 
 ### Como criar o Client ID
 
-1. Acesse https://console.cloud.google.com e crie um projeto (por exemplo, “Enviados”).
+1. Acesse https://console.cloud.google.com e crie um projeto (por exemplo, “Servos”).
 2. Em **APIs e serviços → Tela de consentimento OAuth** (ou “Google Auth Platform → Branding”), configure o app:
    nome, e-mail de suporte e público **Externo**. Não é preciso pedir nenhum escopo especial.
 3. Em **Credenciais → Criar credenciais → ID do cliente OAuth**, escolha **Aplicativo da Web** e, em

@@ -1,4 +1,4 @@
-// Enviados (jornada de oração em comunidade): cliente
+// Servos (jornada de oração em comunidade): cliente
 import { TILE, W, H, MAP, AREAS, INTERACT, GARDEN_SLOTS, LOTS, tileAt, isWalkable, areaAt, lotAt, isSeat, seatFacing, lotById } from './map.js';
 import { renderMap, charSheet, npcSheet, drawGardenFlower, drawLot, SHIRTS, cabineRoda } from './art.js';
 import { missaNoMomento, roteiro, atoresNoMomento, faseAtual, momentosDaMissa } from './missa.js';

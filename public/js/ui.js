@@ -104,7 +104,7 @@ export function showLoginGoogle({ error }) {
   box.hidden = false;
   const err = h('p', { class: 'error' }, error || '');
   box.replaceChildren(h('div', { class: 'login-card' },
-    h('div', { class: 'logo' }, h('span', { class: 'cross' }, '✝'), h('h1', {}, 'Enviados')),
+    h('div', { class: 'logo' }, h('span', { class: 'cross' }, '✝'), h('h1', {}, 'Servos')),
     h('p', { class: 'subtitulo' }, 'Rezar e construir juntos, todo dia'),
     h('p', { class: 'tagline' }, 'Cada dia é uma fase. O grupo só avança quando todos rezam juntos: Lectio Divina, Santo Terço e o Quiz das leituras. E com cada missão, a cidade cresce!'),
     h('div', { class: 'google-area' }, h('div', { class: 'google-btn' })),
@@ -570,7 +570,7 @@ async function partilharResumo(app) {
   const r = app.state.resumoSemana;
   let codigo = '';
   try { codigo = (await app.request({ t: 'perfilGet' }, 'perfil', 5000)).codigo; } catch { }
-  const texto = `🙏 *Enviados* — resumo da semana\n\n` +
+  const texto = `🙏 *Servos* — resumo da semana\n\n` +
     `📿 ${r.tercos} terços rezados\n📜 ${r.lectios} Lectio Divina\n✏️ ${r.quizzes} quizzes\n⛪ ${r.missas} participações na missa\n🙏 ${r.intencoes} intenções no Livro\n🌸 ${r.fases} de 7 dias com a fase concluída\n🏗️ ${r.obras} obras terminadas no bairro\n` +
     (app.state.sequencia >= 2 ? `🔥 ${app.state.sequencia} dias seguidos!\n` : '') +
     `\nVenha rezar com a gente!${codigo ? ` Entre pelo link: ${linkConvite(codigo)}` : ''}`;
@@ -1091,7 +1091,7 @@ export async function openPerfil(app, data) {
         : h('p', { class: 'center muted' }, 'Seu álbum ainda está vazio. Cumpra as missões de hoje para ganhar a primeira figurinha!'));
   } else if (abaPerfil === 'convidar') {
     const link = linkConvite(data.codigo);
-    const msg = `🙏 Vem rezar comigo no *Enviados*! Todo dia a gente faz a Lectio Divina, reza o Terço e constrói juntos uma cidade. Entre pelo link: ${link} (meu código: ${data.codigo})`;
+    const msg = `🙏 Vem rezar comigo no *Servos*! Todo dia a gente faz a Lectio Divina, reza o Terço e constrói juntos uma cidade. Entre pelo link: ${link} (meu código: ${data.codigo})`;
     conteudo = h('div', { class: 'center' },
       h('p', {}, 'Seu código de convite:'), h('div', { class: 'codigo' }, data.codigo),
       h('p', { class: 'muted small' }, link),
