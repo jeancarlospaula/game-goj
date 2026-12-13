@@ -305,6 +305,22 @@ details.outras summary { cursor: pointer; color: var(--sky); font-weight: 600; f
 .big-phase { background: var(--wood); color: var(--gold2); border-radius: 8px; padding: 8px 16px; text-align: center; box-shadow: 0 0 0 2px var(--gold) inset; flex: none; }
 .big-phase small { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
 .big-phase b { font-size: 38px; line-height: 1; }
+/* ranking de tijolos */
+.ranking { background: #fffaf0; border: 2px solid #e3d6b8; border-radius: 8px; padding: 10px 12px; margin: 6px 0 12px; }
+.ranking-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ranking-topo h3 { margin: 0; }
+.ranking-topo .tabs { display: flex; gap: 4px; }
+.ranking-topo .tabs button { font: inherit; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 5px; border: 2px solid var(--wood2); background: var(--paper2); color: var(--wood); cursor: pointer; }
+.ranking-topo .tabs button.on { background: var(--wood); color: var(--gold2, #ffe9b0); }
+ol.ranking-lista { list-style: none; padding: 0; margin: 4px 0; }
+ol.ranking-lista li { display: flex; align-items: center; gap: 8px; padding: 4px 4px; border-bottom: 1px dashed #e3d6b8; }
+ol.ranking-lista li.eu { background: #fff1c2; border-radius: 5px; }
+ol.ranking-lista .pos { width: 28px; text-align: center; font-weight: 800; flex: none; }
+ol.ranking-lista canvas { image-rendering: pixelated; flex: none; }
+ol.ranking-lista .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+ol.ranking-lista .nome small { font-weight: 400; color: var(--muted); }
+ol.ranking-lista b { color: #9a4a2a; white-space: nowrap; }
+.mcard-tijolos { font-size: 12px; font-weight: 800; color: #9a4a2a; }
 /* irmãos em grade de cartões */
 .irmaos-tit { margin: 14px 0 2px; }
 .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0 10px; }

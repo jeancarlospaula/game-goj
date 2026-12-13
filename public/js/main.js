@@ -477,10 +477,12 @@ function carregarChat(lista) {
   $('#chat').classList.toggle('has', chatMsgs.length > 0);
   if (chatVisivel()) { rolarChat(); marcarLido(); } else atualizarBadge();
 }
-// Mostra a linha "mensagens novas" no alto, se houver; senão, vai para o fim
+// Sempre abre na mensagem mais nova (a linha "mensagens novas" fica como marcador, rolando para cima).
+// Repete depois que a tela aparece: logo após o login o chat ainda está escondido e não rola.
 function rolarChat() {
-  const log = $('#chatlog'), novas = log.querySelector('.chat-novas');
-  log.scrollTop = novas && naoLidas ? novas.offsetTop - log.offsetTop - 4 : log.scrollHeight;
+  const log = $('#chatlog');
+  const fim = () => { log.scrollTop = log.scrollHeight; };
+  fim(); requestAnimationFrame(fim); setTimeout(fim, 300);
 }
 function addChat(m) {
   const log = $('#chatlog');

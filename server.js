@@ -58,6 +58,7 @@ let db = {
   descanso: {}, lembretes: {}, intencoes: [], rezasDia: {}, parabens: {}, novena: {}, missaRecompensa: {},
   metas: {}, config: {}, pesca: {}, pescaMes: {}, confissao: {},
   chat: [], chatSeq: 0,
+  ranking: {}, // { semana: { 'AAAA-MM-DD' (domingo): { uid: { n, at } } }, mes: { 'AAAA-MM': {...} } }
   push: {}, // uid -> inscrições de notificação (Web Push) de cada aparelho
 };
 // Se não conseguir ler os dados, o servidor NÃO sobe: começar vazio apagaria tudo na primeira gravação
@@ -349,9 +350,38 @@ function sequenciaPessoal(uid, date) {
   return n;
 }
 
-function award(uid, n) {
+function award(uid, n, { ranking = true } = {}) {
   const u = db.users[uid];
-  if (u && n > 0) u.bricks = (u.bricks || 0) + Math.round(n);
+  if (!u || !(n > 0)) return;
+  u.bricks = (u.bricks || 0) + Math.round(n);
+  if (ranking) registrarGanho(uid, Math.round(n));
+}
+
+// ---------------------------------------------------------------- ranking de tijolos (semana e mês)
+// Conta os tijolos ganhos (não as devoluções). Empate: fica na frente quem chegou primeiro ao total.
+const domingoDe = t => { const d = new Date(t + 'T12:00:00Z'); return new Date(d.getTime() - d.getUTCDay() * 86400000).toISOString().slice(0, 10); };
+const chavesRanking = (t = today()) => ({ semana: domingoDe(t), mes: t.slice(0, 7) });
+function registrarGanho(uid, n) {
+  const agora = Date.now();
+  for (const [tipo, chave] of Object.entries(chavesRanking())) {
+    const tab = db.ranking[tipo] ||= {};
+    const r = (tab[chave] ||= {})[uid] ||= { n: 0, at: agora };
+    r.n += n; r.at = agora; // "at" = quando chegou ao total atual
+    for (const velho of Object.keys(tab).sort().slice(0, -3)) delete tab[velho]; // guarda só os últimos períodos
+  }
+}
+function listaRanking(tipo, chave) {
+  return Object.entries(db.ranking[tipo]?.[chave] || {}).filter(([id]) => db.users[id])
+    .map(([id, r]) => ({ id, n: r.n, at: r.at })).sort((a, b) => b.n - a.n || a.at - b.at);
+}
+function rankingAtual() {
+  const k = chavesRanking(), t = today();
+  const semanaPassada = dataIso(addDias(deIso(k.semana), -7));
+  const mesPassado = dataIso(addDias(deIso(t.slice(0, 8) + '01'), -1)).slice(0, 7);
+  return {
+    semana: listaRanking('semana', k.semana), mes: listaRanking('mes', k.mes), inicioSemana: k.semana, mesAtual: k.mes,
+    semanaPassada: listaRanking('semana', semanaPassada).slice(0, 3), mesPassado: listaRanking('mes', mesPassado).slice(0, 3),
+  };
 }
 
 function notificar(uid, text) {
@@ -567,6 +597,7 @@ function buildState() {
     completedCount: completed.length,
     history: completed.slice(-60),
     members,
+    ranking: rankingAtual(),
     mural: db.mural[t] || [],
     muralSemana: muralSemana.slice(0, 60),
     buildings: db.buildings,
@@ -1246,7 +1277,7 @@ const handlers = {
     const u = quem(ws); if (!u) return;
     const b = db.buildings[m.lotId];
     if (!b || b.done || (b.startedBy !== u.id && !u.isAdmin)) return;
-    for (const [uid, ct] of Object.entries(b.contributors)) award(uid, ct.amount);
+    for (const [uid, ct] of Object.entries(b.contributors)) award(uid, ct.amount, { ranking: false }); // devolução não conta no ranking
     delete db.buildings[m.lotId];
     save();
     broadcastState();

@@ -522,6 +522,7 @@ export function openQuadro(app) {
       h('div', { class: 'mcard-av' }, avatarThumb(m.avatar, 3), h('i', { class: 'dot' + (m.online ? ' on' : ''), title: m.online ? 'Online agora' : 'Offline' })),
       h('b', { class: 'mcard-nome' }, m.name, m.id === app.me.id ? h('small', {}, ' (você)') : ''),
       h('small', { class: 'mcard-tit' }, `${m.titulo?.emoji || ''} ${m.titulo?.nome || ''}${m.isAdmin ? ' · coord.' : ''}`),
+      h('small', { class: 'mcard-tijolos', title: 'Tijolos que tem agora' }, `🧱 ${m.bricks ?? 0}`),
       m.aniversarioHoje ? h('small', { class: 'tag niver' }, `🎂 aniversário${m.parabens ? ' · ' + m.parabens : ''}`) : '',
       h('div', { class: 'mchips' }, chip(m.lectio, '📜', 'Lectio'), chip(m.terco, '📿', 'Terço'), chip(m.quiz != null, '✏️', 'Quiz', m.quiz != null ? `${m.quiz}/5` : '')),
       h('small', { class: 'mcard-status' }, status),
@@ -560,6 +561,7 @@ export function openQuadro(app) {
     h('h3', { class: 'irmaos-tit' }, `Irmãos · ${obrig.filter(m => m.done).length} de ${obrig.length} rezaram hoje`),
     !s.todayComplete && faltam.some(m => m.id !== app.me.id) ? h('p', { class: 'muted small' }, `💛 Toque em Lembrar para avisar quem ainda falta (${RECOMPENSAS.lembretesPorDia - meusLembretes > 0 ? `você ainda pode lembrar ${RECOMPENSAS.lembretesPorDia - meusLembretes} hoje` : 'você já usou seus lembretes de hoje'}).`) : '',
     h('div', { class: 'mgrid' }, cards),
+    rankingTijolos(app),
     h('details', { class: 'outras como-funciona' }, h('summary', {}, '❓ Como funciona'),
       h('ul', {},
         h('li', {}, 'A fase passa quando todos fazem a missão do dia.'),
@@ -644,6 +646,38 @@ function vistoEm(ts, tz = 'America/Sao_Paulo') {
   const hoje = dia(Date.now()), ontem = dia(Date.now() - 86400000), d = dia(ts);
   const quando = d === hoje ? 'hoje' : d === ontem ? 'ontem' : new Intl.DateTimeFormat('pt-BR', { timeZone: tz, day: '2-digit', month: '2-digit' }).format(ts);
   return `Visto ${quando} às ${hora}`;
+}
+
+// Ranking de quem mais ganhou tijolos na semana (domingo a sábado) e no mês
+let abaRanking = 'semana';
+function rankingTijolos(app) {
+  const r = app.state.ranking; if (!r) return '';
+  const membro = id => app.state.members.find(m => m.id === id);
+  const caixa = h('div', { class: 'ranking' });
+  const desenhar = () => {
+    const lista = r[abaRanking] || [];
+    const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    const periodo = abaRanking === 'semana' ? `Semana que começou ${formatDate(r.inicioSemana)}` : `Mês de ${MESES[Number(r.mesAtual.slice(5)) - 1]}`;
+    const medalha = i => ['🥇', '🥈', '🥉'][i] || `${i + 1}º`;
+    const linha = (x, i) => {
+      const m = membro(x.id); if (!m) return '';
+      return h('li', { class: x.id === app.me.id ? 'eu' : '' }, h('span', { class: 'pos' }, medalha(i)), avatarThumb(m.avatar, 2),
+        h('span', { class: 'nome' }, m.name, x.id === app.me.id ? h('small', {}, ' (você)') : ''), h('b', {}, `${x.n} 🧱`));
+    };
+    const meuI = lista.findIndex(x => x.id === app.me.id);
+    const passados = abaRanking === 'semana' ? r.semanaPassada : r.mesPassado;
+    caixa.replaceChildren(
+      h('div', { class: 'ranking-topo' }, h('h3', {}, '🏆 Quem mais ganhou tijolos'),
+        h('div', { class: 'tabs' }, [['semana', 'Semana'], ['mes', 'Mês']].map(([id, nome]) =>
+          h('button', { class: abaRanking === id ? 'on' : '', onclick: () => { abaRanking = id; desenhar(); } }, nome)))),
+      h('p', { class: 'muted small' }, `${periodo}. Em caso de empate, fica na frente quem chegou primeiro.`),
+      lista.length ? h('ol', { class: 'ranking-lista' }, lista.slice(0, 10).map(linha), meuI >= 10 ? linha(lista[meuI], meuI) : '')
+        : h('p', { class: 'center muted' }, 'Ninguém ganhou tijolos ainda neste período. Reze e seja o primeiro!'),
+      passados?.length ? h('p', { class: 'muted small' }, `${abaRanking === 'semana' ? 'Semana passada' : 'Mês passado'}: `,
+        ...passados.map((x, i) => `${medalha(i)} ${membro(x.id)?.name || '?'} (${x.n})  `)) : '');
+  };
+  desenhar();
+  return caixa;
 }
 
 function linkConvite(codigo) { return `${location.origin}/?convite=${codigo}`; }
