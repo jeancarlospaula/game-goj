@@ -169,7 +169,12 @@ export function renderHud(app) {
   // minimizado: vira um ícone (como o chat), com quantas missões obrigatórias você já cumpriu
   const minimizado = localStorage.getItem('hudMin') === '1';
   hud.classList.toggle('min', minimizado);
-  const alternar = e => { e.stopPropagation(); localStorage.setItem('hudMin', minimizado ? '0' : '1'); renderHud(app); };
+  const alternar = e => {
+    e.stopPropagation();
+    localStorage.setItem('hudMin', minimizado ? '0' : '1');
+    if (minimizado) app.fecharMinimapa?.(); // abrindo as missões: no celular, fecha o minimapa para não ficar por cima
+    renderHud(app);
+  };
   if (minimizado) {
     const feitas = [me.lectio, me.terco, s.quizObrigatorio ? me.quiz != null : null].filter(x => x !== null);
     const ok = s.todayComplete || feitas.every(Boolean);

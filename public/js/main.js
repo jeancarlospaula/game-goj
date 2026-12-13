@@ -642,7 +642,15 @@ function desenharMinimapa(now) {
   if (Math.floor(now / 400) % 2 === 0) { g.fillStyle = '#ffe14d'; g.fillRect(local.x - 1, local.y - 1, 3, 3); }
   g.fillStyle = '#c0392b'; g.fillRect(local.x - 0.5, local.y - 0.5, 1, 1);
 }
-$('#minimapa-btn').onclick = e => { e.stopPropagation(); miniAberto = !miniAberto; localStorage.setItem('minimapa', miniAberto ? '1' : '0'); mini.ultimo = 0; };
+// no celular o minimapa e o painel de missões ficam no alto da tela: abrir um fecha o outro
+const celularEstreito = () => matchMedia('(max-width: 700px)').matches;
+function abrirMinimapa(abrir) { miniAberto = abrir; localStorage.setItem('minimapa', abrir ? '1' : '0'); mini.ultimo = 0; }
+app.fecharMinimapa = () => { if (miniAberto && celularEstreito()) abrirMinimapa(false); };
+$('#minimapa-btn').onclick = e => {
+  e.stopPropagation();
+  abrirMinimapa(!miniAberto);
+  if (miniAberto && celularEstreito() && localStorage.getItem('hudMin') !== '1') { localStorage.setItem('hudMin', '1'); UI.renderHud(app); }
+};
 // tocar no minimapa: anda até o ponto (ou o lugar livre mais perto)
 mini.cv.addEventListener('pointerdown', e => {
   e.stopPropagation();
