@@ -433,7 +433,7 @@ const COR_MINI = {
   '.': '#5f9e45', ',': '#cbbd99', v: '#d98cb0', t: '#2f6a2a', n: '#8a5a36', w: '#d8cfbf', G: '#7fb6e0', X: '#d8cfbf', W: '#9a5a3c', D: '#6b432a',
   f: '#efe7d6', m: '#f4f1ea', e: '#d6cdb9', c: '#b8322e', p: '#8a5a36', A: '#f4f1ea', L: '#c9a46a', S: '#e0b84a', k: '#efe7d6', C: '#8a5a36',
   U: '#9fc7e0', P: '#5f9e45', h: '#c9955e', T: '#a8784e', o: '#a8784e', K: '#a8784e', B: '#7a5236', M: '#7a5236', q: '#cfe3ef', N: '#9fc7e0',
-  b: '#7a5236', s: '#b85c5c', r: '#b8322e', Q: '#2e4a3a', d: '#7d6a4f', l: '#cbbd99', I: '#c9a46a', V: '#efe7d6', Z: '#efe7d6', F: '#6d3f8f',
+  b: '#7a5236', s: '#b85c5c', r: '#b8322e', Q: '#2e4a3a', d: '#7d6a4f', l: '#cbbd99', I: '#c9a46a', V: '#efe7d6', Z: '#efe7d6', F: '#6d3f8f', R: '#8a5530',
 };
 const mini = { el: $('#minimapa'), cv: $('#minimapa-cv'), base: null, px: 2, y0: 0, linhas: 0, ultimo: 0 };
 let miniAberto = localStorage.getItem('minimapa') ? localStorage.getItem('minimapa') === '1' : innerWidth > 700;

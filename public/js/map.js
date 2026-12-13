@@ -53,7 +53,7 @@ export const SPAWN = { x: 29, y: 22 };
 //  h  piso de madeira  T  mesa  o  cadeira  K  balcão da cozinha
 //  B  quadro das fases M  mural da Palavra
 //  q  piso da pastoral N  imagem de Nossa Senhora  b  estante  s  sofá  r  tapete
-//  Q  lousa do quiz    d  lote do bairro (cercado)  l  poste de luz  F  confessionário (na parede)
+//  Q  lousa do quiz    d  lote do bairro (cercado)  l  poste de luz  F  confessionário (na parede)  R  palco do salão
 export const SOLID = new Set('twWGXpALSkCUPTKBMNbsnQdlIVF'.split(''));
 
 export const INTERACT = {
@@ -116,14 +116,13 @@ function build() {
   rect(5, 27, 3, 1, 'B');         // quadro das fases
   rect(16, 27, 3, 1, 'M');        // mural da Palavra
   set(9, 27, 'X');
-  for (const tx of [6, 11, 16]) {
-    rect(tx, 32, 3, 2, 'T');
-    rect(tx, 31, 3, 1, 'o');
-    rect(tx, 34, 3, 1, 'o');
-  }
-  rect(4, 39, 7, 1, 'K');
-  rect(14, 40, 3, 1, 'Q');        // lousa do quiz (parede de baixo)
-  set(4, 28, 'P'); set(21, 28, 'P'); set(21, 39, 'P');
+  // duas mesas lá atrás, perto da porta
+  for (const tx of [5, 19]) { rect(tx, 30, 2, 1, 'T'); rect(tx, 29, 2, 1, 'o'); rect(tx, 31, 2, 1, 'o'); }
+  // fileiras de cadeiras viradas para o palco (como um cinema), com corredor no meio e nos lados
+  for (let y = 32; y <= 35; y++) { rect(5, y, 7, 1, 'o'); rect(14, y, 7, 1, 'o'); }
+  rect(5, 37, 16, 3, 'R');        // palco (com cortinas nas pontas)
+  rect(14, 40, 3, 1, 'Q');        // lousa do quiz (atrás do palco, como uma tela)
+  set(4, 28, 'P'); set(21, 28, 'P'); set(21, 39, 'P'); set(4, 39, 'P');
 
   // ---------- Centro de Pastoral ----------
   const pa = AREAS.pastoral;

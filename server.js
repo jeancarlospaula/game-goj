@@ -242,12 +242,14 @@ function grupoDeVoz(cena, x0, y0) {
   if (t0 === 'o' && !temMesa) return null;
   return cena + '|' + chave;
 }
+const noSalao = c => (c.cena || 'cidade') === 'cidade' && areaAt(c.x, c.y).id === 'salao';
 // Recalcula os grupos e avisa só quem mudou
 function atualizarVoz() {
   const grupos = new Map();
   for (const [ws, c] of conns) {
     // sentado no mesmo móvel, na mesma cabine da roda gigante ou no mesmo píer do lago
     c.grupoVoz = !c.uid ? null
+      : noSalao(c) ? 'sala|salao'                       // dentro do Salão Paroquial: todos conversam, sentados ou não
       : c.sit ? grupoDeVoz(c.cena || 'cidade', c.x, c.y)
       : c.atividade?.tipo === 'roda' ? `roda|${c.atividade.lotId}|${c.atividade.cabine}`
       : c.atividade?.tipo === 'pesca' ? `pesca|${c.atividade.lotId}` : null;
@@ -258,7 +260,7 @@ function atualizarVoz() {
   for (const [ws, c] of conns) {
     if (!c.uid) continue;
     const outros = c.grupoVoz ? grupos.get(c.grupoVoz).filter(([, o]) => o !== c).map(([, o]) => ({ id: o.uid, name: db.users[o.uid]?.name, voz: !!o.voz })) : [];
-    const msg = { t: 'vozGrupo', voz: !!c.voz, membros: outros };
+    const msg = { t: 'vozGrupo', voz: !!c.voz, membros: outros, lugar: c.grupoVoz === 'sala|salao' ? 'salao' : null };
     const txt = JSON.stringify(msg);
     if (txt !== c.ultimoVoz) { c.ultimoVoz = txt; send(ws, { ...msg, ice: ICE_SERVERS }); }
   }
@@ -576,6 +578,7 @@ function enterGame(ws, user, token) {
   send(ws, { t: 'welcome', token, me: { id: user.id, name: user.name, avatar: user.avatar, isAdmin: !!user.isAdmin, x, y, d: user.d || 0 }, players, state: buildState(), avisos });
   broadcast({ t: 'join', player: publicPlayer(ws) }, ws);
   broadcastState();
+  atualizarVoz(); // pode ter entrado já dentro do Salão
 }
 
 function dropConn(ws) {
@@ -682,11 +685,11 @@ const handlers = {
     const c = conns.get(ws); if (!c?.uid) return;
     const x = m.x | 0, y = m.y | 0;
     if (!caminhavelEm(c.cena, x, y) || Math.abs(x - c.x) + Math.abs(y - c.y) > 3) return;
-    const levantou = c.sit;
+    const levantou = c.sit, estavaNoSalao = noSalao(c);
     if (c.atividade) definirAtividade(ws, c, null); // andou: desce da roda / larga a vara
     c.x = x; c.y = y; c.d = (m.d | 0) & 3; c.sit = false;
     broadcast({ t: 'move', id: c.uid, x, y, d: c.d, s: 0 }, ws);
-    if (levantou) atualizarVoz();
+    if (levantou || estavaNoSalao !== noSalao(c)) atualizarVoz(); // levantou, entrou ou saiu do Salão
   },
 
   sit(ws, m) {

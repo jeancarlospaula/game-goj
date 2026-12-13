@@ -556,6 +556,18 @@ function drawTile(ctx, ch, tx, ty) {
       p(6, 12, 4, 1, '#c9b995');
       break;
     }
+    case 'R': { // palco de madeira: borda na frente (em cima) e cortina vermelha nas pontas
+      p(0, 0, 16, 16, '#8a5530');
+      for (let i = 0; i < 4; i++) p(0, i * 4, 16, 1, '#6e4224');
+      p((tx * 7) % 13, 2, 1, 1, '#a36a3e'); p((tx * 5 + 6) % 15, 10, 1, 1, '#a36a3e');
+      if (!same(0, -1)) { p(0, 0, 16, 3, '#c9955e'); p(0, 3, 16, 1, '#5e3a1e'); }   // beirada do palco
+      if (!same(-1, 0) || !same(1, 0)) {                                         // cortinas
+        const x0 = !same(-1, 0) ? 0 : 9;
+        p(x0, 0, 7, 16, '#a3262a'); for (let i = 0; i < 3; i++) p(x0 + 1 + i * 2, 0, 1, 16, '#7d1b1f');
+        if (!same(0, -1)) p(x0, 0, 7, 2, '#d4a537');
+      }
+      break;
+    }
     case 'F': { // confessionário embutido na parede: em cima o arco com a cruz, embaixo a cortina roxa
       drawTile(ctx, 'w', tx, ty);
       if (!same(0, -1)) { // parte de cima

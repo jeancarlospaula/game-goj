@@ -20,7 +20,7 @@ export function iniciarVoz(a) {
 const podeUsarMicrofone = () => !!navigator.mediaDevices?.getUserMedia && window.isSecureContext;
 
 export function onVozGrupo(m) {
-  grupo = { voz: m.voz, membros: m.membros || [], ice: m.ice || grupo.ice };
+  grupo = { voz: m.voz, membros: m.membros || [], ice: m.ice || grupo.ice, lugar: m.lugar || null };
   if (!grupo.voz) desligarTudo();
   else sincronizarPares();
   render();
@@ -167,7 +167,8 @@ function render() {
     const naConversa = outros.filter(m => m.voz);
     el.innerHTML = '';
     const p = document.createElement('div'); p.className = 'voz-txt';
-    p.textContent = naConversa.length ? `🎙️ ${nomes(naConversa)} está${naConversa.length > 1 ? 'ão' : ''} conversando por voz` : `🪑 Aqui com você: ${nomes(outros)}`;
+    const onde = grupo.lugar === 'salao' ? '🏛️ No Salão com você' : '🪑 Aqui com você';
+    p.textContent = naConversa.length ? `🎙️ ${nomes(naConversa)} está${naConversa.length > 1 ? 'ão' : ''} conversando por voz` : `${onde}: ${nomes(outros)}`;
     const b = document.createElement('button'); b.className = 'primary';
     b.textContent = ligando ? 'Abrindo o microfone…' : '🎙️ Conversar por voz'; b.disabled = ligando;
     b.onclick = ligar;
