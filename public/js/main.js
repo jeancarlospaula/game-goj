@@ -4,7 +4,7 @@ import { renderMap, charSheet, npcSheet, drawGardenFlower, drawLot, SHIRTS, cabi
 import { missaNoMomento, roteiro, atoresNoMomento, faseAtual, momentosDaMissa } from './missa.js';
 import { tempoLiturgico } from './calendario.js';
 import { lotLiberado } from './map.js';
-import { drawPresepio, drawCoroaAdvento, drawCirio, drawVeuRoxo, drawFloresMaria, drawBandeirinhas, drawBarraca, drawLuzesNatal } from './art.js';
+import { drawPresepio, drawCoroaAdvento, drawCirio, drawVeuRoxo, drawFloresMaria, drawBandeirinhas, drawBarraca, drawLuzesNatal, drawArvoreNatal } from './art.js';
 import { BUILDINGS, DECORACOES, ACESSORIOS, RODA_VOLTA_MS, RODA_CABINES, cabineDeBaixo, PEIXES } from './city.js';
 import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
 import { renderInterior } from './art.js';
@@ -1059,7 +1059,11 @@ function draw(now) {
   if (tl.id === 'quaresma' || tl.id === 'semanaSanta') drawVeuRoxo(ctx, 29, 2);
   if (tl.id === 'pascoa') drawCirio(ctx, 25, 6, now);
   if (tl.mes?.nome === 'Mês de Maria') drawFloresMaria(ctx, 52, 28, now);
-  if (tl.id === 'natal') { drawLuzesNatal(ctx, 17, 42, 20, now); drawLuzesNatal(ctx, 3, 23, 27, now); drawLuzesNatal(ctx, 37, 57, 27, now); }
+  if (tl.enfeitesNatal) {
+    for (const [x0, x1, y] of LUZES_NATAL) drawLuzesNatal(ctx, x0, x1, y, now);
+    for (const y of ruasComLuzes()) { drawLuzesNatal(ctx, 2, 28, y, now); drawLuzesNatal(ctx, 31, 58, y, now); }
+    drawArvoreNatal(ctx, ARVORE_NATAL.x, ARVORE_NATAL.y, now);
+  }
   if (app.state?.festa) {
     drawBandeirinhas(ctx, 2, 56, 22.6, now);
     [[5, 25, '#e85d5d', 'pipoca'], [19, 25, '#3f7fd6', 'doces'], [38, 25, '#3fae5a', 'pipoca'], [52, 25, '#f2a03c', 'doces']].forEach(([x, y, c, r]) => drawBarraca(ctx, x, y, c, r));
@@ -1278,7 +1282,10 @@ function drawLighting(now, ents) {
   candles.forEach(([x, y], i) => hole(x + 0.5, y, 1.7 * flick(i + 9), 0.85));
   windows.forEach(([x, y]) => hole(x + 0.5, y + 1, 1.6, 0.6));
   const tlL = tempoHoje();
-  if (tlL.id === 'natal') for (const [x0, x1, y] of [[17, 42, 20], [3, 23, 27], [37, 57, 27]]) for (let x = x0; x < x1; x += 3) hole(x + 0.5, y + 0.2, 1.2, 0.5);
+  if (tlL.enfeitesNatal) {
+    for (const [x0, x1, y] of [...LUZES_NATAL, ...ruasComLuzes().flatMap(y => [[2, 28, y], [31, 58, y]])]) for (let x = x0; x < x1; x += 3) hole(x + 0.5, y + 0.2, 1.2, 0.5);
+    hole(ARVORE_NATAL.x + 0.5, ARVORE_NATAL.y - 1.2, 2.6, 0.9);
+  }
   if (app.state?.presepio) hole(46, 21, 3, 0.9);
   const builtLots = LOTS.filter(l => predios()[l.id]?.done);
   builtLots.forEach(l => hole(l.x + 2, l.y + 2.6, 2.8, 0.85));
@@ -1299,6 +1306,7 @@ function drawLighting(now, ents) {
   candles.forEach(([x, y], i) => glow(x + 0.5, y, 1.1 * flick(i + 9), '255,170,70', 0.4));
   windows.forEach(([x, y]) => glow(x + 0.5, y + 0.8, 1.3, '150,140,255', 0.25));
   builtLots.forEach(l => glow(l.x + 2, l.y + 2.4, 1.8, '255,190,100', 0.22));
+  if (tlL.enfeitesNatal) { glow(ARVORE_NATAL.x + 0.5, ARVORE_NATAL.y - 2.9, 0.9, '255,230,120', 0.6); glow(ARVORE_NATAL.x + 0.5, ARVORE_NATAL.y - 1, 1.8, '255,150,150', 0.18); }
 
   // vaga-lumes na praça
   for (const f of FIREFLIES) {
@@ -1406,6 +1414,14 @@ function celebrate(info) {
 }
 
 // ------------------------------------------------------------------ tempo litúrgico do dia
+// Enfeites de Natal: luzinhas na igreja, no salão e no centro de pastoral, nas ruas do bairro já abertas e a árvore da praça
+const LUZES_NATAL = [[17, 42, 20], [3, 23, 27], [37, 57, 27]];
+const ARVORE_NATAL = { x: 32, y: 44 };
+function ruasComLuzes() {
+  const fases = app.state?.completedCount ?? 0;
+  const ruas = [...new Set(LOTS.filter(l => CIDADE_COMPLETA || lotLiberado(l, fases, predios()).ok).map(l => l.y + 4))];
+  return ruas;
+}
 let tlCache = { dia: null, v: { id: 'comum' } };
 function tempoHoje() {
   const d = app.state?.today; if (!d) return tlCache.v;

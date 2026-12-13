@@ -1080,3 +1080,26 @@ export function drawLuzesNatal(ctx, x0, x1, ty, now) {
     ctx.fillRect(x, ty * TILE + 2 + (i % 2), 2, 2);
   }
 }
+
+// Árvore de Natal da praça: (tx, ty) é o tile do pé da árvore; bolinhas piscando e estrela no alto
+export function drawArvoreNatal(ctx, tx, ty, now) {
+  const cx = tx * TILE + 8, base = ty * TILE + 14;
+  const P = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(cx + x, base + y, w, h); };
+  P(-10, -1, 20, 3, 'rgba(0,0,0,0.25)');              // sombra
+  P(-3, -6, 6, 6, '#6b4426'); P(-5, -3, 10, 3, '#a8323c'); P(-5, -3, 10, 1, '#d8505a'); // tronco e vaso
+  const camadas = [[-6, 16], [-16, 13], [-25, 10], [-33, 7], [-40, 4]];  // [topo da camada, meia largura]
+  camadas.forEach(([y, m], i) => {
+    for (let k = 0; k < 10; k++) {
+      const w = Math.max(1, Math.round(m * (k + 1) / 10));
+      P(-w, y - 10 + k, w * 2, 1, k === 9 ? '#1f5a2c' : '#2f7d3c');
+      if (k < 9) P(-w, y - 10 + k, 1, 1, '#1f5a2c');
+    }
+    P(-Math.round(m * 0.6), y - 5, 2, 1, '#4fa35a');
+  });
+  const cols = ['#ff5a5a', '#ffd34d', '#5ad1ff', '#ff8ad8', '#ffffff'];
+  const bolas = [[-10, -9], [6, -11], [-2, -14], [11, -8], [-7, -19], [5, -21], [-1, -25], [-5, -28], [4, -30], [0, -36], [-12, -7], [8, -17]];
+  bolas.forEach(([x, y], i) => P(x, y, 2, 2, Math.floor(now / 500 + i) % 4 === 0 ? '#7a6a50' : cols[i % cols.length]));
+  const brilho = Math.floor(now / 400) % 2;
+  P(-1, -54, 3, 7, '#ffe066'); P(-3, -52, 7, 3, '#ffe066'); P(0, -51, 1, 1, '#fff7c0');  // estrela
+  if (brilho) { P(-4, -55, 1, 1, '#fff7c0'); P(4, -55, 1, 1, '#fff7c0'); P(-4, -46, 1, 1, '#fff7c0'); P(4, -46, 1, 1, '#fff7c0'); }
+}

@@ -54,6 +54,8 @@ export function tempoLiturgico(data) {
   // Novena de Natal: 9 dias terminando no dia 23 (15 a 23 de dezembro)
   const mes = dt.getUTCMonth() + 1, dia = dt.getUTCDate();
   if (mes === 12 && dia >= NOVENA_INICIO && dia <= NOVENA_INICIO + 8) res.novena = dia - NOVENA_INICIO + 1;
+  // Enfeites de Natal na cidade (luzes, árvore): de 1º de dezembro até o fim do Tempo do Natal
+  res.enfeitesNatal = mes === 12 || res.id === 'natal';
   res.sexta = dt.getUTCDay() === 5;
   res.domingo = dt.getUTCDay() === 0;
   res.viaSacra = (res.id === 'quaresma' && res.sexta) || (res.id === 'semanaSanta' && res.sexta);
