@@ -157,6 +157,7 @@ function medirFala() {
 
 // Caixinha da conversa (aparece só sentado com mais alguém)
 function render() {
+  dispatchEvent(new CustomEvent('voz', { detail: !!mic })); // a música abaixa durante a conversa
   const el = $('#voz'); if (!el) return;
   const outros = grupo.membros;
   if (!outros.length && !mic) { el.hidden = true; return; }

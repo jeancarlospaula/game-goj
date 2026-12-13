@@ -10,6 +10,7 @@ import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
 import { renderInterior } from './art.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
+import { iniciarMusica } from './musica.js';
 
 const { $, h } = UI;
 const STEP_MS = 170;
@@ -415,6 +416,7 @@ $('#chatform').onsubmit = e => {
   inp.blur();
 };
 iniciarVoz(app);
+iniciarMusica($('#btn-musica'));
 $('#chattoggle').onclick = () => $('#chat').classList.toggle('open');
 
 // ------------------------------------------------------------------ entrada
