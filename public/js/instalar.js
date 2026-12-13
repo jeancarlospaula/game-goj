@@ -13,7 +13,7 @@ export const instalado = () => matchMedia('(display-mode: standalone)').matches 
 const ehIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const ehCelular = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
 // dá para mostrar o menu "Instalar no celular"?
-export const podeOferecer = () => !instalado() && (ehCelular() || !!pedido);
+export const podeOferecer = () => !instalado() && ehCelular(); // no computador, nunca
 
 function adiadoAgora() {
   const t = Number(localStorage.getItem('instalarAdiado') || 0);
