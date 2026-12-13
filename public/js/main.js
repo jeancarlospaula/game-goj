@@ -409,7 +409,26 @@ function addChat(name, text, mine) {
   while (log.children.length > 60) log.firstChild.remove();
   log.scrollTop = log.scrollHeight;
   $('#chat').classList.add('has');
+  if (!mine && !chatVisivel()) $('#chattoggle').classList.add('novo'); // bolinha de mensagem nova
 }
+// Chat: no celular começa fechado (classe "open" abre); no computador começa aberto (classe "fechado" minimiza, e o jogo lembra)
+const ehCelular = () => innerWidth <= 700;
+const chatVisivel = () => (ehCelular() ? $('#chat').classList.contains('open') : !$('#chat').classList.contains('fechado'));
+function abrirChat(abrir) {
+  const chat = $('#chat');
+  if (ehCelular()) chat.classList.toggle('open', abrir);
+  else { chat.classList.toggle('fechado', !abrir); localStorage.setItem('chatFechado', abrir ? '0' : '1'); }
+  if (abrir) { $('#chattoggle').classList.remove('novo'); const log = $('#chatlog'); log.scrollTop = log.scrollHeight; }
+  atualizarBotaoChat();
+}
+function atualizarBotaoChat() {
+  const b = $('#chattoggle'), aberto = chatVisivel();
+  b.textContent = !ehCelular() && aberto ? '–' : '💬';
+  b.title = aberto ? 'Minimizar o chat' : 'Abrir o chat';
+}
+$('#chat').classList.toggle('fechado', localStorage.getItem('chatFechado') === '1');
+atualizarBotaoChat();
+addEventListener('resize', atualizarBotaoChat);
 $('#chatform').onsubmit = e => {
   e.preventDefault();
   const inp = $('#chatinput');
@@ -420,7 +439,7 @@ $('#chatform').onsubmit = e => {
 };
 iniciarVoz(app);
 iniciarMusica($('#btn-musica'));
-$('#chattoggle').onclick = () => $('#chat').classList.toggle('open');
+$('#chattoggle').onclick = () => abrirChat(!chatVisivel());
 
 // ------------------------------------------------------------------ entrada
 const keys = new Set();
@@ -585,7 +604,7 @@ window.addEventListener('keydown', e => {
     }
   }
   else if (e.key === 'e' || e.key === 'E' || e.key === ' ') { e.preventDefault(); doInteract(); }
-  else if (e.key === 'Enter') { e.preventDefault(); $('#chat').classList.add('open'); $('#chatinput').focus(); }
+  else if (e.key === 'Enter') { e.preventDefault(); abrirChat(true); $('#chatinput').focus(); }
 });
 window.addEventListener('keyup', e => { if (e.key in KEYMAP) keys.delete(KEYMAP[e.key]); });
 window.addEventListener('blur', () => keys.clear());
