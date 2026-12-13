@@ -426,6 +426,77 @@ const KEYMAP = { ArrowDown: 0, s: 0, S: 0, ArrowLeft: 1, a: 1, A: 1, ArrowRight:
 let path = [];
 let pendingInteract = null;
 
+// ------------------------------------------------------------------ minimapa
+// A cidade inteira na largura; na altura, uma janela que acompanha o jogador. Tocar nele leva até o lugar.
+const COR_MINI = {
+  '.': '#5f9e45', ',': '#cbbd99', v: '#d98cb0', t: '#2f6a2a', n: '#8a5a36', w: '#d8cfbf', G: '#7fb6e0', X: '#d8cfbf', W: '#9a5a3c', D: '#6b432a',
+  f: '#efe7d6', m: '#f4f1ea', e: '#d6cdb9', c: '#b8322e', p: '#8a5a36', A: '#f4f1ea', L: '#c9a46a', S: '#e0b84a', k: '#efe7d6', C: '#8a5a36',
+  U: '#9fc7e0', P: '#5f9e45', h: '#c9955e', T: '#a8784e', o: '#a8784e', K: '#a8784e', B: '#7a5236', M: '#7a5236', q: '#cfe3ef', N: '#9fc7e0',
+  b: '#7a5236', s: '#b85c5c', r: '#b8322e', Q: '#2e4a3a', d: '#7d6a4f', l: '#cbbd99', I: '#c9a46a', V: '#efe7d6', Z: '#efe7d6',
+};
+const mini = { el: $('#minimapa'), cv: $('#minimapa-cv'), base: null, px: 2, y0: 0, linhas: 0, ultimo: 0 };
+let miniAberto = localStorage.getItem('minimapa') ? localStorage.getItem('minimapa') === '1' : innerWidth > 700;
+function baseMinimapa() {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { g.fillStyle = COR_MINI[tileAt(x, y)] || '#5f9e45'; g.fillRect(x, y, 1, 1); }
+  return c;
+}
+function desenharMinimapa(now) {
+  const el = mini.el, naCidade = !!local && C === CIDADE && !local.at;
+  el.hidden = !local;
+  el.classList.toggle('fechado', !miniAberto || !naCidade);
+  if (!miniAberto || !naCidade || now - mini.ultimo < 120) return;
+  mini.ultimo = now;
+  mini.base ||= baseMinimapa();
+  const px = innerWidth > 700 ? 2 : 1.6;
+  // até onde a cidade já chegou (última rua liberada + uma); a janela vertical acompanha o jogador
+  const fases = app.state?.completedCount ?? 0;
+  const liberados = LOTS.filter(l => lotLiberado(l, fases, predios()).ok || predios()[l.id]);
+  const fim = Math.min(H, Math.max(46, ...liberados.map(l => l.y + 12)));
+  const linhas = Math.min(fim, Math.round((innerWidth > 700 ? 170 : 130) / px));
+  const y0 = Math.max(0, Math.min(fim - linhas, Math.round(local.y - linhas / 2)));
+  Object.assign(mini, { px, y0, linhas });
+  const cv = mini.cv, w = Math.round(W * px), h = Math.round(linhas * px), r = devicePixelRatio || 1;
+  if (cv.width !== w * r || cv.height !== h * r) { cv.width = w * r; cv.height = h * r; cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
+  const g = cv.getContext('2d');
+  g.setTransform(px * r, 0, 0, px * r, 0, -y0 * px * r);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(mini.base, 0, 0);
+  for (const l of LOTS) { // construções: telhado colorido; obras: laranja; travados: escuro
+    const b = predios()[l.id];
+    if (!b && lotLiberado(l, fases, predios()).ok) continue;
+    g.fillStyle = !b ? 'rgba(20,14,8,.45)' : !b.done ? '#e0a32e' : b.type === 'lago' ? '#3d8fd1' : b.type === 'casa' ? '#c0603c' : '#8f5fbf';
+    g.fillRect(l.x, l.y, l.w, l.h);
+  }
+  // área que aparece na tela
+  g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1 / px;
+  g.strokeRect(camX / TILE, camY / TILE, viewW / TILE, viewH / TILE);
+  // pessoas: os irmãos em branco, você em amarelo piscando
+  for (const e of players.values()) {
+    if ((e.cena || 'cidade') !== 'cidade' || e === local) continue;
+    g.fillStyle = '#ffffff'; g.fillRect(e.x - 0.5, e.y - 0.5, 2, 2);
+  }
+  if (Math.floor(now / 400) % 2 === 0) { g.fillStyle = '#ffe14d'; g.fillRect(local.x - 1, local.y - 1, 3, 3); }
+  g.fillStyle = '#c0392b'; g.fillRect(local.x - 0.5, local.y - 0.5, 1, 1);
+}
+$('#minimapa-btn').onclick = e => { e.stopPropagation(); miniAberto = !miniAberto; localStorage.setItem('minimapa', miniAberto ? '1' : '0'); mini.ultimo = 0; };
+// tocar no minimapa: anda até o ponto (ou o lugar livre mais perto)
+mini.cv.addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  if (!local || C !== CIDADE || local.at || UI.modalOpen()) return;
+  const rect = mini.cv.getBoundingClientRect();
+  const tx = Math.floor((e.clientX - rect.left) / mini.px), ty = Math.floor((e.clientY - rect.top) / mini.px) + mini.y0;
+  let melhor = null;
+  for (let raio = 0; raio <= 4 && !melhor; raio++) for (let dy = -raio; dy <= raio; dy++) for (let dx = -raio; dx <= raio; dx++) {
+    const x = tx + dx, y = ty + dy;
+    if (melhor || !isWalkable(x, y)) continue;
+    const p = findPath(local.x, local.y, x, y);
+    if (p) melhor = p;
+  }
+  if (melhor) { path = melhor; pendingInteract = null; if (local.sit) standUp(); }
+});
+
 // ------------------------------------------------------------------ roda gigante e lago da pesca
 function abrirLote(app, lotId) {
   const b = predios()[lotId];
@@ -1391,6 +1462,7 @@ function loop(now) {
   for (const e of players.values()) updateEntity(e, now);
   updateMissa(now);
   draw(now);
+  desenharMinimapa(now);
 
   if (local) {
     const it = nearbyInteract();

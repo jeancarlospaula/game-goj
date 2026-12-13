@@ -73,6 +73,13 @@ button { font: inherit; cursor: pointer; }
 .quadro .premio { font-weight: 700; color: #9a4a2a; }
 .como-funciona ul { margin: 6px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; }
 
+/* ---------- minimapa ---------- */
+#minimapa { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); right: 10px; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+#minimapa[hidden] { display: none; }
+#minimapa canvas { border: 3px solid var(--wood); border-radius: 6px; box-shadow: 0 0 0 2px var(--gold) inset, 0 4px 0 rgba(0,0,0,.35); image-rendering: pixelated; cursor: pointer; background: #2f5a2a; }
+#minimapa.fechado canvas { display: none; }
+#minimapa button { background: var(--paper2); border: 3px solid var(--wood); border-radius: 6px; width: 40px; height: 36px; font-size: 18px; padding: 0; cursor: pointer; }
+
 /* ---------- roda gigante e pesca ---------- */
 #passeio { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6;
   background: rgba(251,245,230,.96); border: 3px solid var(--wood); border-radius: 6px; padding: 6px 10px; font-weight: 700; color: var(--wood); font-size: 14px; display: flex; gap: 10px; align-items: center; white-space: nowrap; }
@@ -382,6 +389,7 @@ small.titulo { color: var(--muted); font-size: 11px; }
   #topright span { display: none; }
   #topright #clock { display: inline; font-size: 12px; padding: 0 2px; }
   #voz { bottom: 156px; }
+  #minimapa { top: max(10px, env(safe-area-inset-top)); }
   #action { bottom: 70px; font-size: 15px; white-space: nowrap; }
   #action::after { content: none; }
   #missa-banner { top: auto; bottom: 120px; font-size: 12px; padding: 5px 12px; }
