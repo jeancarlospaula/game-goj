@@ -10,6 +10,7 @@ import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
 import { renderInterior } from './art.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
+import { sugerirInstalar } from './instalar.js';
 import { iniciarMusica, musicaDoLugar } from './musica.js';
 
 const { $, h } = UI;
@@ -311,6 +312,7 @@ function onMessage(m) {
       updateOnline();
       loginUI = null;
       if (!localStorage.getItem('helpSeen')) { localStorage.setItem('helpSeen', '1'); UI.openHelp(); }
+      sugerirInstalar(); // celular: oferece o atalho na tela inicial
       (m.avisos || []).forEach((txt, i) => setTimeout(() => UI.toast(txt, 8000), 800 + i * 1200)); // recados que chegaram enquanto estava fora
       for (const mb of m.state.members) if (mb.aniversarioHoje && mb.id !== m.me.id) setTimeout(() => UI.toast(`🎂 Hoje é aniversário de ${mb.name}! Dê parabéns no Quadro das Fases.`, 8000), 2500);
       break;

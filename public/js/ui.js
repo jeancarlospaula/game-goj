@@ -4,6 +4,7 @@ import { misteriosDoDia, sequenciaDoTerco } from './prayers.js';
 import { BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MIN, DESCANSOS_POR_MES, MEDALHAS, TITULOS, ACESSORIOS, DECORACOES, multiplicadorSequencia, PEIXES } from './city.js';
 import { lotById, lotLiberado } from './map.js';
 import { MOVEIS_CASA } from './interiores.js';
+import { podeOferecer, abrirInstalar } from './instalar.js';
 import { tempoLiturgico, NOVENA, ORACAO_NOVENA, PECAS_PRESEPIO, ESTACOES, MEDITACAO_ESTACAO, ORACAO_ESTACAO } from './calendario.js';
 
 export const $ = sel => document.querySelector(sel);
@@ -749,6 +750,9 @@ export function openHelp() {
     h('p', {}, 'Das 6h às 22h, a cada 2 horas, tem missa na Igreja Matriz. A cidade acompanha o ano litúrgico: coroa do Advento, Novena de Natal (15 a 23/12) montando o presépio, Natal, Reis Magos, Via Sacra nas sextas da Quaresma, Páscoa, Mês de Maria… e anoitece às 18h.'),
     h('h3', {}, '👤 Meu caminho'),
     h('p', {}, 'Títulos (Peregrino → Discípulo → Servo → Missionário → Apóstolo), medalhas, o Álbum com a festa ou o santo de cada dia que você rezou, a loja de acessórios e o seu código de convite.'),
+    ...(podeOferecer() ? [h('h3', {}, '📲 Jogo no celular'),
+      h('p', {}, 'Coloque o Servos na tela inicial e abra com um toque, como um aplicativo. ',
+        h('button', { class: 'primary', onclick: () => { closeModal(); abrirInstalar(); } }, '📲 Instalar no celular'))] : []),
     h('h3', {}, '⌨️ Atalhos'),
     h('p', {}, h('kbd', {}, 'E'), ' ou ', h('kbd', {}, 'Espaço'), ' interagir/sentar · ', h('kbd', {}, 'Enter'), ' chat · ', h('kbd', {}, 'Esc'), ' fechar janelas')));
 }

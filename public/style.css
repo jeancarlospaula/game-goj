@@ -454,3 +454,17 @@ small.titulo { color: var(--muted); font-size: 11px; }
   .panel header h2 { font-size: 16px; }
   td.adm button { display: inline-block; }
 }
+
+/* ---------- atalho na tela do celular ---------- */
+#instalar { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(84px, calc(env(safe-area-inset-bottom) + 84px)); z-index: 30;
+  width: min(360px, calc(100vw - 20px)); background: rgba(251,245,230,.98); border: 3px solid var(--wood); border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--gold) inset, 0 4px 0 rgba(0,0,0,.35); padding: 12px; font-size: 14px; color: var(--ink); animation: instalar-sobe .35s ease-out; }
+@keyframes instalar-sobe { from { transform: translate(-50%, 30px); opacity: 0; } }
+#instalar b { color: var(--wood); }
+.instalar-topo { display: flex; gap: 10px; align-items: center; line-height: 1.35; }
+.instalar-icone { border-radius: 10px; image-rendering: pixelated; flex: none; border: 2px solid var(--wood); }
+.instalar-passos { margin: 10px 0 0; padding-left: 22px; line-height: 1.7; }
+.instalar-tecla { display: inline-flex; align-items: center; gap: 3px; border: 1px solid #b89a7a; border-radius: 4px; padding: 0 5px; background: #fff; }
+.instalar-acoes { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }
+.instalar-acoes button { background: var(--paper2); border: 2px solid var(--wood2); border-radius: 4px; padding: 8px 12px; font-size: 14px; font-weight: 700; }
+.instalar-acoes button.primary { flex: 1; background: linear-gradient(#5cc471, #3fae5a); color: #fff; border-color: #24502c; }
