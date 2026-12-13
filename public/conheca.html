@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2b1a0e">
+  <title>Servos · Rezar e construir juntos, todo dia</title>
+  <meta name="description" content="Um jogo em pixel art para rezar em grupo: Lectio Divina, Santo Terço e o quiz das leituras viram tijolos para construir juntos a cidade da paróquia. Grátis, no celular ou no computador.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Servos">
+  <meta property="og:title" content="Servos · Rezar e construir juntos, todo dia">
+  <meta property="og:description" content="Lectio Divina, Terço e quiz da liturgia que viram tijolos para a cidade do grupo. Conheça e jogue grátis!">
+  <meta property="og:url" content="https://game.gojcoracaodemaria.com/conheca">
+  <meta property="og:image" content="https://game.gojcoracaodemaria.com/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="pt_BR">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="icone.svg" type="image/svg+xml">
+  <link rel="icon" href="icone-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icone-180.png">
+  <style>
+    :root {
+      --madeira: #3b2414; --madeira2: #6b4426; --noite: #1c1610; --papel: #fbf5e6; --papel2: #f1e6cc;
+      --ouro: #e8c14d; --ouro2: #ffe9b0; --tinta: #2b1d12; --suave: #7a6450; --verde: #3fae5a; --verde2: #24502c;
+      --ceu: #3f6fb5; --borda: #d9c9a5;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinta); background: var(--papel); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+    img { max-width: 100%; display: block; }
+    a { color: inherit; }
+    .wrap { width: min(1080px, 100% - 40px); margin: 0 auto; }
+
+    /* botão no estilo do jogo: madeira/papel com borda dourada e sombra "pixel" */
+    .btn { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 800; font-size: 17px;
+      padding: 13px 22px; border-radius: 8px; border: 3px solid var(--verde2); color: #fff;
+      background: linear-gradient(#5cc471, var(--verde)); box-shadow: 0 0 0 2px #8fe0a0 inset, 0 5px 0 rgba(0,0,0,.35); transition: transform .12s, box-shadow .12s; }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 0 0 2px #8fe0a0 inset, 0 7px 0 rgba(0,0,0,.35); }
+    .btn:active { transform: translateY(2px); box-shadow: 0 0 0 2px #8fe0a0 inset, 0 2px 0 rgba(0,0,0,.35); }
+    .btn.claro { background: var(--papel2); color: var(--madeira); border-color: var(--madeira2); box-shadow: 0 0 0 2px var(--ouro) inset, 0 5px 0 rgba(0,0,0,.3); }
+    .btn.pequeno { font-size: 14px; padding: 8px 14px; border-width: 2px; box-shadow: 0 0 0 1px #8fe0a0 inset, 0 3px 0 rgba(0,0,0,.35); }
+
+    /* topo fixo */
+    header.barra { position: sticky; top: 0; z-index: 10; background: rgba(43,26,14,.92); backdrop-filter: blur(6px); border-bottom: 3px solid var(--ouro); }
+    header.barra .wrap { display: flex; align-items: center; justify-content: space-between; height: 58px; }
+    .marca { display: flex; align-items: center; gap: 10px; color: var(--ouro2); font-weight: 900; font-size: 20px; letter-spacing: .5px; text-decoration: none; }
+    .marca img { width: 32px; height: 32px; image-rendering: pixelated; border-radius: 6px; }
+
+    /* hero: a praça de noite, de verdade, do jogo */
+    .hero { position: relative; color: #fff; overflow: hidden; background: var(--noite); }
+    .hero .fundo { position: absolute; inset: 0; background: url(conheca/praca-noite.webp) center 30% / cover no-repeat; image-rendering: pixelated; }
+    .hero .fundo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,14,8,.35) 0%, rgba(20,14,8,.55) 55%, rgba(20,14,8,.92) 100%); }
+    .hero .wrap { position: relative; padding: 110px 0 90px; text-align: center; }
+    .selo { display: inline-block; background: rgba(232,193,77,.16); border: 2px solid var(--ouro); color: var(--ouro2); font-weight: 800; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; }
+    .hero h1 { font-size: clamp(34px, 6vw, 60px); line-height: 1.08; margin: 18px auto 14px; max-width: 14ch; text-shadow: 0 3px 0 rgba(0,0,0,.45); letter-spacing: -.5px; }
+    .hero h1 em { font-style: normal; color: var(--ouro); }
+    .hero p.sub { font-size: clamp(17px, 2.2vw, 20px); max-width: 40ch; margin: 0 auto 28px; color: #f3e7cc; }
+    .hero .acoes { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .hero .nota { margin-top: 18px; font-size: 14px; color: #d9c9a5; }
+
+    section { padding: 76px 0; }
+    section.alt { background: var(--papel2); border-top: 3px solid var(--borda); border-bottom: 3px solid var(--borda); }
+    .kicker { color: var(--madeira2); font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; font-size: 13px; }
+    h2 { font-size: clamp(27px, 3.6vw, 38px); line-height: 1.15; margin: 6px 0 12px; color: var(--madeira); letter-spacing: -.3px; }
+    .lead { font-size: 18px; color: var(--suave); max-width: 60ch; margin: 0 0 36px; }
+    .centro { text-align: center; } .centro .lead { margin-left: auto; margin-right: auto; }
+
+    /* as 3 missões, com o celular de verdade */
+    .missoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; }
+    .missao { background: #fff; border: 3px solid var(--madeira2); border-radius: 12px; box-shadow: 0 0 0 2px var(--ouro) inset, 0 6px 0 rgba(0,0,0,.18); overflow: hidden; display: flex; flex-direction: column; }
+    .missao .foto { background: #2f5a2a; padding: 18px 18px 0; }
+    .missao .foto img { border-radius: 14px 14px 0 0; border: 3px solid #1a120a; border-bottom: 0; aspect-ratio: 390 / 520; object-fit: cover; object-position: top; width: 100%; }
+    .missao .texto { padding: 18px 20px 22px; }
+    .missao h3 { margin: 0 0 6px; font-size: 20px; color: var(--madeira); }
+    .missao p { margin: 0; color: var(--suave); font-size: 15.5px; }
+    .tijolo { display: inline-block; margin-top: 12px; font-weight: 800; color: #9a4a2a; background: #fff1c2; border: 2px solid #d4a537; border-radius: 6px; padding: 2px 9px; font-size: 14px; }
+
+    /* blocos lado a lado (texto + imagem) */
+    .lado { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; }
+    .lado.inverte > :first-child { order: 2; }
+    .quadro-pixel { border: 3px solid var(--madeira); border-radius: 10px; box-shadow: 0 0 0 3px var(--ouro), 0 10px 0 rgba(0,0,0,.2); overflow: hidden; image-rendering: pixelated; }
+    .celular { width: min(330px, 100%); margin: 0 auto; border: 10px solid #1a120a; border-radius: 34px; overflow: hidden; box-shadow: 0 0 0 3px var(--madeira2), 0 14px 0 rgba(0,0,0,.18); background: #1a120a; }
+    .celular img { aspect-ratio: 390 / 760; object-fit: cover; object-position: top; width: 100%; }
+    ul.pontos { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+    ul.pontos li { display: flex; gap: 12px; align-items: flex-start; font-size: 16.5px; }
+    ul.pontos .e { flex: none; width: 38px; height: 38px; display: grid; place-items: center; font-size: 20px; background: #fff; border: 2px solid var(--borda); border-radius: 8px; }
+    ul.pontos b { color: var(--madeira); }
+
+    /* ano litúrgico em "fichas" */
+    .tempos { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 14px; }
+    .tempo { background: #fff; border: 2px solid var(--borda); border-radius: 10px; padding: 14px; text-align: center; }
+    .tempo .e { font-size: 28px; }
+    .tempo b { display: block; color: var(--madeira); margin: 4px 0 2px; }
+    .tempo small { color: var(--suave); font-size: 13.5px; line-height: 1.4; display: block; }
+
+    /* passos para começar */
+    .passos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; counter-reset: passo; }
+    .passo { position: relative; background: #fff; border: 3px solid var(--madeira2); border-radius: 12px; padding: 30px 20px 22px; box-shadow: 0 5px 0 rgba(0,0,0,.15); }
+    .passo::before { counter-increment: passo; content: counter(passo); position: absolute; top: -20px; left: 20px; width: 40px; height: 40px; display: grid; place-items: center; font-weight: 900; font-size: 20px; color: var(--madeira); background: var(--ouro); border: 3px solid var(--madeira); border-radius: 8px; }
+    .passo h3 { margin: 0 0 6px; color: var(--madeira); font-size: 18px; }
+    .passo p { margin: 0; color: var(--suave); font-size: 15.5px; }
+
+    /* perguntas */
+    .faq { max-width: 760px; margin: 0 auto; display: grid; gap: 12px; }
+    .faq details { background: #fff; border: 2px solid var(--borda); border-radius: 10px; padding: 0 18px; }
+    .faq summary { cursor: pointer; font-weight: 800; color: var(--madeira); padding: 16px 0; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: '+'; font-size: 22px; line-height: 1; color: var(--madeira2); }
+    .faq details[open] summary::after { content: '–'; }
+    .faq details p { margin: 0 0 16px; color: var(--suave); }
+
+    /* chamada final, de noite */
+    .final { position: relative; color: #fff; text-align: center; overflow: hidden; background: var(--noite); }
+    .final .fundo { position: absolute; inset: 0; background: url(conheca/praca-noite.webp) center 70% / cover; image-rendering: pixelated; opacity: .35; }
+    .final .wrap { position: relative; }
+    .final h2 { color: var(--ouro2); }
+    .final p { color: #f3e7cc; font-size: 18px; max-width: 46ch; margin: 0 auto 26px; }
+    footer { background: #140f0a; color: #a8977d; text-align: center; padding: 26px 0 34px; font-size: 14px; }
+    footer a { color: var(--ouro2); }
+
+    @media (max-width: 860px) {
+      section { padding: 56px 0; }
+      .missoes, .passos { grid-template-columns: 1fr; }
+      .missoes { max-width: 420px; margin: 0 auto; }
+      .lado, .lado.inverte { grid-template-columns: 1fr; gap: 30px; }
+      .lado.inverte > :first-child { order: 0; }
+      .hero .wrap { padding: 80px 0 64px; }
+      .passos { gap: 32px; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
+  </style>
+</head>
+<body>
+  <header class="barra">
+    <div class="wrap">
+      <a class="marca" href="#topo"><img src="icone-192.png" alt="">Servos</a>
+      <a class="btn pequeno" href="/">🙏 Jogar agora</a>
+    </div>
+  </header>
+
+  <main id="topo">
+    <section class="hero">
+      <div class="fundo" role="img" aria-label="A praça da cidade do Servos à noite, com a Igreja Matriz, luzes de Natal e dois irmãos caminhando"></div>
+      <div class="wrap">
+        <span class="selo">Grupo de oração Coração de Maria</span>
+        <h1>Rezar e construir <em>juntos</em>, todo dia</h1>
+        <p class="sub">Um jogo em pixel art onde a oração de cada um vira tijolo, e o grupo inteiro constrói junto a cidade da paróquia.</p>
+        <div class="acoes">
+          <a class="btn" href="/">🙏 Jogue agora, é grátis</a>
+          <a class="btn claro" href="#como">Como funciona ↓</a>
+        </div>
+        <p class="nota">No celular ou no computador · sem baixar nada · entra com a conta Google</p>
+      </div>
+    </section>
+
+    <section id="como">
+      <div class="wrap">
+        <div class="centro">
+          <span class="kicker">A missão de cada dia</span>
+          <h2>Três momentos de oração, cada um no seu lugar da cidade</h2>
+          <p class="lead">Todo dia é uma fase nova. Você anda pela cidade com o seu personagem e reza em cada lugar. O jogo guia cada passo, do começo ao fim.</p>
+        </div>
+        <div class="missoes">
+          <article class="missao">
+            <div class="foto"><img src="conheca/lectio.webp" alt="Tela da Lectio Divina no celular, com o Evangelho do dia" loading="lazy"></div>
+            <div class="texto">
+              <h3>📜 Lectio Divina</h3>
+              <p>No ambão da Igreja Matriz, com o Evangelho do dia. Leitura, meditação, oração e contemplação, um passo de cada vez.</p>
+              <span class="tijolo">+2 🧱</span>
+            </div>
+          </article>
+          <article class="missao">
+            <div class="foto"><img src="conheca/terco.webp" alt="Tela do Santo Terço no celular, com o terço desenhado conta por conta" loading="lazy"></div>
+            <div class="texto">
+              <h3>📿 Santo Terço</h3>
+              <p>Diante de Nossa Senhora, no Centro de Pastoral. Os mistérios do dia e as orações, conta por conta, no seu ritmo.</p>
+              <span class="tijolo">+2 🧱</span>
+            </div>
+          </article>
+          <article class="missao">
+            <div class="foto"><img src="conheca/quiz.webp" alt="Quiz das leituras no celular: completar uma frase do Evangelho do dia" loading="lazy"></div>
+            <div class="texto">
+              <h3>✏️ Quiz das leituras</h3>
+              <p>Na lousa do Salão Paroquial: cinco perguntas sobre as leituras do dia, para guardar a Palavra no coração.</p>
+              <span class="tijolo">+1 🧱</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="alt">
+      <div class="wrap lado">
+        <div>
+          <span class="kicker">Em comunidade</span>
+          <h2>Sozinho se ganha pouco. Juntos, se ganha muito.</h2>
+          <p class="lead">A fase só passa quando <b>todos</b> rezam. Por isso o Servos é feito para um cuidar do outro.</p>
+          <ul class="pontos">
+            <li><span class="e">🌸</span><span><b>Fase concluída:</b> quando todo o grupo cumpre as missões do dia, cada um ganha tijolos e nascem flores no jardim da Matriz. Dias seguidos valem mais.</span></li>
+            <li><span class="e">💛</span><span><b>Lembre um irmão:</b> no Quadro das Fases você vê quem já rezou e pode avisar quem falta. O aviso chega até no celular dele.</span></li>
+            <li><span class="e">⛪</span><span><b>Missa no jogo:</b> a cada duas horas, das 6h às 22h, na Igreja Matriz, com as leituras do dia e as respostas do povo.</span></li>
+            <li><span class="e">🎙️</span><span><b>Conversa:</b> bate-papo e conversa por voz, sentados no mesmo banco da praça, na roda gigante ou no Salão.</span></li>
+          </ul>
+        </div>
+        <div class="celular"><img src="conheca/quadro.webp" alt="Quadro das Fases no celular: cartões com o personagem de cada irmão, as missões feitas e o botão Lembrar" loading="lazy"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap lado inverte">
+        <div>
+          <span class="kicker">A cidade cresce</span>
+          <h2>Com os tijolos, o grupo constrói a cidade da paróquia</h2>
+          <p class="lead">Casas, padaria, horta, fonte, coreto, roda gigante, lago para pescar... Cada um tem a sua casinha, e as obras do bairro são feitas em mutirão.</p>
+          <ul class="pontos">
+            <li><span class="e">🏠</span><span><b>A sua casa:</b> você paga no máximo metade, o resto vem dos irmãos. Depois é só decorar e mobiliar.</span></li>
+            <li><span class="e">🌉</span><span><b>Novas ruas:</b> quando o bairro enche, a cidade cresce para o sul e abre novos terrenos.</span></li>
+            <li><span class="e">🏅</span><span><b>O seu caminho:</b> títulos de Peregrino a Apóstolo, medalhas e um álbum com o santo ou a festa de cada dia que você rezou.</span></li>
+          </ul>
+        </div>
+        <img class="quadro-pixel" src="conheca/bairro.webp" alt="O Bairro da Paróquia de dia, com o rio, a ponte de madeira e casas coloridas" loading="lazy">
+      </div>
+    </section>
+
+    <section class="alt">
+      <div class="wrap">
+        <div class="centro">
+          <span class="kicker">O ano litúrgico</span>
+          <h2>A cidade acompanha o calendário da Igreja</h2>
+          <p class="lead">A praça muda com cada tempo litúrgico. Anoitece às 18h, e os postes e as luzes se acendem.</p>
+        </div>
+        <div class="tempos">
+          <div class="tempo"><div class="e">🕯️</div><b>Advento</b><small>Coroa com as velas acesas semana a semana</small></div>
+          <div class="tempo"><div class="e">⭐</div><b>Novena de Natal</b><small>De 15 a 23/12, o grupo monta o presépio peça por peça</small></div>
+          <div class="tempo"><div class="e">👶</div><b>Natal e Reis</b><small>O Menino na manjedoura, e os Reis Magos até 6 de janeiro</small></div>
+          <div class="tempo"><div class="e">✝️</div><b>Quaresma</b><small>Via Sacra com as 14 estações às sextas-feiras</small></div>
+          <div class="tempo"><div class="e">🕊️</div><b>Páscoa</b><small>Círio aceso e o jardim florido</small></div>
+          <div class="tempo"><div class="e">🌹</div><b>Mês de Maria</b><small>Flores para Nossa Senhora em maio</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="centro">
+          <span class="kicker">Para começar</span>
+          <h2>Em um minuto você já está rezando</h2>
+          <p class="lead">Não precisa baixar nada da loja de aplicativos.</p>
+        </div>
+        <div class="passos">
+          <div class="passo"><h3>Abra o link</h3><p>Entre em <b>game.gojcoracaodemaria.com</b> pelo celular ou pelo computador.</p></div>
+          <div class="passo"><h3>Entre com o Google</h3><p>Um toque em “Continuar com o Google”. Se alguém te convidou, use o código dessa pessoa: vocês dois ganham tijolos.</p></div>
+          <div class="passo"><h3>Monte o seu personagem</h3><p>Escolha pele, cabelo e roupa, e comece a missão de hoje. No celular, dá para colocar o jogo na tela inicial.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="alt">
+      <div class="wrap">
+        <div class="centro"><span class="kicker">Perguntas</span><h2>Dúvidas comuns</h2></div>
+        <div class="faq">
+          <details><summary>É grátis?</summary><p>Sim, totalmente. Não tem compra dentro do jogo: tudo se ganha rezando, com os tijolos.</p></details>
+          <details><summary>Preciso baixar um aplicativo?</summary><p>Não. O Servos funciona no navegador do celular ou do computador. Se quiser, adicione o atalho na tela inicial do celular e ele abre como um aplicativo.</p></details>
+          <details><summary>Quanto tempo leva por dia?</summary><p>Você reza no seu ritmo. A Lectio e o Terço levam o tempo de uma oração de verdade, e o quiz leva poucos minutos. Dá para fazer em momentos diferentes do dia.</p></details>
+          <details><summary>Quais dados o jogo guarda?</summary><p>Seu nome no jogo, o e-mail da conta Google usada para entrar e a sua data de nascimento. O grupo vê só o dia e o mês, para dar os parabéns. A conversa por voz vai direto entre os aparelhos e não é gravada.</p></details>
+          <details><summary>Quem pode jogar?</summary><p>Quem quiser rezar com o grupo de oração Coração de Maria. Chame os amigos pelo seu código de convite, que fica em 👤 Meu caminho.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="final">
+      <div class="fundo" aria-hidden="true"></div>
+      <div class="wrap">
+        <h2>A cidade está esperando por você</h2>
+        <p>Venha rezar com a gente hoje. Cada oração conta, e cada tijolo também.</p>
+        <a class="btn" href="/">🙏 Jogue agora</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">Servos · feito com carinho para o grupo de oração Coração de Maria · <a href="/">Jogar</a></div>
+  </footer>
+</body>
+</html>

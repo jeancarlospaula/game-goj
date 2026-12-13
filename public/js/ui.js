@@ -111,7 +111,8 @@ export function showLoginGoogle({ error }) {
     h('p', { class: 'tagline' }, 'Cada dia é uma fase. O grupo só avança quando todos rezam juntos: Lectio Divina, Santo Terço e o Quiz das leituras. E com cada missão, a cidade cresce!'),
     h('div', { class: 'google-area' }, h('div', { class: 'google-btn' })),
     err,
-    h('p', { class: 'muted small center' }, 'Entre com a sua conta Google. Na primeira vez, você escolhe o seu nome no jogo e informa a data de nascimento.')));
+    h('p', { class: 'muted small center' }, 'Entre com a sua conta Google. Na primeira vez, você escolhe o seu nome no jogo e informa a data de nascimento.'),
+    h('p', { class: 'small center' }, h('a', { href: '/conheca', class: 'link-conheca' }, 'Conheça o jogo ›'))));
   return { setError: msg => { err.textContent = msg; } };
 }
 
