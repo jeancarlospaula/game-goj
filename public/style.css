@@ -54,6 +54,7 @@ button { font: inherit; cursor: pointer; }
 @keyframes ir-pisca { 50% { box-shadow: 0 0 0 4px rgba(224,32,32,.25); } }
 #hud .ver-grupo { display: block; width: 100%; margin-top: 6px; background: var(--paper2); border: 2px solid var(--wood2); border-radius: 5px; font: inherit; font-size: 12px; font-weight: 800; color: var(--wood); padding: 4px 6px; cursor: pointer; }
 #hud .ver-grupo:hover { background: #fff; }
+#hud .instalar-hud { margin-top: 4px; background: linear-gradient(#5cc471, #3fae5a); border-color: #24502c; color: #fff; }
 /* minimapa fechado com missões faltando: bolinha vermelha no botão */
 #minimapa.pendente.fechado #minimapa-btn { position: relative; }
 #minimapa.pendente.fechado #minimapa-btn::after { content: ''; position: absolute; top: -5px; right: -5px; width: 11px; height: 11px; border-radius: 50%; background: #e02020; border: 2px solid #fff; animation: ir-pisca 1.4s infinite; }
@@ -524,11 +525,12 @@ small.titulo { color: var(--muted); font-size: 11px; }
 }
 
 /* ---------- atalho na tela do celular ---------- */
-#instalar { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(84px, calc(env(safe-area-inset-bottom) + 84px)); z-index: 30;
+#instalar, #avisopush { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(84px, calc(env(safe-area-inset-bottom) + 84px)); z-index: 30;
   width: min(360px, calc(100vw - 20px)); background: rgba(251,245,230,.98); border: 3px solid var(--wood); border-radius: 6px;
   box-shadow: 0 0 0 2px var(--gold) inset, 0 4px 0 rgba(0,0,0,.35); padding: 12px; font-size: 14px; color: var(--ink); animation: instalar-sobe .35s ease-out; }
 @keyframes instalar-sobe { from { transform: translate(-50%, 30px); opacity: 0; } }
-#instalar b { color: var(--wood); }
+#instalar b, #avisopush b { color: var(--wood); }
+.cartao-emoji { font-size: 34px; flex: none; }
 .instalar-topo { display: flex; gap: 10px; align-items: center; line-height: 1.35; }
 .instalar-icone { border-radius: 10px; image-rendering: pixelated; flex: none; border: 2px solid var(--wood); }
 .instalar-passos { margin: 10px 0 0; padding-left: 22px; line-height: 1.7; }

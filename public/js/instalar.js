@@ -10,7 +10,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedido = e; }
 addEventListener('appinstalled', () => { pedido = null; fecharCartao(); });
 
 export const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const ehIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const ehIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const ehCelular = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
 // dá para mostrar o menu "Instalar no celular"?
 export const podeOferecer = () => !instalado() && ehCelular(); // no computador, nunca

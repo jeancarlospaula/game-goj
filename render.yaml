@@ -21,3 +21,7 @@ services:
         value: 650162539408-6rhclphubp95h77kpnh5jlfj5ghnjng2.apps.googleusercontent.com
       - key: ANTHROPIC_API_KEY  # opcional: quiz gerado por IA. Deixe em branco para o quiz automático
         sync: false
+      - key: VAPID_PUBLIC_KEY   # notificações no celular (Web Push). Gere com: npx web-push generate-vapid-keys
+        sync: false
+      - key: VAPID_PRIVATE_KEY  # par da chave acima. Secreta: só no painel do Render
+        sync: false

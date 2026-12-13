@@ -261,3 +261,13 @@ quiz.js            gerador do quiz (automático e com IA)
 
 A liturgia diária vem da API pública https://liturgia.up.railway.app. Se ela estiver fora do ar, o jogo
 pede para a pessoa ler o Evangelho no missal ou num aplicativo e segue normalmente.
+
+## Notificações no celular
+
+Quando alguém lembra um irmão de rezar (ou reza pela intenção dele, dá parabéns…) e ele está fora do jogo,
+chega um aviso no celular. Funciona no Android e no computador pelo navegador, e no iPhone só com o jogo
+adicionado à tela de início (iOS 16.4+). Cada pessoa ativa no cartão que aparece depois do login ou em 👤 → ⚙️ Ajustes.
+
+Precisa de um par de chaves VAPID nas variáveis de ambiente `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`
+(gere com `npx web-push generate-vapid-keys`). Sem elas o jogo funciona normalmente, só sem os avisos.
+Não troque as chaves depois de publicadas: quem já ativou deixaria de receber até ativar de novo.

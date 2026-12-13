@@ -11,6 +11,7 @@ import { renderInterior } from './art.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
 import { sugerirInstalar } from './instalar.js';
+import { configurarPush, sincronizarPush, sugerirPush, desativarPush } from './notificacoes.js';
 import { iniciarMusica, musicaDoLugar } from './musica.js';
 
 const { $, h } = UI;
@@ -316,6 +317,7 @@ function onMessage(m) {
       loginUI = null;
       if (!localStorage.getItem('helpSeen')) { localStorage.setItem('helpSeen', '1'); UI.openHelp(); }
       sugerirInstalar(); // celular: oferece o atalho na tela inicial
+      configurarPush(m.push); sincronizarPush(app).catch(() => {}); sugerirPush(app); // avisos no celular
       (m.avisos || []).forEach((txt, i) => setTimeout(() => UI.toast(txt, 8000), 800 + i * 1200)); // recados que chegaram enquanto estava fora
       for (const mb of m.state.members) if (mb.aniversarioHoje && mb.id !== m.me.id) setTimeout(() => UI.toast(`🎂 Hoje é aniversário de ${mb.name}! Dê parabéns no Quadro das Fases.`, 8000), 2500);
       break;
@@ -1689,8 +1691,9 @@ $('#btn-help').onclick = () => UI.openHelp();
 $('#btn-avatar').onclick = () => app.me && UI.openAvatar(app);
 $('#btn-quadro').onclick = () => app.openPanel('quadro');
 $('#btn-perfil').onclick = () => app.openPanel('perfil');
-$('#btn-logout').onclick = () => {
+$('#btn-logout').onclick = async () => {
   if (!confirm('Sair da sua conta neste aparelho?')) return;
+  await desativarPush(app).catch(() => {}); // os avisos desta conta param de chegar neste aparelho
   app.send({ t: 'logout', token: app.token });
   localStorage.removeItem('token');
   location.reload();

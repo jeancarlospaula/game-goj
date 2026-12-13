@@ -5,6 +5,7 @@ import { BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MI
 import { lotById, lotLiberado } from './map.js';
 import { MOVEIS_CASA } from './interiores.js';
 import { podeOferecer, abrirInstalar } from './instalar.js';
+import { estadoPush, ativarPush, desativarPush } from './notificacoes.js';
 import { tempoLiturgico, NOVENA, ORACAO_NOVENA, PECAS_PRESEPIO, ESTACOES, MEDITACAO_ESTACAO, ORACAO_ESTACAO } from './calendario.js';
 
 export const $ = sel => document.querySelector(sel);
@@ -203,7 +204,8 @@ export function renderHud(app) {
     h('div', { class: 'group-bar', title: 'Pessoas que completaram as missões' },
       h('div', { class: 'bar' }, h('div', { class: 'fill', style: `width:${pct}%` })),
       h('span', {}, `Grupo: ${done} de ${obrig.length}`)),
-    h('button', { class: 'ver-grupo', onclick: e => { e.stopPropagation(); app.openPanel('quadro'); } }, '👥 Ver quem já rezou ›'));
+    h('button', { class: 'ver-grupo', onclick: e => { e.stopPropagation(); app.openPanel('quadro'); } }, '👥 Ver quem já rezou ›'),
+    podeOferecer() ? h('button', { class: 'ver-grupo instalar-hud', onclick: e => { e.stopPropagation(); abrirInstalar(); } }, '📲 Instalar o jogo no celular') : '');
   hud.onclick = e => { if (!e.target.closest('button')) app.openPanel('quadro'); };
 }
 
@@ -572,6 +574,27 @@ export function openQuadro(app) {
     h('p', { class: 'muted small' }, 'Cada dia em que todos os irmãos cumprem as missões é uma fase concluída: ganha uma flor aqui e nascem flores no jardim da Igreja Matriz. As fases também liberam novos terrenos no Bairro.'),
     hist);
   openModal('Quadro das Fases', body, { wide: true });
+}
+
+// Ajustes: ligar/desligar os avisos deste aparelho
+function secaoPush(app) {
+  const caixa = h('div', {}, h('p', { class: 'muted small' }, 'Verificando…'));
+  const desenhar = async () => {
+    const st = await estadoPush().catch(() => 'indisponivel');
+    const txt = {
+      ativo: '✅ Ativado neste aparelho. Quando um irmão lembrar você de rezar (ou rezar pela sua intenção, ou te der parabéns), chega um aviso aqui, mesmo com o jogo fechado.',
+      desligado: 'Receba um aviso quando um irmão lembrar você de rezar, mesmo com o jogo fechado.',
+      negado: 'As notificações estão bloqueadas para este site. Para ativar, libere nas configurações do navegador (no cadeado ao lado do endereço, ou em Configurações → Notificações) e volte aqui.',
+      instalar: 'No iPhone, os avisos só funcionam com o jogo adicionado à tela de início. Adicione e abra o Servos por lá para ativar.',
+      indisponivel: 'Este navegador não recebe notificações do jogo.',
+    }[st];
+    caixa.replaceChildren(h('p', { class: 'small' }, txt),
+      st === 'desligado' ? h('button', { class: 'mini', onclick: async () => { if (!(await ativarPush(app))) toast('As notificações não foram permitidas.'); desenhar(); } }, '🔔 Ativar avisos') : '',
+      st === 'ativo' ? h('button', { class: 'mini', onclick: async () => { await desativarPush(app); toast('🔕 Avisos desligados neste aparelho.'); desenhar(); } }, '🔕 Desligar') : '',
+      st === 'instalar' && podeOferecer() ? h('button', { class: 'mini', onclick: () => abrirInstalar() }, '📲 Como adicionar') : '');
+  };
+  desenhar();
+  return caixa;
 }
 
 // ------------------------------------------------------------------ Como ganhar tijolos
@@ -1194,6 +1217,8 @@ export async function openPerfil(app, data) {
       h('p', { class: 'muted small' }, restam
         ? `É assim que o grupo te vê na cidade, no chat e no Quadro. Você pode trocar ${tn.max} vezes a cada ${tn.dias} dias (${restam === tn.max ? 'nenhuma troca usada' : `resta ${restam}`}).`
         : `Você já trocou o nome ${tn.max} vezes nos últimos ${tn.dias} dias. Poderá trocar de novo a partir de ${new Date(tn.liberaEm).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}.`),
+      h('h3', {}, '🔔 Avisos no celular'),
+      secaoPush(app),
       h('h3', {}, '🎂 Data de nascimento'),
       h('div', { class: 'linha-form' }, nasc, h('button', { class: 'mini', onclick: () => app.send({ t: 'nascimento', data: nasc.value }) }, 'Salvar')),
       h('p', { class: 'muted small' }, 'No seu aniversário, o grupo fica sabendo e pode te dar parabéns. Para o grupo aparece só o dia e o mês.'),

@@ -9,6 +9,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import webpush from 'web-push';
 import { SPAWN, isWalkable, isSeat, seatFacing, lotById, lotLiberado, areaAt, tileAt } from './public/js/map.js';
 import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './public/js/interiores.js';
 import {
@@ -57,6 +58,7 @@ let db = {
   descanso: {}, lembretes: {}, intencoes: [], rezasDia: {}, parabens: {}, novena: {}, missaRecompensa: {},
   metas: {}, config: {}, pesca: {}, pescaMes: {}, confissao: {},
   chat: [], chatSeq: 0,
+  push: {}, // uid -> inscrições de notificação (Web Push) de cada aparelho
 };
 // Se não conseguir ler os dados, o servidor NÃO sobe: começar vazio apagaria tudo na primeira gravação
 const armazem = await criarArmazem({ dataDir: DATA_DIR, databaseUrl: (process.env.DATABASE_URL || '').trim() }).catch(e => {
@@ -355,7 +357,37 @@ function award(uid, n) {
 function notificar(uid, text) {
   const ws = online.get(uid);
   if (ws) send(ws, { t: 'toast', text });
-  else { const u = db.users[uid]; if (u) { u.avisos.push(text); u.avisos = u.avisos.slice(-10); } }
+  else {
+    const u = db.users[uid]; if (u) { u.avisos.push(text); u.avisos = u.avisos.slice(-10); }
+    enviarPush(uid, text); // fora do jogo: avisa no celular (se a pessoa ativou)
+  }
+}
+
+// ---------------------------------------------------------------- notificações no celular (Web Push)
+// Chaves VAPID nas variáveis de ambiente (gere com: npx web-push generate-vapid-keys)
+const VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || '').trim();
+const VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || '').trim();
+const PUSH_ATIVO = !!(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
+if (PUSH_ATIVO) webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'https://game.gojcoracaodemaria.com', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+const PUSH_POR_PESSOA = 5; // aparelhos
+async function enviarPush(uid, texto) {
+  const lista = PUSH_ATIVO && db.push[uid];
+  if (!lista?.length) return;
+  const corpo = JSON.stringify({ title: 'Servos', body: texto, tag: 'servos-' + Date.now() });
+  await Promise.all(lista.map(async sub => {
+    try { await webpush.sendNotification(sub, corpo, { TTL: 12 * 3600 }); }
+    catch (e) {
+      if (e.statusCode === 404 || e.statusCode === 410) { // aparelho desinscrito: esquece
+        db.push[uid] = (db.push[uid] || []).filter(x => x.endpoint !== sub.endpoint);
+        if (!db.push[uid].length) delete db.push[uid];
+        save();
+      } else console.warn('push falhou:', e.statusCode || e.message);
+    }
+  }));
+}
+function inscricaoValida(sub) {
+  return sub && typeof sub.endpoint === 'string' && /^https:\/\//.test(sub.endpoint) && sub.endpoint.length < 1000
+    && typeof sub.keys?.p256dh === 'string' && typeof sub.keys?.auth === 'string' && sub.keys.p256dh.length < 200 && sub.keys.auth.length < 100;
 }
 
 // ---------------------------------------------------------------- estatísticas, medalhas e álbum
@@ -586,7 +618,7 @@ function enterGame(ws, user, token) {
 
   const players = [...conns.keys()].filter(w => w !== ws && conns.get(w)?.uid).map(publicPlayer);
   const avisos = user.avisos.splice(0);
-  send(ws, { t: 'welcome', token, me: { id: user.id, name: user.name, avatar: user.avatar, isAdmin: !!user.isAdmin, x, y, d: user.d || 0 }, players, state: buildState(), avisos, chat: historicoChat() });
+  send(ws, { t: 'welcome', token, me: { id: user.id, name: user.name, avatar: user.avatar, isAdmin: !!user.isAdmin, x, y, d: user.d || 0 }, players, state: buildState(), avisos, chat: historicoChat(), push: PUSH_ATIVO ? VAPID_PUBLIC_KEY : null });
   broadcast({ t: 'join', player: publicPlayer(ws) }, ws);
   broadcastState();
   atualizarVoz(); // pode ter entrado já dentro do Salão
@@ -858,6 +890,24 @@ const handlers = {
     db.chat.splice(i, 1);
     save();
     broadcast({ t: 'chatApagado', n: m.n });
+  },
+
+  // ---------- notificações no celular
+  pushInscrever(ws, m) {
+    const u = quem(ws); if (!u || !PUSH_ATIVO) return;
+    if (!inscricaoValida(m.sub)) return;
+    const sub = { endpoint: m.sub.endpoint, keys: { p256dh: m.sub.keys.p256dh, auth: m.sub.keys.auth } };
+    // o mesmo aparelho não fica com duas pessoas
+    for (const [id, l] of Object.entries(db.push)) { db.push[id] = l.filter(x => x.endpoint !== sub.endpoint); if (!db.push[id].length) delete db.push[id]; }
+    db.push[u.id] = [...(db.push[u.id] || []), sub].slice(-PUSH_POR_PESSOA);
+    save();
+    if (m.teste) enviarPush(u.id, '🔔 Pronto! Você vai receber aqui os lembretes dos irmãos.');
+  },
+  pushCancelar(ws, m) {
+    const u = quem(ws); if (!u || !db.push[u.id]) return;
+    db.push[u.id] = db.push[u.id].filter(x => x.endpoint !== m.endpoint);
+    if (!db.push[u.id].length) delete db.push[u.id];
+    save();
   },
 
   // Trocar o nome: no máximo NOME_TROCAS vezes a cada NOME_JANELA_DIAS dias (o grupo precisa reconhecer quem é quem)
@@ -1302,6 +1352,7 @@ const handlers = {
       if (tws) { send(tws, { t: 'kicked', msg: 'Sua conta foi removida pela coordenação.' }); tws.close(); dropConn(tws); }
       for (const [tok, s] of Object.entries(db.sessions)) if (s.uid === target.id) delete db.sessions[tok];
       delete db.users[target.id];
+      delete db.push[target.id];
     } else return;
     save();
     checkPhase();
