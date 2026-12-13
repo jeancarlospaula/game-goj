@@ -63,6 +63,13 @@ button { font: inherit; cursor: pointer; }
 .missions li { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-weight: 600; }
 .missions li small { font-weight: 400; color: var(--muted); }
 .missions li small::before { content: '· '; }
+/* painel das missões: nome e "Ir" na mesma linha, o lugar embaixo (não quebra torto em painel estreito) */
+#hud .missions li { flex-wrap: wrap; row-gap: 0; margin: 3px 0; }
+#hud .missions li .nome { flex: 1; min-width: 0; }
+#hud .missions li .ir { order: 1; }
+#hud .missions li small { order: 2; flex-basis: 100%; padding-left: 24px; font-size: 11px; line-height: 1.2; }
+#hud .missions li small::before { content: '📍 '; }
+#hud .missions li small.nota::before { content: '⭐ '; }
 .missions .box { width: 18px; height: 18px; border: 2px solid var(--wood); border-radius: 3px; display: inline-grid; place-items: center; font-size: 12px; background: #fff; }
 .missions li.ok { color: var(--ok); }
 .missions li.ok .box { background: var(--ok); color: #fff; border-color: #1d5c30; }
@@ -474,12 +481,6 @@ small.titulo { color: var(--muted); font-size: 11px; }
 @media (max-width: 700px) {
   #hud { min-width: 0; max-width: calc(100vw - 20px); padding: 7px 10px; font-size: 13px; }
   #hud .phase strong { font-size: 17px; }
-  #hud .missions li { flex-wrap: wrap; row-gap: 0; margin: 3px 0; }
-  #hud .missions li small { flex-basis: 100%; padding-left: 24px; font-size: 11px; line-height: 1.2; }
-  #hud .missions li small::before { content: '📍 '; }
-  #hud .missions li small.nota::before { content: '⭐ '; }
-  #hud .missions li .ir { order: 1; } /* no celular o "Ir" fica na linha do nome; o lugar desce */
-  #hud .missions li small { order: 2; }
   #topright { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); right: 10px; padding: 4px; gap: 3px; }
   #topright span { display: none; }
   #topright #clock { display: inline; font-size: 12px; padding: 0 2px; }
