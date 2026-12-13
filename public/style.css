@@ -429,7 +429,7 @@ small.titulo { color: var(--muted); font-size: 11px; }
   #ui:has(#chat.open) ~ #missa-banner { display: none; } /* e o aviso some enquanto o chat está aberto */
   #chat:not(.open) #chatlog, #chat:not(.open) #chatform { display: none; }
   #chattoggle { display: block; position: static; background: var(--paper2); border: 3px solid var(--wood); border-radius: 6px; width: 44px; height: 40px; font-size: 18px; }
-  #chat.open #chattoggle { position: absolute; top: -46px; left: 0; right: auto; }
+  #chat.open #chattoggle { position: fixed; left: 10px; bottom: max(10px, env(safe-area-inset-bottom)); top: auto; right: auto; } /* o botão fica no mesmo lugar com o chat aberto */
   .terco-grid { grid-template-columns: 1fr; }
   .rosary { max-width: 170px; margin: 0 auto; display: block; }
   .terco-scroll { max-height: 34vh; }

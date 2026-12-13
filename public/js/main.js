@@ -423,7 +423,7 @@ function abrirChat(abrir) {
 }
 function atualizarBotaoChat() {
   const b = $('#chattoggle'), aberto = chatVisivel();
-  b.textContent = !ehCelular() && aberto ? '–' : '💬';
+  b.textContent = aberto ? (ehCelular() ? '✕' : '–') : '💬';
   b.title = aberto ? 'Minimizar o chat' : 'Abrir o chat';
 }
 $('#chat').classList.toggle('fechado', localStorage.getItem('chatFechado') === '1');
