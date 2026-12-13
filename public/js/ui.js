@@ -161,7 +161,11 @@ export function renderHud(app) {
   const tl = tempoLiturgico(s.today);
   const linhaTempo = [`${tl.emoji} ${tl.nome}`, tl.mes ? `${tl.mes.emoji} ${tl.mes.nome}` : null, s.festa ? `🎊 Festa de ${s.padroeiro?.nome}` : null].filter(Boolean).join(' · ');
   const hud = $('#hud');
-  const missao = (ok, nome, onde) => h('li', { class: ok ? 'ok' : '' }, h('span', { class: 'box' }, ok ? '✔' : ''), h('span', { class: 'nome' }, nome), h('small', { class: /\d\/5$/.test(onde) ? 'nota' : '' }, onde.replace(/^ · /, '')));
+  const pendentes = new Set((app.missoesPendentes?.() || []).map(m => m.id));
+  // missão que falta: botão "Ir" leva o personagem até o lugar (e abre a oração quando chega)
+  const missao = (ok, nome, onde, id) => h('li', { class: ok ? 'ok' : '' }, h('span', { class: 'box' }, ok ? '✔' : ''), h('span', { class: 'nome' }, nome),
+    h('small', { class: /\d\/5$/.test(onde) ? 'nota' : '' }, onde.replace(/^ · /, '')),
+    !ok && id ? h('button', { class: 'ir' + (pendentes.has(id) ? ' alerta' : ''), title: `Ir até: ${onde.replace(/^ · /, '')}`, onclick: e => { e.stopPropagation(); app.irParaMissao(id); } }, '📍 Ir') : '');
   // minimizado: vira um ícone (como o chat), com quantas missões obrigatórias você já cumpriu
   const minimizado = localStorage.getItem('hudMin') === '1';
   hud.classList.toggle('min', minimizado);
@@ -170,7 +174,7 @@ export function renderHud(app) {
     const feitas = [me.lectio, me.terco, s.quizObrigatorio ? me.quiz != null : null].filter(x => x !== null);
     const ok = s.todayComplete || feitas.every(Boolean);
     hud.title = 'Mostrar a fase e as missões';
-    hud.replaceChildren(h('button', { class: 'hud-icone', onclick: alternar, 'aria-label': 'Mostrar a fase e as missões' },
+    hud.replaceChildren(h('button', { class: 'hud-icone' + (ok || me.descansando ? '' : ' pulsar'), onclick: alternar, 'aria-label': 'Mostrar a fase e as missões' },
       '📜', h('span', { class: 'hud-badge' + (ok ? ' ok' : '') }, ok ? '✔' : `${feitas.filter(Boolean).length}/${feitas.length}`)));
     hud.onclick = null;
     return;
@@ -185,16 +189,17 @@ export function renderHud(app) {
       ? h('div', { class: 'phase-done' }, '🎉 Fase concluída! O grupo cumpriu a missão hoje.')
       : me.descansando ? h('div', { class: 'phase-done' }, '😴 Hoje é seu dia de descanso.') : h('div', { class: 'mission-title' }, 'Sua missão de hoje'),
     h('ul', { class: 'missions' },
-      missao(me.lectio, 'Lectio Divina', ' · ambão da Matriz'),
-      missao(me.terco, 'Santo Terço', ' · Centro de Pastoral'),
-      missao(me.quiz != null, 'Quiz das leituras', me.quiz != null ? ` · ${me.quiz}/5` : (s.quizObrigatorio ? ' · lousa do Salão' : ' · opcional')),
-      tl.novena ? missao(me.novena, `Novena de Natal (${tl.novena}º dia)`, ' · presépio, extra') : '',
-      tl.viaSacra ? missao(me.viaSacra, 'Via Sacra', ' · igreja, extra') : ''),
+      missao(me.lectio, 'Lectio Divina', ' · ambão da Matriz', 'lectio'),
+      missao(me.terco, 'Santo Terço', ' · Centro de Pastoral', 'terco'),
+      missao(me.quiz != null, 'Quiz das leituras', me.quiz != null ? ` · ${me.quiz}/5` : (s.quizObrigatorio ? ' · lousa do Salão' : ' · opcional'), 'quiz'),
+      tl.novena ? missao(me.novena, `Novena de Natal (${tl.novena}º dia)`, ' · presépio, extra', 'novena') : '',
+      tl.viaSacra ? missao(me.viaSacra, 'Via Sacra', ' · igreja, extra', 'viaSacra') : ''),
     h('div', { class: 'bricks', title: 'Seus tijolos: use-os para construir o bairro' }, `🧱 ${me.bricks ?? 0} tijolos`),
     h('div', { class: 'group-bar', title: 'Pessoas que completaram as missões' },
       h('div', { class: 'bar' }, h('div', { class: 'fill', style: `width:${pct}%` })),
-      h('span', {}, `Grupo: ${done} de ${obrig.length}`)));
-  hud.onclick = () => app.openPanel('quadro');
+      h('span', {}, `Grupo: ${done} de ${obrig.length}`)),
+    h('button', { class: 'ver-grupo', onclick: e => { e.stopPropagation(); app.openPanel('quadro'); } }, '👥 Ver quem já rezou ›'));
+  hud.onclick = e => { if (!e.target.closest('button')) app.openPanel('quadro'); };
 }
 
 // ------------------------------------------------------------------ liturgia
@@ -1122,7 +1127,23 @@ export async function openPerfil(app, data) {
       h('p', { class: 'muted small' }, data.minhaCasa ? '🏠 Para decorar a sua casa, vá até ela no Bairro da Paróquia.' : '🏠 Quando sua casa ficar pronta, você poderá decorá-la.'));
   } else {
     const nasc = campoNascimento(data.nascimento);
+    const tn = data.trocasNome || { usadas: 0, max: 2, dias: 14 };
+    const restam = Math.max(0, tn.max - tn.usadas);
+    const campoNome = h('input', { value: data.nome || app.me?.name || '', maxlength: 20, 'aria-label': 'Seu nome' });
+    if (!restam) campoNome.disabled = true;
+    const salvarNome = () => {
+      const novo = campoNome.value.trim().replace(/\s+/g, ' ');
+      if (novo === data.nome) return toast('Esse já é o seu nome.');
+      if (novo.length < 2) return toast('Escolha um nome com pelo menos 2 letras.');
+      if (confirm(`Trocar seu nome para “${novo}”?\n\nVocê pode trocar ${tn.max} vezes a cada ${tn.dias} dias${restam === 1 ? ' (esta é a última por enquanto)' : ''}.`)) app.send({ t: 'renomear', name: novo });
+    };
+    campoNome.onkeydown = e => { if (e.key === 'Enter') salvarNome(); };
     conteudo = h('div', {},
+      h('h3', {}, '✏️ Seu nome'),
+      h('div', { class: 'linha-form' }, campoNome, h('button', { class: 'mini', disabled: !restam, onclick: salvarNome }, 'Salvar')),
+      h('p', { class: 'muted small' }, restam
+        ? `É assim que o grupo te vê na cidade, no chat e no Quadro. Você pode trocar ${tn.max} vezes a cada ${tn.dias} dias (${restam === tn.max ? 'nenhuma troca usada' : `resta ${restam}`}).`
+        : `Você já trocou o nome ${tn.max} vezes nos últimos ${tn.dias} dias. Poderá trocar de novo a partir de ${new Date(tn.liberaEm).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}.`),
       h('h3', {}, '🎂 Data de nascimento'),
       h('div', { class: 'linha-form' }, nasc, h('button', { class: 'mini', onclick: () => app.send({ t: 'nascimento', data: nasc.value }) }, 'Salvar')),
       h('p', { class: 'muted small' }, 'No seu aniversário, o grupo fica sabendo e pode te dar parabéns. Para o grupo aparece só o dia e o mês.'),

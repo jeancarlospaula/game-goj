@@ -203,6 +203,8 @@ const app = {
       this.send(msg);
     });
   },
+  missoesPendentes: () => missoesPendentes(),
+  irParaMissao: id => irParaMissao(id),
   openPanel(id, arg) {
     if (!this.state) return;
     ({ lectio: UI.openLectio, terco: UI.openTerco, quadro: UI.openQuadro, mural: UI.openMural, sacrario: UI.openSacrario, quiz: UI.openQuiz, lote: abrirLote,
@@ -351,6 +353,11 @@ function onMessage(m) {
       break;
     }
     case 'chatApagado': apagarDoChat(m.n); break;
+    case 'renomeado': {
+      const e = players.get(m.id); if (e) e.name = m.name;
+      if (m.id === app.me?.id) app.me.name = m.name;
+      break;
+    }
     case 'avatar': {
       const e = players.get(m.id); if (e) e.avatar = m.avatar;
       if (m.id === app.me?.id) app.me.avatar = m.avatar;
@@ -530,6 +537,49 @@ const KEYMAP = { ArrowDown: 0, s: 0, S: 0, ArrowLeft: 1, a: 1, A: 1, ArrowRight:
 let path = [];
 let pendingInteract = null;
 
+// ------------------------------------------------------------------ onde fica cada missão
+// Missões de hoje que ainda faltam, com o lugar no mapa (o objeto em que se toca para rezar)
+const TILE_MISSAO = { lectio: 'L', terco: 'N', quiz: 'Q', novena: 'Z', viaSacra: 'V' };
+const LUGAR_MISSAO = {};
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const id = Object.keys(TILE_MISSAO).find(k => TILE_MISSAO[k] === tileAt(x, y));
+  if (id && !LUGAR_MISSAO[id]) LUGAR_MISSAO[id] = { x, y };
+}
+function missoesPendentes() {
+  const s = app.state; if (!s || !app.me) return [];
+  const me = s.members.find(m => m.id === app.me.id);
+  if (!me || me.descansando) return [];
+  const tl = tempoLiturgico(s.today);
+  const lista = [];
+  if (!me.lectio) lista.push('lectio');
+  if (!me.terco) lista.push('terco');
+  if (me.quiz == null && s.quizObrigatorio) lista.push('quiz');
+  if (tl.novena && !me.novena) lista.push('novena');
+  if (tl.viaSacra && !me.viaSacra) lista.push('viaSacra');
+  return lista.filter(id => LUGAR_MISSAO[id]).map(id => ({ id, ...LUGAR_MISSAO[id] }));
+}
+// anda até ao lado do objeto e abre a oração quando chegar
+function andarAteObjeto(tx, ty, alvo) {
+  if (Math.abs(tx - local.x) + Math.abs(ty - local.y) === 1 && sameArea(local.x, local.y, tx, ty)) { face(tx, ty); app.openPanel(alvo.id, alvo.arg); return true; }
+  let best = null;
+  for (const [dx, dy] of DIRS) {
+    const nx = tx + dx, ny = ty + dy;
+    if (!C.walk(nx, ny) || !sameArea(nx, ny, tx, ty)) continue; // chega pelo lado de dentro
+    const p = findPath(local.x, local.y, nx, ny);
+    if (p && (!best || p.length < best.length)) best = p;
+  }
+  if (best) { path = best; pendingInteract = { x: tx, y: ty, id: alvo.id, arg: alvo.arg }; }
+  return !!best;
+}
+function irParaMissao(id) {
+  const lugar = LUGAR_MISSAO[id];
+  if (!local || !lugar) return;
+  if (C !== CIDADE || local.at) return UI.toast('Saia daqui primeiro: a missão fica na cidade 🙂');
+  if (local.sit) standUp();
+  const alvo = INTERACT[tileAt(lugar.x, lugar.y)];
+  if (andarAteObjeto(lugar.x, lugar.y, alvo)) spawnClickMark(lugar.x, lugar.y);
+}
+
 // ------------------------------------------------------------------ minimapa
 // A cidade inteira na largura; na altura, uma janela que acompanha o jogador. Tocar nele leva até o lugar.
 const COR_MINI = {
@@ -550,6 +600,7 @@ function desenharMinimapa(now) {
   const el = mini.el, naCidade = !!local && C === CIDADE && !local.at;
   el.hidden = !local;
   el.classList.toggle('fechado', !miniAberto || !naCidade);
+  el.classList.toggle('pendente', missoesPendentes().length > 0);
   if (!miniAberto || !naCidade || now - mini.ultimo < 120) return;
   mini.ultimo = now;
   mini.base ||= baseMinimapa();
@@ -580,6 +631,13 @@ function desenharMinimapa(now) {
   for (const e of players.values()) {
     if ((e.cena || 'cidade') !== 'cidade' || e === local) continue;
     g.fillStyle = '#ffffff'; g.fillRect(e.x - 0.5, e.y - 0.5, 2, 2);
+  }
+  // missões que faltam: pontos vermelhos pulsando (presos na borda quando ficam fora da janela)
+  const pulso = 1 + 0.5 * Math.sin(now / 180);
+  for (const ms of missoesPendentes()) {
+    const my = Math.max(y0 + 1.5, Math.min(y0 + linhas - 1.5, ms.y + 0.5)), mx = ms.x + 0.5, r = 1.6 * pulso;
+    g.fillStyle = '#ffffff'; g.fillRect(mx - r - 0.6, my - r - 0.6, 2 * r + 1.2, 2 * r + 1.2);
+    g.fillStyle = '#e02020'; g.fillRect(mx - r, my - r, 2 * r, 2 * r);
   }
   if (Math.floor(now / 400) % 2 === 0) { g.fillStyle = '#ffe14d'; g.fillRect(local.x - 1, local.y - 1, 3, 3); }
   g.fillStyle = '#c0392b'; g.fillRect(local.x - 0.5, local.y - 0.5, 1, 1);
@@ -757,16 +815,7 @@ canvas.addEventListener('pointerdown', e => {
   }
   const alvo = C === CIDADE ? INTERACT[c] : INTERACT_INTERIOR[c] && { ...INTERACT_INTERIOR[c], arg: C.lotId };
   if (alvo) {
-    // anda até ao lado do objeto e interage
-    if (Math.abs(tx - local.x) + Math.abs(ty - local.y) === 1 && sameArea(local.x, local.y, tx, ty)) { face(tx, ty); app.openPanel(alvo.id, alvo.arg); return; }
-    let best = null;
-    for (const [dx, dy] of DIRS) {
-      const nx = tx + dx, ny = ty + dy;
-      if (!C.walk(nx, ny) || !sameArea(nx, ny, tx, ty)) continue; // chega pelo lado de dentro
-      const p = findPath(local.x, local.y, nx, ny);
-      if (p && (!best || p.length < best.length)) best = p;
-    }
-    if (best) { path = best; pendingInteract = { x: tx, y: ty, id: alvo.id, arg: alvo.arg }; }
+    andarAteObjeto(tx, ty, alvo);
     return;
   }
   if (C.walk(tx, ty)) {
@@ -1219,6 +1268,9 @@ function draw(now) {
     ctx.fillStyle = '#ffe9b0'; ctx.fillText(a.name, sx, sy + 1);
   }
 
+  // Missões que faltam: alfinete vermelho pulando em cima do lugar; fora da tela, uma seta na borda apontando
+  if (C === CIDADE && !local?.at) desenharMarcasMissao(now);
+
   // Placas das construções e barras de progresso das obras
   ctx.font = `600 ${Math.round(11 * dpr)}px system-ui, sans-serif`;
   for (const lot of C === CIDADE ? LOTS : []) {
@@ -1274,6 +1326,44 @@ function draw(now) {
       ctx.restore();
     }
     confetti = confetti.filter(c => c.y < H2 + 20);
+  }
+}
+
+const NOME_MISSAO = { lectio: 'Lectio', terco: 'Terço', quiz: 'Quiz', novena: 'Novena', viaSacra: 'Via Sacra' };
+function desenharMarcasMissao(now) {
+  const lista = missoesPendentes(); if (!lista.length) return;
+  const W2 = canvas.width, H2 = canvas.height, m = 26 * dpr;
+  ctx.font = `800 ${Math.round(11 * dpr)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const ms of lista) {
+    const [sx, sy0] = toScreen(ms.x + 0.5, ms.y - 0.2);
+    const pula = Math.abs(Math.sin(now / 260)) * 6 * dpr, sy = sy0 - pula;
+    const dentro = sx > m && sx < W2 - m && sy > m * 2 && sy < H2 - m;
+    if (dentro) {
+      // alfinete: bolinha vermelha com "!" e a ponta para baixo
+      const r = 9 * dpr;
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(sx, sy0 + 13 * dpr, 6 * dpr, 2.5 * dpr, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e02020'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * dpr;
+      ctx.beginPath(); ctx.moveTo(sx - 5 * dpr, sy + 5 * dpr); ctx.lineTo(sx, sy + 13 * dpr); ctx.lineTo(sx + 5 * dpr, sy + 5 * dpr); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fillText('!', sx, sy + 1);
+      const t = NOME_MISSAO[ms.id], tw = ctx.measureText(t).width + 10 * dpr;
+      ctx.fillStyle = 'rgba(160,20,20,.9)'; roundRect(sx - tw / 2, sy - r - 18 * dpr, tw, 15 * dpr, 4 * dpr); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(t, sx, sy - r - 10 * dpr);
+    } else {
+      // seta na borda da tela, na direção da missão
+      const cx = W2 / 2, cy = H2 / 2, ang = Math.atan2(sy0 - cy, sx - cx);
+      const k = Math.min((W2 / 2 - m) / Math.abs(Math.cos(ang) || 1e-6), (H2 / 2 - m * 1.6) / Math.abs(Math.sin(ang) || 1e-6));
+      const ax = cx + Math.cos(ang) * k, ay = cy + Math.sin(ang) * k, a = 1 - 0.35 * Math.abs(Math.sin(now / 260));
+      ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.globalAlpha = a;
+      ctx.fillStyle = '#e02020'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * dpr;
+      ctx.beginPath(); ctx.moveTo(12 * dpr, 0); ctx.lineTo(-7 * dpr, -9 * dpr); ctx.lineTo(-7 * dpr, 9 * dpr); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      const t = NOME_MISSAO[ms.id], tw = ctx.measureText(t).width + 10 * dpr;
+      const lx = ax - Math.cos(ang) * 26 * dpr, ly = ay - Math.sin(ang) * 22 * dpr;
+      ctx.globalAlpha = a; ctx.fillStyle = 'rgba(160,20,20,.9)'; roundRect(lx - tw / 2, ly - 7.5 * dpr, tw, 15 * dpr, 4 * dpr); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(t, lx, ly + 1); ctx.globalAlpha = 1;
+    }
   }
 }
 

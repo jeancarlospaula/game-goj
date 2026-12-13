@@ -40,6 +40,23 @@ button { font: inherit; cursor: pointer; }
 #hud .hud-icone { position: relative; background: var(--paper2); border: 3px solid var(--wood); border-radius: 6px; width: 44px; height: 40px; font-size: 20px; padding: 0; cursor: pointer; box-shadow: 0 0 0 2px var(--gold) inset, 0 4px 0 rgba(0,0,0,.35); }
 #hud .hud-badge { position: absolute; right: -8px; bottom: -8px; background: #c0392b; color: #fff; font-size: 10px; font-weight: 800; border-radius: 9px; padding: 1px 5px; border: 2px solid #fff; }
 #hud .hud-badge.ok { background: var(--ok); }
+/* missões faltando: o ícone pula e brilha para chamar o toque */
+#hud .hud-icone.pulsar { animation: hud-chama 1.6s ease-in-out infinite; }
+@keyframes hud-chama {
+  0%, 100% { transform: translateY(0); box-shadow: 0 0 0 2px var(--gold) inset, 0 4px 0 rgba(0,0,0,.35), 0 0 0 0 rgba(224,32,32,.7); }
+  15% { transform: translateY(-5px) rotate(-6deg); }
+  30% { transform: translateY(0) rotate(4deg); }
+  45% { transform: translateY(-2px) rotate(0); box-shadow: 0 0 0 2px var(--gold) inset, 0 4px 0 rgba(0,0,0,.35), 0 0 0 9px rgba(224,32,32,0); }
+}
+#hud .missions li .ir { margin-left: auto; flex: none; background: var(--paper2); border: 2px solid var(--wood2); border-radius: 5px; font-size: 11px; font-weight: 800; padding: 2px 7px; cursor: pointer; color: var(--wood); }
+#hud .missions li .ir.alerta { background: #e02020; border-color: #8f1010; color: #fff; animation: ir-pisca 1.4s ease-in-out infinite; }
+#hud .missions li .ir:hover { filter: brightness(1.1); }
+@keyframes ir-pisca { 50% { box-shadow: 0 0 0 4px rgba(224,32,32,.25); } }
+#hud .ver-grupo { display: block; width: 100%; margin-top: 6px; background: var(--paper2); border: 2px solid var(--wood2); border-radius: 5px; font: inherit; font-size: 12px; font-weight: 800; color: var(--wood); padding: 4px 6px; cursor: pointer; }
+#hud .ver-grupo:hover { background: #fff; }
+/* minimapa fechado com missões faltando: bolinha vermelha no botão */
+#minimapa.pendente.fechado #minimapa-btn { position: relative; }
+#minimapa.pendente.fechado #minimapa-btn::after { content: ''; position: absolute; top: -5px; right: -5px; width: 11px; height: 11px; border-radius: 50%; background: #e02020; border: 2px solid #fff; animation: ir-pisca 1.4s infinite; }
 #hud .mission-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
 #hud .phase-done { font-size: 13px; color: var(--ok); font-weight: 700; margin-bottom: 2px; }
 .missions { list-style: none; padding: 0; margin: 6px 0; }
@@ -426,6 +443,8 @@ small.titulo { color: var(--muted); font-size: 11px; }
   #hud .missions li small { flex-basis: 100%; padding-left: 24px; font-size: 11px; line-height: 1.2; }
   #hud .missions li small::before { content: '📍 '; }
   #hud .missions li small.nota::before { content: '⭐ '; }
+  #hud .missions li .ir { order: 1; } /* no celular o "Ir" fica na linha do nome; o lugar desce */
+  #hud .missions li small { order: 2; }
   #topright { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); right: 10px; padding: 4px; gap: 3px; }
   #topright span { display: none; }
   #topright #clock { display: inline; font-size: 12px; padding: 0 2px; }

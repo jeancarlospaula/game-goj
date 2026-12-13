@@ -654,6 +654,14 @@ function criarConta(ws, { name: nome, avatar, convite, googleSub, googleEmail, n
   return u;
 }
 
+const NOME_TROCAS = 2, NOME_JANELA_DIAS = 14;
+// quantas trocas de nome a pessoa já fez na janela, e quando libera a próxima
+function trocasNome(u) {
+  const janela = NOME_JANELA_DIAS * 86400000, agora = Date.now();
+  u.trocasNome = (u.trocasNome || []).filter(t => agora - t < janela);
+  return { usadas: u.trocasNome.length, max: NOME_TROCAS, dias: NOME_JANELA_DIAS, liberaEm: u.trocasNome.length >= NOME_TROCAS ? u.trocasNome[0] + janela : null };
+}
+
 const quem = ws => { const c = conns.get(ws); return c?.uid ? db.users[c.uid] : null; };
 const erro = (ws, msg) => send(ws, { t: 'toast', text: '⚠️ ' + msg });
 
@@ -848,6 +856,35 @@ const handlers = {
     db.chat.splice(i, 1);
     save();
     broadcast({ t: 'chatApagado', n: m.n });
+  },
+
+  // Trocar o nome: no máximo NOME_TROCAS vezes a cada NOME_JANELA_DIAS dias (o grupo precisa reconhecer quem é quem)
+  renomear(ws, m) {
+    const u = quem(ws); if (!u) return;
+    const name = norm(m.name).slice(0, 20);
+    if (name.length < 2) return erro(ws, 'Escolha um nome com pelo menos 2 letras.');
+    if (name === u.name) return erro(ws, 'Esse já é o seu nome.');
+    const outro = findUserByName(name);
+    if (outro && outro.id !== u.id) return erro(ws, 'Já existe alguém com esse nome. Escolha outro.');
+    const trocas = trocasNome(u);
+    if (trocas.usadas >= NOME_TROCAS) return erro(ws, `Você já trocou o nome ${NOME_TROCAS} vezes nos últimos ${NOME_JANELA_DIAS} dias. Poderá trocar de novo a partir de ${new Date(trocas.liberaEm).toLocaleDateString('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit' })}.`);
+    const antigo = u.name;
+    u.name = name;
+    u.trocasNome = [...(u.trocasNome || []), Date.now()];
+    // o nome também fica guardado em obras, intenções, mural e chat
+    for (const b of Object.values(db.buildings)) {
+      if (b.ownerId === u.id) b.ownerName = name;
+      if (b.startedBy === u.id) b.startedByName = name;
+      if (b.contributors?.[u.id]) b.contributors[u.id].name = name;
+    }
+    for (const i of db.intencoes) if (i.uid === u.id) i.name = name;
+    for (const lista of Object.values(db.mural)) for (const e of lista) if (e.uid === u.id) e.name = name;
+    for (const c of db.chat) if (c.uid === u.id) c.name = name;
+    save();
+    broadcast({ t: 'renomeado', id: u.id, name });
+    broadcast({ t: 'toast', text: `✏️ ${antigo} agora se chama ${name}.` });
+    broadcastState();
+    handlers.perfilGet(ws);
   },
 
   avatar(ws, m) {
@@ -1239,6 +1276,7 @@ const handlers = {
       minhaCasa: Object.entries(db.buildings).find(([, b]) => b.ownerId === u.id && b.done)?.[0] || null,
       googleEmail: u.googleEmail || null,
       peixes: u.peixes || {},
+      nome: u.name, trocasNome: trocasNome(u),
     });
   },
 
