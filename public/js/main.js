@@ -305,6 +305,7 @@ function onMessage(m) {
       players.set(m.me.id, local);
       for (const p of m.players) players.set(p.id, makeEntity(p));
       UI.hideLogin();
+      carregarChat(m.chat); // histórico do bate-papo (últimos 7 dias)
       onVozGrupo({ voz: false, membros: [] }); // conexão nova: nenhuma conversa de voz aberta
       atualizarPasseio();
       $('#ui').hidden = false;
@@ -346,9 +347,10 @@ function onMessage(m) {
     case 'chat': {
       const e = players.get(m.id);
       if (e) e.bubble = { text: m.text, until: performance.now() + 7000 };
-      addChat(m.name, m.text, m.id === app.me?.id);
+      addChat(m);
       break;
     }
+    case 'chatApagado': apagarDoChat(m.n); break;
     case 'avatar': {
       const e = players.get(m.id); if (e) e.avatar = m.avatar;
       if (m.id === app.me?.id) app.me.avatar = m.avatar;
@@ -405,13 +407,91 @@ function updateOnline() {
 }
 
 // ------------------------------------------------------------------ chat
-function addChat(name, text, mine) {
+// O servidor guarda os últimos 7 dias; ao entrar, chega o histórico. Separado por dia, com horário,
+// uma linha "mensagens novas" onde a pessoa parou de ler e o número de não lidas no botão.
+let chatMsgs = [], naoLidas = 0, diaDoUltimo = null;
+const chaveLido = () => `chatLido:${app.me?.id || ''}`;
+const chatLido = () => Number(localStorage.getItem(chaveLido()) || 0);
+const fmtDia = {}, fmtHoraChat = {};
+function diaDe(ts) {
+  const tz = app.state?.tz || 'America/Sao_Paulo';
+  return (fmtDia[tz] ||= new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })).format(ts);
+}
+function horaDe(ts) {
+  const tz = app.state?.tz || 'America/Sao_Paulo';
+  return (fmtHoraChat[tz] ||= new Intl.DateTimeFormat('pt-BR', { timeZone: tz, hour: '2-digit', minute: '2-digit' })).format(ts);
+}
+function nomeDoDia(ts) {
+  const d = diaDe(ts), hoje = diaDe(Date.now() + clockOffset), ontem = diaDe(Date.now() + clockOffset - 86400000);
+  if (d === hoje) return 'Hoje';
+  if (d === ontem) return 'Ontem';
+  const tz = app.state?.tz || 'America/Sao_Paulo';
+  const s = new Intl.DateTimeFormat('pt-BR', { timeZone: tz, weekday: 'long', day: '2-digit', month: '2-digit' }).format(ts);
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function elMsg(m) {
+  const mine = m.id === app.me?.id;
+  const el = h('div', { class: 'msg' + (mine ? ' mine' : ''), 'data-n': m.n },
+    h('span', { class: 'hora' }, horaDe(m.ts)), h('b', {}, m.name + ': '), m.text);
+  if (app.me?.isAdmin && m.n) {
+    el.append(h('button', { class: 'apagar', title: 'Apagar para todos', onclick: () => {
+      if (confirm(`Apagar a mensagem de ${m.name} para todos?\n\n“${m.text}”`)) app.send({ t: 'chatApagar', n: m.n });
+    } }, '🗑'));
+  }
+  return el;
+}
+function separadorDia(ts) { diaDoUltimo = diaDe(ts); return h('div', { class: 'chat-dia' }, nomeDoDia(ts)); }
+function marcarLido() {
+  const ult = chatMsgs.at(-1)?.ts || 0;
+  if (ult > chatLido()) localStorage.setItem(chaveLido(), String(ult));
+  naoLidas = 0; atualizarBadge();
+}
+function atualizarBadge() {
+  const b = $('#chattoggle');
+  b.classList.toggle('novo', naoLidas > 0);
+  b.dataset.n = naoLidas > 99 ? '99+' : String(naoLidas);
+}
+// Histórico inteiro (ao entrar ou reconectar)
+function carregarChat(lista) {
   const log = $('#chatlog');
-  log.append(h('div', { class: 'msg' + (mine ? ' mine' : '') }, h('b', {}, name + ': '), text));
-  while (log.children.length > 60) log.firstChild.remove();
+  chatMsgs = lista || []; diaDoUltimo = null;
+  const lido = chatLido();
+  const primeiraNova = lido ? chatMsgs.findIndex(m => m.ts > lido && m.id !== app.me?.id) : -1; // quem nunca leu não vê a linha
+  naoLidas = primeiraNova < 0 ? 0 : chatMsgs.slice(primeiraNova).filter(m => m.id !== app.me?.id).length;
+  const els = [];
+  chatMsgs.forEach((m, i) => {
+    if (diaDe(m.ts) !== diaDoUltimo) els.push(separadorDia(m.ts));
+    if (i === primeiraNova) els.push(h('div', { class: 'chat-novas' }, 'mensagens novas'));
+    els.push(elMsg(m));
+  });
+  log.replaceChildren(...els);
+  $('#chat').classList.toggle('has', chatMsgs.length > 0);
+  if (chatVisivel()) { rolarChat(); marcarLido(); } else atualizarBadge();
+}
+// Mostra a linha "mensagens novas" no alto, se houver; senão, vai para o fim
+function rolarChat() {
+  const log = $('#chatlog'), novas = log.querySelector('.chat-novas');
+  log.scrollTop = novas && naoLidas ? novas.offsetTop - log.offsetTop - 4 : log.scrollHeight;
+}
+function addChat(m) {
+  const log = $('#chatlog');
+  const mine = m.id === app.me?.id;
+  if (!mine) log.querySelector('.chat-novas')?.remove(); // a linha antiga sai quando chegam mensagens ao vivo e a pessoa já leu
+  chatMsgs.push(m);
+  if (diaDe(m.ts) !== diaDoUltimo) log.append(separadorDia(m.ts));
+  log.append(elMsg(m));
+  while (log.children.length > 260) log.firstChild.remove();
   log.scrollTop = log.scrollHeight;
   $('#chat').classList.add('has');
-  if (!mine && !chatVisivel()) $('#chattoggle').classList.add('novo'); // bolinha de mensagem nova
+  if (chatVisivel()) marcarLido();
+  else if (!mine) { naoLidas++; atualizarBadge(); }
+}
+function apagarDoChat(n) {
+  chatMsgs = chatMsgs.filter(m => m.n !== n);
+  const el = $('#chatlog').querySelector(`.msg[data-n="${n}"]`); if (!el) return;
+  const antes = el.previousElementSibling, depois = el.nextElementSibling;
+  el.remove();
+  if (antes?.classList.contains('chat-dia') && (!depois || depois.classList.contains('chat-dia'))) antes.remove(); // dia que ficou vazio
 }
 // Chat: no celular começa fechado (classe "open" abre); no computador começa aberto (classe "fechado" minimiza, e o jogo lembra)
 const ehCelular = () => innerWidth <= 700;
@@ -420,7 +500,7 @@ function abrirChat(abrir) {
   const chat = $('#chat');
   if (ehCelular()) chat.classList.toggle('open', abrir);
   else { chat.classList.toggle('fechado', !abrir); localStorage.setItem('chatFechado', abrir ? '0' : '1'); }
-  if (abrir) { $('#chattoggle').classList.remove('novo'); const log = $('#chatlog'); log.scrollTop = log.scrollHeight; }
+  if (abrir) { rolarChat(); marcarLido(); }
   atualizarBotaoChat();
 }
 function atualizarBotaoChat() {

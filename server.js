@@ -56,6 +56,7 @@ let db = {
   users: {}, sessions: {}, progress: {}, completed: [], mural: {}, buildings: {}, quiz: {},
   descanso: {}, lembretes: {}, intencoes: [], rezasDia: {}, parabens: {}, novena: {}, missaRecompensa: {},
   metas: {}, config: {}, pesca: {}, pescaMes: {}, confissao: {},
+  chat: [], chatSeq: 0,
 };
 // Se não conseguir ler os dados, o servidor NÃO sobe: começar vazio apagaria tudo na primeira gravação
 const armazem = await criarArmazem({ dataDir: DATA_DIR, databaseUrl: (process.env.DATABASE_URL || '').trim() }).catch(e => {
@@ -557,6 +558,14 @@ function broadcast(msg, except) {
   const s = JSON.stringify(msg);
   for (const ws of conns.keys()) if (ws !== except && ws.readyState === 1) ws.send(s);
 }
+// Histórico do bate-papo: guarda os últimos 7 dias (no máximo 300 mensagens) e entrega as últimas 150 a quem entra
+const CHAT_DIAS = 7, CHAT_MAX = 300, CHAT_ENVIA = 150;
+function podarChat() {
+  const limite = Date.now() - CHAT_DIAS * 86400000;
+  db.chat = db.chat.filter(x => x.ts >= limite).slice(-CHAT_MAX);
+}
+const historicoChat = () => { podarChat(); return db.chat.slice(-CHAT_ENVIA).map(x => ({ n: x.n, id: x.uid, name: x.name, text: x.text, ts: x.ts })); };
+
 function broadcastState() { broadcast({ t: 'state', state: buildState() }); }
 
 function publicPlayer(ws) {
@@ -575,7 +584,7 @@ function enterGame(ws, user, token) {
 
   const players = [...conns.keys()].filter(w => w !== ws && conns.get(w)?.uid).map(publicPlayer);
   const avisos = user.avisos.splice(0);
-  send(ws, { t: 'welcome', token, me: { id: user.id, name: user.name, avatar: user.avatar, isAdmin: !!user.isAdmin, x, y, d: user.d || 0 }, players, state: buildState(), avisos });
+  send(ws, { t: 'welcome', token, me: { id: user.id, name: user.name, avatar: user.avatar, isAdmin: !!user.isAdmin, x, y, d: user.d || 0 }, players, state: buildState(), avisos, chat: historicoChat() });
   broadcast({ t: 'join', player: publicPlayer(ws) }, ws);
   broadcastState();
   atualizarVoz(); // pode ter entrado já dentro do Salão
@@ -825,7 +834,20 @@ const handlers = {
     c.lastChat = now;
     const text = norm(m.text).slice(0, 200);
     if (!text) return;
-    broadcast({ t: 'chat', id: c.uid, name: db.users[c.uid].name, text, ts: now });
+    const msg = { n: ++db.chatSeq, uid: c.uid, name: db.users[c.uid].name, text, ts: now };
+    db.chat.push(msg);
+    podarChat();
+    save();
+    broadcast({ t: 'chat', id: c.uid, ...msg });
+  },
+
+  // coordenação apaga uma mensagem do histórico (some para todos)
+  chatApagar(ws, m) {
+    const u = quem(ws); if (!u?.isAdmin) return;
+    const i = db.chat.findIndex(x => x.n === m.n); if (i < 0) return;
+    db.chat.splice(i, 1);
+    save();
+    broadcast({ t: 'chatApagado', n: m.n });
   },
 
   avatar(ws, m) {

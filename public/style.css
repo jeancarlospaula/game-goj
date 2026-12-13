@@ -132,14 +132,23 @@ button.link { background: none; border: 0; color: var(--wood2); font-weight: 700
   position: fixed; left: 10px; bottom: max(10px, env(safe-area-inset-bottom)); width: 320px;
   background: rgba(30,20,12,.55); border-color: rgba(59,36,20,.8); box-shadow: none; padding: 6px; color: #fff;
 }
-#chatlog { max-height: 150px; overflow-y: auto; font-size: 13px; line-height: 1.35; padding: 2px 4px; }
+#chatlog { max-height: 180px; overflow-y: auto; font-size: 13px; line-height: 1.35; padding: 2px 4px; }
 #chatlog:empty { display: none; }
 #chatlog .msg b { color: #ffe08a; }
 #chatlog .msg.mine b { color: #9fe0ff; }
 #chatinput { width: 100%; margin-top: 4px; border: 2px solid var(--wood2); border-radius: 4px; padding: 7px 8px; font-size: 14px; background: rgba(255,255,255,.92); }
 #chattoggle { position: absolute; top: -30px; right: 0; width: 28px; height: 26px; padding: 0; font-size: 16px; font-weight: 800; line-height: 1;
   background: var(--paper2); border: 2px solid var(--wood2); border-radius: 4px; color: var(--wood); cursor: pointer; }
-#chattoggle.novo::after { content: ''; position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #e74c3c; border: 2px solid #fff; }
+#chattoggle.novo::after { content: attr(data-n); position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 9px; background: #e74c3c; border: 2px solid #fff; color: #fff; font: 700 10px/14px system-ui, sans-serif; text-align: center; }
+#chatlog .msg { position: relative; padding-right: 18px; overflow-wrap: anywhere; }
+#chatlog .hora { color: rgba(255,255,255,.55); font-size: 11px; margin-right: 4px; font-variant-numeric: tabular-nums; }
+#chatlog .chat-dia { text-align: center; color: rgba(255,255,255,.75); font-size: 11px; font-weight: 700; margin: 6px 0 3px; }
+#chatlog .chat-dia::before, #chatlog .chat-dia::after { content: '—'; margin: 0 6px; opacity: .5; }
+#chatlog .chat-novas { text-align: center; color: #ffb3a8; font-size: 11px; font-weight: 700; margin: 6px 0 3px; border-top: 1px solid rgba(255,140,120,.6); padding-top: 3px; }
+#chatlog .apagar { position: absolute; right: 0; top: 0; background: none; border: 0; padding: 0 2px; font-size: 12px; opacity: .35; cursor: pointer; }
+#chatlog .msg:hover .apagar, #chatlog .apagar:focus { opacity: 1; }
+@media (pointer: coarse) { #chatlog .apagar { opacity: .7; } }
 /* computador: chat minimizado vira só o botão 💬 */
 @media (min-width: 701px) {
   #chat.fechado { width: auto; padding: 0; background: none; border: 0; box-shadow: none; }
