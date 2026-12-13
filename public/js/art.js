@@ -137,13 +137,22 @@ function buildSheet(key, colors, style, { robe = false, decorate = null } = {}) 
   return cv;
 }
 
+// luminosidade (0 escuro, 1 claro) de uma cor #rrggbb
+const luz = hex => { const n = parseInt(String(hex).slice(1, 7), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+
 // Acessórios comprados na loja (desenhados por cima do personagem)
 const ACC_DRAW = {
-  terco: (px, d) => { // contas no peito e uma cruzinha
-    if (d === 3) return;
-    const pts = d === 0 ? [[5, 8], [6, 9], [7, 10], [8, 10], [9, 9], [10, 8]] : [[6, 8], [7, 9], [8, 10]];
-    pts.forEach(([x, y], i) => px(x, y, i % 2 ? '#f5f2ea' : '#6b4426'));
-    if (d === 0) { px(7, 11, '#e8c14d'); px(8, 11, '#e8c14d'); px(7, 12, '#e8c14d'); }
+  terco: (px, d, cores) => { // contas em V no peito e a cruz pendurada; cores que contrastam com a camisa
+    const clara = luz(cores?.c || '#888') > 0.55;
+    const conta = clara ? '#3a2416' : '#fff6dc', conta2 = clara ? '#8a5a36' : '#d9c79c', cruz = clara ? '#2a1a10' : '#ffffff';
+    if (d === 3) { px(5, 8, conta); px(10, 8, conta); return; } // de costas: só o cordão no pescoço
+    if (d === 0) {
+      [[5, 8], [6, 9], [7, 10], [9, 9], [10, 8]].forEach(([x, y], i) => px(x, y, i % 2 ? conta2 : conta));
+      px(8, 10, cruz); px(8, 11, cruz); px(8, 12, cruz); px(7, 11, cruz); px(9, 11, cruz);
+    } else {
+      [[6, 8], [7, 9], [8, 9]].forEach(([x, y], i) => px(x, y, i % 2 ? conta2 : conta));
+      px(9, 10, cruz); px(9, 11, cruz); px(9, 12, cruz); px(8, 11, cruz); px(10, 11, cruz);
+    }
   },
   bone: (px, d) => {
     for (let x = 4; x <= 11; x++) { px(x, 1, '#3f7fd6'); px(x, 2, '#3f7fd6'); }
@@ -174,7 +183,7 @@ export function charSheet(av) {
   return buildSheet(key, {
     k: OUTLINE, e: OUTLINE, s: SKINS[av.skin] || SKINS[0], h: HAIRS[av.hair] || HAIRS[0],
     c: SHIRTS[av.shirt] || SHIRTS[0], p: PANTS[av.pants] || PANTS[0], b: '#3a2a22',
-  }, av.style, { decorate: ACC_DRAW[av.acc] || null });
+  }, av.style, { decorate: ACC_DRAW[av.acc] ? (px, d) => ACC_DRAW[av.acc](px, d, { c: SHIRTS[av.shirt] || SHIRTS[0] }) : null });
 }
 
 // Cores litúrgicas para as vestes
