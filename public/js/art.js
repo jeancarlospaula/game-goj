@@ -604,6 +604,14 @@ function drawTile(ctx, ch, tx, ty) {
     }
     case 'Q': { // lousa do quiz
       drawTile(ctx, 'W', tx, ty);
+      if (same(0, -1) || same(0, 1)) { // na parede lateral: lousa em pé, ocupando 2 tiles
+        const T = !same(0, -1), B = !same(0, 1);
+        p(2, T ? 1 : 0, 12, 16 - (T ? 1 : 0) - (B ? 1 : 0), '#6b4426');
+        p(3, T ? 2 : 0, 10, 16 - (T ? 2 : 0) - (B ? 2 : 0), '#2f5a3a');
+        if (T) { p(6, 4, 4, 1, '#f2f2e8'); p(9, 5, 1, 2, '#f2f2e8'); p(7, 7, 2, 1, '#f2f2e8'); p(7, 8, 1, 2, '#f2f2e8'); p(7, 11, 1, 1, '#f2f2e8'); }
+        else { p(5, 2, 6, 1, '#d8e0d8'); p(5, 5, 5, 1, '#d8e0d8'); p(5, 8, 6, 1, '#d8e0d8'); p(4, 13, 8, 1, '#8f5a33'); p(10, 12, 2, 1, '#f2f2e8'); }
+        break;
+      }
       const L = !same(-1, 0), R = !same(1, 0);
       p(L ? 1 : 0, 1, 16 - (L ? 1 : 0) - (R ? 1 : 0), 13, '#6b4426');
       p(L ? 2 : 0, 2, 16 - (L ? 2 : 0) - (R ? 2 : 0), 10, '#2f5a3a');

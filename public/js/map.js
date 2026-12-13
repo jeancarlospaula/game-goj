@@ -121,7 +121,7 @@ function build() {
   // fileiras de cadeiras viradas para o palco (como um cinema), com corredor no meio e nos lados
   for (let y = 32; y <= 35; y++) { rect(5, y, 7, 1, 'o'); rect(14, y, 7, 1, 'o'); }
   rect(5, 37, 16, 3, 'R');        // palco (com cortinas nas pontas)
-  rect(14, 40, 3, 1, 'Q');        // lousa do quiz (atrás do palco, como uma tela)
+  rect(22, 33, 1, 2, 'Q');        // lousa do quiz (parede lateral direita, no corredor)
   set(4, 28, 'P'); set(21, 28, 'P'); set(21, 39, 'P'); set(4, 39, 'P');
 
   // ---------- Centro de Pastoral ----------

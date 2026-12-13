@@ -225,7 +225,7 @@ O script mostra o que há no arquivo e no banco e pede confirmação antes de su
 
 ## Conversa por voz (quem senta junto)
 
-No **Salão Paroquial** é diferente: basta entrar para conversar com todos que estão lá dentro, sentados ou não. O Salão tem um palco (com a lousa do quiz atrás), fileiras de cadeiras viradas para ele e duas mesas perto da porta.
+No **Salão Paroquial** é diferente: basta entrar para conversar com todos que estão lá dentro, sentados ou não. O Salão tem um palco, a lousa do quiz na parede da direita, fileiras de cadeiras viradas para ele e duas mesas perto da porta.
 
 Quem senta no mesmo banco da praça, no mesmo sofá ou à mesma mesa (cadeiras encostadas na mesa) vê o botão
 **🎙️ Conversar por voz**. Cada pessoa escolhe se entra; dá para silenciar ou sair, e ao levantar a conversa fecha
