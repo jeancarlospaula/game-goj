@@ -168,7 +168,7 @@ function findUserByName(name) {
 
 function sanitizeAvatar(a = {}, u) {
   const pick = (v, max) => (Number.isInteger(v) && v >= 0 && v < max ? v : 0);
-  const av = { skin: pick(a.skin, 6), hair: pick(a.hair, 8), style: pick(a.style, 3), shirt: pick(a.shirt, 10), pants: pick(a.pants, 5) };
+  const av = { skin: pick(a.skin, 6), hair: pick(a.hair, 8), style: pick(a.style, 4), shirt: pick(a.shirt, 10), pants: pick(a.pants, 5) };
   if (u?.avatar?.acc && u.itens?.includes(u.avatar.acc)) av.acc = u.avatar.acc;
   return av;
 }

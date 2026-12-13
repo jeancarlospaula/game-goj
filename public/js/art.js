@@ -6,7 +6,7 @@ export { cabineDeBaixo } from './city.js';
 // ------------------------------------------------------------------ paletas de avatar
 export const SKINS = ['#f6d3b3', '#e8b48f', '#c98e62', '#a8693f', '#7d4a2a', '#5a3420'];
 export const HAIRS = ['#2b1d14', '#4a2e1a', '#7a4a24', '#b07a3a', '#e3c46b', '#a0462a', '#9a9a9a', '#f2f2f2'];
-export const HAIR_STYLES = ['Curto', 'Longo', 'Coque'];
+export const HAIR_STYLES = ['Curto', 'Longo', 'Coque', 'Careca'];
 export const SHIRTS = ['#d64545', '#3f7fd6', '#3fae5a', '#e0a32e', '#8a4fd6', '#f2f2f2', '#2e2e3a', '#e06aa0', '#2aa3a3', '#9c6b3f'];
 export const PANTS = ['#2d3b5c', '#3b3b3b', '#6b4a2e', '#4d6b3a', '#7a7a8a'];
 
@@ -84,6 +84,9 @@ function applyStyle(rows, dir, style) {
       r[0] = '......kkkk......'.split('');
       r[1] = '.....kkhhkk.....'.split('');
     }
+  } else if (style === 3) { // careca: a cabeça fica da cor da pele, com um brilho no alto
+    for (let y = 0; y <= 7; y++) for (let x = 0; x < 16; x++) if (r[y][x] === 'h') r[y][x] = 's';
+    if (dir === 'side') r[2][6] = 'l'; else { r[2][6] = 'l'; r[2][7] = 'l'; }
   }
   return r;
 }
@@ -137,6 +140,8 @@ function buildSheet(key, colors, style, { robe = false, decorate = null } = {}) 
   return cv;
 }
 
+// mistura a cor com branco (k de 0 a 1)
+const clarear = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, '0')).join('');
 // luminosidade (0 escuro, 1 claro) de uma cor #rrggbb
 const luz = hex => { const n = parseInt(String(hex).slice(1, 7), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
 
@@ -182,7 +187,7 @@ export function charSheet(av) {
   const key = `${av.skin}-${av.hair}-${av.style}-${av.shirt}-${av.pants}-${av.acc || ''}`;
   return buildSheet(key, {
     k: OUTLINE, e: OUTLINE, s: SKINS[av.skin] || SKINS[0], h: HAIRS[av.hair] || HAIRS[0],
-    c: SHIRTS[av.shirt] || SHIRTS[0], p: PANTS[av.pants] || PANTS[0], b: '#3a2a22',
+    c: SHIRTS[av.shirt] || SHIRTS[0], p: PANTS[av.pants] || PANTS[0], b: '#3a2a22', l: clarear(SKINS[av.skin] || SKINS[0], 0.35),
   }, av.style, { decorate: ACC_DRAW[av.acc] ? (px, d) => ACC_DRAW[av.acc](px, d, { c: SHIRTS[av.shirt] || SHIRTS[0] }) : null });
 }
 
