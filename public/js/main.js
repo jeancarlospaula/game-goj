@@ -10,7 +10,7 @@ import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
 import { renderInterior } from './art.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
-import { iniciarMusica } from './musica.js';
+import { iniciarMusica, musicaDoLugar } from './musica.js';
 
 const { $, h } = UI;
 const STEP_MS = 170;
@@ -40,7 +40,7 @@ function cenaDe(id) {
   const velas = [];
   pl.grid.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'k') velas.push([x, y]); }));
   const cena = {
-    id, lotId, chave: pl.chave, w: pl.w, h: pl.h, tile: pl.tile, walk: pl.walk, seat: pl.seat, seatFacing: pl.seatFacing, area: () => id,
+    id, lotId, type: b.type, chave: pl.chave, w: pl.w, h: pl.h, tile: pl.tile, walk: pl.walk, seat: pl.seat, seatFacing: pl.seatFacing, area: () => id,
     entrada: pl.entrada, canvas: renderInterior(pl), velas, nome: def.pessoal ? `Casa de ${b.ownerName}` : def.nome,
   };
   cenasInteriores.set(id, cena);
@@ -932,6 +932,8 @@ function draw(now) {
     camY = Math.max(0, Math.min(H * TILE - viewH, 6 * TILE));
   } else {
     zoomDoPasseio();
+    // música sacra dentro da Matriz, da Capela de Adoração e do Santuário
+    musicaDoLugar((C === CIDADE ? areaAt(local.x, local.y).id === 'igreja' : ['capela', 'santuario'].includes(C.type)) ? 'igreja' : 'bairro');
     const tx = (local.rx + 0.5) * TILE - viewW / 2, ty = (local.ry + 0.5) * TILE - viewH / 2;
     const cw = C.w * TILE, ch = C.h * TILE;
     camX = Math.max(0, Math.min(cw - viewW, tx));
