@@ -917,7 +917,38 @@ export function openLote(app, lotId) {
       const mutirao = !d.pessoal && pessoas >= MUTIRAO_MIN;
       const max = Math.min(bricks, limiteDono, mutirao ? Math.ceil(falta / 2) : falta);
       const doar = n => app.send({ t: 'contribute', lotId, amount: n });
-      const opcoes = [5, 10, 25].filter(n => n < max);
+      // escolher quantos tijolos: campo com − e +, atalhos e o botão que mostra o total
+      const escolha = (() => {
+        if (max <= 0) return null;
+        const verbo = n => (souDono ? `Colocar ${n} ${n === 1 ? 'tijolo' : 'tijolos'}` : `Doar ${n} ${n === 1 ? 'tijolo' : 'tijolos'}`);
+        const inp = h('input', { type: 'number', min: 1, max, step: 1, value: Math.min(10, max), inputmode: 'numeric', class: 'qtd-tijolos', 'aria-label': 'Quantidade de tijolos' });
+        const erro = h('p', { class: 'erro-campo' });
+        const extra = h('p', { class: 'muted small' });
+        const enviar = h('button', { class: 'primary' });
+        const valor = () => Number(inp.value);
+        const valido = () => Number.isInteger(valor()) && valor() >= 1 && valor() <= max;
+        const atualizar = () => {
+          erro.textContent = '';
+          enviar.textContent = valido() ? verbo(valor()) : (souDono ? 'Colocar tijolos' : 'Doar tijolos');
+          extra.textContent = mutirao && valido() ? `🤝 No mutirão, ${valor()} ${valor() === 1 ? 'tijolo vale' : 'tijolos valem'} ${valor() * 2} na obra.` : '';
+        };
+        const definir = n => { inp.value = Math.max(1, Math.min(max, n)); atualizar(); };
+        inp.oninput = atualizar;
+        inp.onkeydown = e => { if (e.key === 'Enter') enviar.click(); };
+        enviar.onclick = () => {
+          if (!valido()) { erro.textContent = `Escolha um número de 1 a ${max}.`; inp.focus(); return; }
+          enviar.disabled = true; doar(valor());
+        };
+        atualizar();
+        const atalhos = [5, 10, 25].filter(n => n < max);
+        return h('div', { class: 'escolha-tijolos' },
+          h('div', { class: 'qtd-linha' },
+            h('button', { class: 'mini', 'aria-label': 'Menos um', onclick: () => definir((valor() || 1) - 1) }, '−'), inp,
+            h('button', { class: 'mini', 'aria-label': 'Mais um', onclick: () => definir((valor() || 0) + 1) }, '+'),
+            ...atalhos.map(n => h('button', { class: 'mini', onclick: () => definir(n) }, String(n))),
+            h('button', { class: 'mini', onclick: () => definir(max) }, `Tudo (${max})`)),
+          erro, extra, h('div', { class: 'actions left' }, enviar));
+      })();
       body = h('div', {},
         h('p', { class: 'muted' }, d.desc),
         h('div', { class: 'obra-bar' }, h('div', { style: `width:${pct}%` }), h('span', {}, `${b.progress} / ${b.cost} 🧱`)),
@@ -927,8 +958,7 @@ export function openLote(app, lotId) {
         h('p', { class: 'small' }, `Você tem ${bricks} 🧱.`),
         max > 0
           // na própria casa, o dono "coloca" tijolos; na obra dos outros, "doa"
-          ? h('div', { class: 'actions left' }, opcoes.map(n => h('button', { onclick: () => doar(n) }, souDono ? `Colocar ${n} tijolos` : `Doar ${n}`)),
-            h('button', { class: 'primary', onclick: () => doar(max) }, souDono ? `Colocar ${max} tijolos` : `Doar ${max}`))
+          ? escolha
           : h('p', { class: 'note' }, bricks <= 0 ? 'Você está sem tijolos. Cumpra as missões, vá à missa, reze pelas intenções e lembre os irmãos para ganhar mais!' : 'Você já fez a sua parte nesta casa. Agora é a vez dos irmãos!'),
         h('h3', {}, 'Quem está ajudando'), lista,
         (b.startedBy === app.me.id || me.isAdmin)
