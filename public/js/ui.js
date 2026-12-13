@@ -194,7 +194,7 @@ export function renderHud(app) {
       missao(me.quiz != null, 'Quiz das leituras', me.quiz != null ? ` · ${me.quiz}/5` : (s.quizObrigatorio ? ' · lousa do Salão' : ' · opcional'), 'quiz'),
       tl.novena ? missao(me.novena, `Novena de Natal (${tl.novena}º dia)`, ' · presépio, extra', 'novena') : '',
       tl.viaSacra ? missao(me.viaSacra, 'Via Sacra', ' · igreja, extra', 'viaSacra') : ''),
-    h('div', { class: 'bricks', title: 'Seus tijolos: use-os para construir o bairro' }, `🧱 ${me.bricks ?? 0} tijolos`),
+    h('button', { class: 'bricks', title: 'Como ganhar tijolos', onclick: e => { e.stopPropagation(); openTijolos(app); } }, `🧱 ${me.bricks ?? 0} tijolos`, h('small', {}, ' · como ganhar?')),
     h('div', { class: 'group-bar', title: 'Pessoas que completaram as missões' },
       h('div', { class: 'bar' }, h('div', { class: 'fill', style: `width:${pct}%` })),
       h('span', {}, `Grupo: ${done} de ${obrig.length}`)),
@@ -525,7 +525,7 @@ export function openQuadro(app) {
   const metaPct = Math.min(100, Math.round((meta.progresso / meta.alvo) * 100));
   const hist = h('div', { class: 'history' }, s.history.length
     ? s.history.map((d, i) => h('span', { class: 'hday', title: `Fase ${i + 1 + Math.max(0, s.completedCount - s.history.length)} · ${formatDate(d)}` }, '🌸'))
-    : h('span', { class: 'muted' }, 'Nenhuma fase concluída ainda. A primeira está esperando por vocês!'));
+    : h('span', { class: 'muted' }, 'Ainda nenhum. Basta um dia em que ninguém falte!'));
 
   const padroeiro = meIsAdmin ? (() => {
     const nome = h('input', { placeholder: 'Padroeiro(a) da paróquia', value: s.padroeiro?.nome || '' });
@@ -563,9 +563,47 @@ export function openQuadro(app) {
       h('button', { onclick: () => partilharResumo(app) }, '📣 Compartilhar o resumo da semana'),
       h('button', { onclick: () => app.openPanel('perfil', 'convidar') }, '✉️ Convidar alguém')),
     padroeiro,
-    h('h3', {}, `Jardim da Matriz · ${s.completedCount} ${s.completedCount === 1 ? 'fase concluída' : 'fases concluídas'}`),
+    h('h3', {}, `🌸 Dias em que todos rezaram: ${s.completedCount}`),
+    h('p', { class: 'muted small' }, 'Cada dia em que todos os irmãos cumprem as missões é uma fase concluída: ganha uma flor aqui e nascem flores no jardim da Igreja Matriz. As fases também liberam novos terrenos no Bairro.'),
     hist);
   openModal('Quadro das Fases', body, { wide: true });
+}
+
+// ------------------------------------------------------------------ Como ganhar tijolos
+// Todas as formas de ganhar tijolos (os números vêm de RECOMPENSAS, os mesmos que o servidor usa)
+function listaTijolos() {
+  const R = RECOMPENSAS, [[d2, m2], [d1, m1]] = R.sequencia;
+  const item = (emoji, txt, valor) => h('li', {}, h('span', { class: 'tj-e' }, emoji), h('span', { class: 'tj-t' }, txt), h('b', { class: 'tj-v' }, valor));
+  const grupo = (titulo, ...itens) => [h('h4', { class: 'tj-g' }, titulo), h('ul', { class: 'tijolos' }, ...itens)];
+  return h('div', {},
+    ...grupo('🙏 Todo dia',
+      item('📜', 'Lectio Divina (no ambão da Matriz)', `+${R.lectio}`),
+      item('📿', 'Santo Terço (no Centro de Pastoral)', `+${R.terco}`),
+      item('✏️', `Quiz das leituras, acertando ${R.quizMinAcertos} ou mais (lousa do Salão)`, `+${R.quiz}`),
+      item('✝️', 'Confessionário: exame de consciência e ato de contrição (1 vez por dia)', `+${R.confissao}`)),
+    ...grupo('🤝 Em comunidade (é onde se ganha mais)',
+      item('🌸', `Fase concluída (todos cumpriram): +${R.faseMembro} por irmão que cumpriu · ${d1} dias seguidos ×${String(m1).replace('.', ',')} · ${d2} dias ×${m2} · festa do padroeiro ×${R.festa}`, `+${R.faseMembro} × irmãos`),
+      item('💛', `Lembrar um irmão no Quadro das Fases, se ele cumprir as missões no dia (até ${R.lembretesPorDia} por dia)`, `+${R.lembrete}`),
+      item('🙏', `Rezar por uma intenção de outra pessoa no Livro de Intenções (até ${R.intencoesPorDia} por dia)`, `+${R.intencao}`),
+      item('✉️', `Convidar alguém: quando a pessoa completar ${R.conviteDias} dias de missão, vocês dois ganham`, `+${R.convite}`),
+      item('🎂', 'No seu aniversário, cada parabéns dos irmãos (até 10)', `+${R.parabens}`),
+      item('🏆', 'Meta do mês cumprida pelo grupo, para cada um', `+${R.metaMes}`)),
+    ...grupo('⛪ Missa (das 6h às 22h, a cada 2 horas)',
+      item('⛪', 'Participar da missa inteira respondendo às aclamações (1 vez por dia; no domingo vale o dobro)', `+${R.missa}`),
+      item('👥', `Cada irmão na mesma missa (até ${R.missaComunidadeMax})`, '+1'),
+      item('🕊️', 'Comunhão espiritual durante a missa', `+${R.missaComunhao}`)),
+    ...grupo('📅 Tempos litúrgicos',
+      item('⭐', 'Novena de Natal no presépio (15 a 23/12)', `+${R.novena}`),
+      item('✝️', 'Via Sacra na igreja (sextas da Quaresma)', `+${R.viaSacra}`)),
+    ...grupo('🎣 Lago (quando o bairro tiver um)',
+      item('🐟', 'Peixe dourado, que é raro', `+${R.peixeDourado}`),
+      item('🎣', `Pesca milagrosa: o grupo chega a ${R.pescaMilagrosa} peixes no mês, para cada um`, `+${R.pescaMilagrosaPremio}`)));
+}
+export function openTijolos(app) {
+  const me = app.state?.members.find(m => m.id === app.me?.id);
+  openModal('🧱 Como ganhar tijolos', h('div', { class: 'tijolos-painel' },
+    h('p', {}, 'Você tem ', h('b', {}, `${me?.bricks ?? 0} 🧱`), '. Com os tijolos o grupo constrói a cidade no Bairro da Paróquia: casas, padaria, roda gigante, lago… Sozinho se ganha pouco, em comunidade se ganha muito!'),
+    listaTijolos()), { wide: true });
 }
 
 // "visto hoje às 14:32", "ontem às 9:10", "12/12 às 20:05"
@@ -757,12 +795,8 @@ export function openHelp() {
       h('li', {}, h('b', {}, 'Quiz das leituras: '), 'na lousa do Salão Paroquial (faça depois da Lectio!).')),
     h('p', {}, 'Cada dia é uma fase. Quando todos os membros ativos cumprem as missões, a fase é concluída. Se alguém estiver doente ou viajando, pode tirar um dia de descanso (2 por mês).'),
     h('h3', {}, '🧱 Tijolos: sozinho se ganha pouco, em comunidade se ganha muito'),
-    h('ul', {},
-      h('li', {}, `Lectio +${RECOMPENSAS.lectio}, Terço +${RECOMPENSAS.terco}, Quiz +${RECOMPENSAS.quiz} (com ${RECOMPENSAS.quizMinAcertos}+ acertos).`),
-      h('li', {}, `Fase concluída: +${RECOMPENSAS.faseMembro} por irmão que cumpriu, para cada um. Dias seguidos multiplicam o bônus (×1,5 e ×2).`),
-      h('li', {}, `Missa: +${RECOMPENSAS.missa} (dobro no domingo), +1 por irmão na mesma missa e +${RECOMPENSAS.missaComunhao} pela comunhão espiritual. É preciso ficar até o fim e responder às aclamações.`),
-      h('li', {}, `💛 Lembrar um irmão (+${RECOMPENSAS.lembrete} se ele cumprir), 🙏 rezar pelas intenções do Livro (+${RECOMPENSAS.intencao}), ✉️ convidar alguém (+${RECOMPENSAS.convite} para os dois quando ele completar ${RECOMPENSAS.conviteDias} dias).`),
-      h('li', {}, `Meta do mês cumprida: +${RECOMPENSAS.metaMes} para todos.`)),
+    h('p', { class: 'muted small' }, 'Toque no contador de tijolos (no painel das missões) para ver esta lista a qualquer hora.'),
+    listaTijolos(),
     h('h3', {}, '🏗️ Construir a cidade'),
     h('p', {}, `No Bairro da Paróquia, escolha um lote e comece uma obra. A sua casa: você paga no máximo metade, o resto vem dos irmãos. Obras comunitárias com ${MUTIRAO_MIN}+ pessoas viram mutirão (cada tijolo vale 2). Quando as ruas de cima estiverem quase cheias, a cidade cresce para o sul.`),
     h('h3', {}, '⛪ Missa e tempos litúrgicos'),
@@ -982,7 +1016,7 @@ export function openLote(app, lotId) {
         max > 0
           // na própria casa, o dono "coloca" tijolos; na obra dos outros, "doa"
           ? escolha
-          : h('p', { class: 'note' }, bricks <= 0 ? 'Você está sem tijolos. Cumpra as missões, vá à missa, reze pelas intenções e lembre os irmãos para ganhar mais!' : 'Você já fez a sua parte nesta casa. Agora é a vez dos irmãos!'),
+          : h('p', { class: 'note' }, bricks <= 0 ? 'Você está sem tijolos. ' : 'Você já fez a sua parte nesta casa. Agora é a vez dos irmãos! ', h('button', { class: 'link', onclick: () => openTijolos(app) }, 'Como ganhar tijolos')),
         h('h3', {}, 'Quem está ajudando'), lista,
         (b.startedBy === app.me.id || me.isAdmin)
           ? h('p', { class: 'center' }, h('button', { class: 'link', onclick: () => { if (confirm('Cancelar esta obra? Os tijolos doados voltam para quem doou.')) app.send({ t: 'cancelBuild', lotId }); } }, 'Cancelar obra'))

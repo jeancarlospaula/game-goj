@@ -352,7 +352,15 @@ button.mini.danger { color: var(--red); }
 kbd { background: #fff; border: 2px solid var(--wood2); border-bottom-width: 3px; border-radius: 4px; padding: 0 5px; font-size: 12px; }
 
 /* ---------- tijolos, quiz e obras ---------- */
-#hud .bricks { font-weight: 800; color: #9a4a2a; margin: 2px 0 6px; font-size: 14px; }
+#hud .bricks { display: block; font: inherit; font-weight: 800; color: #9a4a2a; margin: 2px 0 6px; font-size: 14px; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+#hud .bricks small { font-size: 11px; font-weight: 700; color: var(--sky, #3f6fb5); text-decoration: underline; }
+/* como ganhar tijolos */
+.tj-g { margin: 12px 0 4px; font-size: 14px; color: var(--wood); }
+ul.tijolos { list-style: none; padding: 0; margin: 0; }
+ul.tijolos li { display: flex; align-items: flex-start; gap: 8px; padding: 5px 2px; border-bottom: 1px dashed #e3d6b8; font-size: 13px; line-height: 1.35; }
+ul.tijolos .tj-e { flex: none; width: 20px; text-align: center; }
+ul.tijolos .tj-t { flex: 1; }
+ul.tijolos .tj-v { flex: none; color: #9a4a2a; white-space: nowrap; }
 .quiz-top { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-weight: 700; font-size: 13px; }
 .quiz-dots { display: flex; gap: 5px; }
 .quiz-dots i { width: 12px; height: 12px; border-radius: 50%; background: #e3d6b8; border: 2px solid var(--wood2); }
