@@ -411,7 +411,8 @@ small.titulo { color: var(--muted); font-size: 11px; }
   #resposta { bottom: 160px; font-size: 13px; }
   #hud .phase-done { font-size: 12px; }
   #chat { width: auto; right: auto; padding: 0; background: none; border: 0; }
-  #chat.open { right: 10px; bottom: 60px; background: rgba(30,20,12,.8); padding: 6px; border: 3px solid var(--wood); }
+  #chat.open { right: 10px; bottom: 60px; background: rgba(30,20,12,.92); padding: 6px; border: 3px solid var(--wood); z-index: 19; } /* chat aberto fica por cima do aviso da missa */
+  #ui:has(#chat.open) ~ #missa-banner { display: none; } /* e o aviso some enquanto o chat está aberto */
   #chat:not(.open) #chatlog, #chat:not(.open) #chatform { display: none; }
   #chattoggle { display: block; background: var(--paper2); border: 3px solid var(--wood); border-radius: 6px; width: 44px; height: 40px; font-size: 18px; }
   #chat.open #chattoggle { position: absolute; top: -46px; left: 0; }
