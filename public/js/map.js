@@ -42,6 +42,10 @@ export function lotAt(x, y) {
 
 export const SPAWN = { x: 29, y: 22 };
 
+// Rio: linha de cima da água em cada coluna (41 ou 42) e as pontes [x inicial, x final]
+export const RIO_TOPO = x => (x <= 6 || (x >= 34 && x <= 42) || x >= 53 ? 41 : 42); // curvas suaves, pontes nos trechos retos
+export const PONTES = [[28, 31], [12, 13]];
+
 // Legenda
 //  .  grama            ,  caminho de pedra    v  canteiro de flores
 //  t  árvore           n  banco da praça
@@ -54,7 +58,8 @@ export const SPAWN = { x: 29, y: 22 };
 //  B  quadro das fases M  mural da Palavra
 //  q  piso da pastoral N  imagem de Nossa Senhora  b  estante  s  sofá  r  tapete
 //  Q  lousa do quiz    d  lote do bairro (cercado)  l  poste de luz  F  confessionário (na parede)  R  palco do salão
-export const SOLID = new Set('twWGXpALSkCUPTKBMNbsnQdlIVF'.split(''));
+//  Y  água do rio       J  ponte de madeira
+export const SOLID = new Set('twWGXpALSkCUPTKBMNbsnQdlIVFY'.split(''));
 
 export const INTERACT = {
   L: { id: 'lectio',   label: 'Fazer a Lectio Divina' },
@@ -163,6 +168,14 @@ function build() {
     [39, 52], [21, 60], [51, 68],                    // nas calçadas das ruas
     ...LOT_ROWS.slice(4).map((r, i) => [i % 2 ? 31 : 25, r.y + 3]), // nas fileiras novas
   ]) if (tileAt0(x, y) === '.' && tileAt0(x + 1, y) === '.') { set(x, y, 'n'); set(x + 1, y, 'n'); }
+
+  // ---------- Rio entre a paróquia e o bairro, com pontes ----------
+  // corre de um lado ao outro um pouco ondulado (3 tiles de largura); as pontes deixam passar
+  for (let x = 1; x < W - 1; x++) {
+    const topo = RIO_TOPO(x);
+    for (let y = topo; y < topo + 3; y++) set(x, y, 'Y');
+  }
+  for (const [x0, x1] of PONTES) for (let x = x0; x <= x1; x++) for (let y = 40; y <= 45; y++) if (tileAt0(x, y) === 'Y') set(x, y, 'J');
 
   // ---------- Postes de luz (acendem à noite) ----------
   for (const [x, y] of [[6, 22], [22, 22], [36, 22], [52, 22], [24, 26], [34, 26],

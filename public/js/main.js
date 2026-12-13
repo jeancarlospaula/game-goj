@@ -589,6 +589,7 @@ const COR_MINI = {
   f: '#efe7d6', m: '#f4f1ea', e: '#d6cdb9', c: '#b8322e', p: '#8a5a36', A: '#f4f1ea', L: '#c9a46a', S: '#e0b84a', k: '#efe7d6', C: '#8a5a36',
   U: '#9fc7e0', P: '#5f9e45', h: '#c9955e', T: '#a8784e', o: '#a8784e', K: '#a8784e', B: '#7a5236', M: '#7a5236', q: '#cfe3ef', N: '#9fc7e0',
   b: '#7a5236', s: '#b85c5c', r: '#b8322e', Q: '#2e4a3a', d: '#7d6a4f', l: '#cbbd99', I: '#c9a46a', V: '#efe7d6', Z: '#efe7d6', F: '#6d3f8f', R: '#8a5530',
+  Y: '#3d8fd1', J: '#a8784e',
 };
 const mini = { el: $('#minimapa'), cv: $('#minimapa-cv'), base: null, px: 2, y0: 0, linhas: 0, ultimo: 0 };
 let miniAberto = localStorage.getItem('minimapa') ? localStorage.getItem('minimapa') === '1' : innerWidth > 700;
@@ -823,7 +824,8 @@ canvas.addEventListener('pointerdown', e => {
     if (best) { path = best; pendingInteract = { sit: [tx, ty] }; }
     return;
   }
-  const alvo = C === CIDADE ? INTERACT[c] : INTERACT_INTERIOR[c] && { ...INTERACT_INTERIOR[c], arg: C.lotId };
+  let alvo = C === CIDADE ? INTERACT[c] : INTERACT_INTERIOR[c] && { ...INTERACT_INTERIOR[c], arg: C.lotId };
+  if (alvo?.id === 'presepio' && !app.state?.presepio) alvo = null; // fora da Novena e do Natal não há presépio na praça
   if (alvo) {
     andarAteObjeto(tx, ty, alvo);
     return;
@@ -1238,6 +1240,9 @@ function draw(now) {
 
   } // fim do que só existe na cidade
 
+  // Água do rio correndo: reflexos que descem a correnteza (só os tiles visíveis)
+  if (C === CIDADE) desenharCorrenteza(now);
+
   // Marca do clique
   if (clickMark && now - clickMark.t < 500) {
     const k = (now - clickMark.t) / 500;
@@ -1326,6 +1331,25 @@ function draw(now) {
       ctx.restore();
     }
     confetti = confetti.filter(c => c.y < H2 + 20);
+  }
+}
+
+function desenharCorrenteza(now) {
+  const x0 = Math.max(0, Math.floor(camX / TILE)), x1 = Math.min(W - 1, Math.ceil((camX + viewW) / TILE));
+  const y0 = Math.max(0, Math.floor(camY / TILE)), y1 = Math.min(H - 1, Math.ceil((camY + viewH) / TILE));
+  const t = now / 1000;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (tileAt(x, y) !== 'Y') continue;
+    const ox = x * TILE, oy = y * TILE;
+    const cima = tileAt(x, y - 1) !== 'Y' && tileAt(x, y - 1) !== 'J', baixo = tileAt(x, y + 1) !== 'Y' && tileAt(x, y + 1) !== 'J';
+    for (let i = 0; i < 3; i++) {
+      const fy = 4 + ((i * 5 + y * 3) % 9);                       // linha do reflexo dentro do tile
+      if ((cima && fy < 4) || (baixo && fy > 11)) continue;
+      const px = Math.floor((t * 8 + i * 5.3 + x * 7 + y * 3) % TILE); // corre para a direita
+      const brilho = 0.35 + 0.3 * Math.sin(t * 2 + i + x);
+      ctx.fillStyle = `rgba(200,235,255,${brilho})`;
+      ctx.fillRect(ox + px, oy + fy, Math.min(4, TILE - px), 1);
+    }
   }
 }
 
@@ -1589,7 +1613,7 @@ function celebrate(info) {
 // ------------------------------------------------------------------ tempo litúrgico do dia
 // Enfeites de Natal: luzinhas na igreja, no salão e no centro de pastoral, nas ruas do bairro já abertas e a árvore da praça
 const LUZES_NATAL = [[17, 42, 20], [3, 23, 27], [37, 57, 27]];
-const ARVORE_NATAL = { x: 32, y: 44 };
+const ARVORE_NATAL = { x: 25, y: 33 };
 function ruasComLuzes() {
   const fases = app.state?.completedCount ?? 0;
   const ruas = [...new Set(LOTS.filter(l => CIDADE_COMPLETA || lotLiberado(l, fases, predios()).ok).map(l => l.y + 4))];

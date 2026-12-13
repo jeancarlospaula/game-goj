@@ -258,6 +258,26 @@ function drawTile(ctx, ch, tx, ty) {
       }
       break;
     }
+    case 'Y': { // água do rio: margem de terra e grama onde encosta na terra firme
+      const agua = (dx, dy) => 'YJ'.includes(M.tile(tx + dx, ty + dy));
+      p(0, 0, 16, 16, '#3d8fd1');
+      p(0, 4, 16, 8, '#4a9ddc');
+      for (let i = 0; i < 3; i++) { const x = Math.floor(r(i) * 12), y = 3 + Math.floor(r(i + 5) * 10); p(x, y, 4, 1, '#8cc8f0'); }
+      if (!agua(0, -1)) { p(0, 0, 16, 3, '#8a6a42'); p(0, 0, 16, 1, '#5b9e48'); p(0, 3, 16, 1, '#2f78b8'); }
+      if (!agua(0, 1)) { p(0, 13, 16, 3, '#8a6a42'); p(0, 15, 16, 1, '#5b9e48'); p(0, 12, 16, 1, '#2f78b8'); }
+      if (!agua(-1, 0) && M.tile(tx - 1, ty) !== 't') p(0, 0, 2, 16, '#8a6a42');
+      if (!agua(1, 0) && M.tile(tx + 1, ty) !== 't') p(14, 0, 2, 16, '#8a6a42');
+      if (r(30) > 0.85) { p(3, 6, 4, 3, '#3f8a3a'); p(4, 6, 1, 1, '#f4a3c0'); } // vitória-régia
+      break;
+    }
+    case 'J': { // ponte de madeira: tábuas atravessadas e corrimão nas bordas
+      p(0, 0, 16, 16, '#3d8fd1');
+      for (let y = 0; y < 16; y += 4) { p(0, y, 16, 3, '#a8784e'); p(0, y + 3, 16, 1, '#6b432a'); p(2 + Math.floor(r(y) * 10), y + 1, 2, 1, '#c49668'); }
+      const ponte = dx => M.tile(tx + dx, ty) === 'J';
+      if (!ponte(-1)) { p(0, 0, 3, 16, '#7a5236'); p(0, 0, 1, 16, '#4e3220'); if (ty % 2 === 0) p(0, 1, 3, 3, '#5a3a24'); }
+      if (!ponte(1)) { p(13, 0, 3, 16, '#7a5236'); p(15, 0, 1, 16, '#4e3220'); if (ty % 2 === 0) p(13, 1, 3, 3, '#5a3a24'); }
+      break;
+    }
     case ',': {
       p(0, 0, 16, 16, '#c7b088');
       for (let i = 0; i < 4; i++) {
@@ -1004,11 +1024,14 @@ export function drawPresepio(ctx, tx, ty, info, now) {
   const x = tx * TILE - 24, y = ty * TILE - 20;
   const P = (px, py, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + px, y + py, w, h); };
   const n = info.pecas;
-  // 1 estábulo
-  if (n >= 1) {
-    P(4, 10, 56, 26, '#8a5a32'); P(6, 12, 52, 24, '#5e3a1e');
-    for (let i = 0; i < 30; i++) P(2 + i * 2, 6 + Math.abs(15 - i) / 3, 2, 6, i % 2 ? '#c9a46a' : '#b08a52');
-    P(8, 30, 48, 6, '#c9a46a');
+  // o estábulo fica montado desde o começo do Advento; as figuras chegam com a novena
+  P(4, 10, 56, 26, '#8a5a32'); P(6, 12, 52, 24, '#5e3a1e');
+  for (let i = 0; i < 30; i++) P(2 + i * 2, 6 + Math.abs(15 - i) / 3, 2, 6, i % 2 ? '#c9a46a' : '#b08a52');
+  P(8, 30, 48, 6, '#c9a46a');
+  if (n >= 1) { // lanterna acesa (1ª peça da novena)
+    const g = 0.5 + Math.sin(now / 400) * 0.15;
+    ctx.fillStyle = `rgba(255,214,120,${g * 0.5})`; ctx.beginPath(); ctx.arc(x + 50, y + 18, 7, 0, Math.PI * 2); ctx.fill();
+    P(50, 12, 1, 3, '#3a2416'); P(48, 15, 5, 6, '#3a2416'); P(49, 16, 3, 4, '#ffd34d');
   }
   const pessoa = (px, py, manto, rosto = '#f2d3b5', cabelo = '#4a2e1a') => { P(px, py, 6, 3, cabelo); P(px + 1, py + 1, 4, 3, rosto); P(px, py + 4, 6, 8, manto); };
   if (n >= 2) { P(10, 22, 10, 6, '#7a5a3a'); P(8, 21, 4, 4, '#7a5a3a'); P(9, 22, 1, 1, '#2a1e1a'); P(11, 28, 2, 3, '#5a3a20'); P(17, 28, 2, 3, '#5a3a20'); }        // boi

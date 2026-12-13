@@ -80,7 +80,7 @@ export { iso as dataIso, addDias, deIso };
 
 // ------------------------------------------------------------------ Novena de Natal
 export const NOVENA_INICIO = 15; // 1º dia da novena (dezembro); termina 8 dias depois, no dia 23
-export const PECAS_PRESEPIO = ['Estábulo', 'Boi', 'Burrinho', 'Ovelhas', 'Pastores', 'Anjo', 'São José', 'Nossa Senhora', 'Estrela'];
+export const PECAS_PRESEPIO = ['Lanterna do estábulo', 'Boi', 'Burrinho', 'Ovelhas', 'Pastores', 'Anjo', 'São José', 'Nossa Senhora', 'Estrela'];
 
 export const NOVENA = [
   { titulo: 'A esperança do povo de Deus', ref: 'Is 9,1-6', texto: 'O povo que andava nas trevas viu uma grande luz. Durante séculos, Israel esperou o Salvador prometido. Também nós esperamos: o que o meu coração espera de Deus neste Natal?' },

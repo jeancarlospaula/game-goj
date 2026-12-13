@@ -6,7 +6,7 @@ import { lotById, lotLiberado } from './map.js';
 import { MOVEIS_CASA } from './interiores.js';
 import { podeOferecer, abrirInstalar } from './instalar.js';
 import { estadoPush, ativarPush, desativarPush } from './notificacoes.js';
-import { tempoLiturgico, NOVENA, ORACAO_NOVENA, PECAS_PRESEPIO, ESTACOES, MEDITACAO_ESTACAO, ORACAO_ESTACAO } from './calendario.js';
+import { tempoLiturgico, NOVENA, NOVENA_INICIO, ORACAO_NOVENA, PECAS_PRESEPIO, ESTACOES, MEDITACAO_ESTACAO, ORACAO_ESTACAO } from './calendario.js';
 
 export const $ = sel => document.querySelector(sel);
 
@@ -1101,6 +1101,16 @@ export function openPresepio(app) {
       h('blockquote', {}, ORACAO_NOVENA),
       h('p', { class: 'muted small center' }, `Presépio: ${pr?.pecas || 0} de 9 peças. Hoje ${pr?.hoje ?? 0} de ${pr?.precisa ?? 1} irmãos necessários rezaram — quando metade do grupo reza, chega a peça de hoje: ${PECAS_PRESEPIO[tl.novena - 1]}. Rezar a novena: +${RECOMPENSAS.novena} 🧱.`),
       h('div', { class: 'actions' }, me.novena ? h('p', { class: 'ok' }, '✔ Você já rezou a novena hoje.') : amem)), { onClose: () => clearInterval(timer) });
+    return;
+  }
+  if (pr?.antesDaNovena) { // Advento, antes da novena: o estábulo espera
+    openModal('Presépio', h('div', { class: 'sacrario' },
+      h('div', { class: 'big-emoji' }, '🕯️'),
+      h('h3', { class: 'center' }, 'O presépio espera o Menino Jesus'),
+      h('blockquote', {}, '“Preparai o caminho do Senhor, endireitai suas veredas.” (Mc 1,3)'),
+      h('p', { class: 'center' }, `De ${NOVENA_INICIO} a 23 de dezembro rezamos aqui a Novena de Natal. A cada dia em que metade do grupo reza, chega uma peça do presépio: ${PECAS_PRESEPIO.join(', ').toLowerCase()}. Rezar a novena vale +${RECOMPENSAS.novena} 🧱.`),
+      h('p', { class: 'guide center' }, 'Faça um momento de silêncio e prepare o seu coração para o Natal.'),
+      h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: closeModal }, 'Amém'))));
     return;
   }
   openModal('Presépio', h('div', { class: 'sacrario' },
