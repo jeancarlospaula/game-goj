@@ -73,6 +73,12 @@ button { font: inherit; cursor: pointer; }
 .quadro .premio { font-weight: 700; color: #9a4a2a; }
 .como-funciona ul { margin: 6px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.5; }
 
+/* ---------- confessionário ---------- */
+.confissao .aviso-confissao { background: #f3ecfa; border: 2px solid #9b7bc0; color: #4a2d6b; border-radius: 6px; padding: 8px 10px; font-size: 13px; }
+.confissao .exame { margin: 6px 0; } .confissao .exame ul { margin: 4px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.confissao .anotacao { width: 100%; box-sizing: border-box; border: 2px solid var(--wood2); border-radius: 4px; padding: 8px; font: inherit; font-size: 14px; margin-top: 6px; }
+.confissao blockquote.oracao { font-style: italic; border-left: 4px solid #6d3f8f; margin: 6px 0; padding: 6px 12px; background: #fbf8ef; line-height: 1.6; }
+
 /* ---------- minimapa ---------- */
 #minimapa { position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); right: 10px; z-index: 4; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 4px; } /* computador: canto inferior direito, botão embaixo */
 #minimapa[hidden] { display: none; }

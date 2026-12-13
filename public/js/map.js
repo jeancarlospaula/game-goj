@@ -53,8 +53,8 @@ export const SPAWN = { x: 29, y: 22 };
 //  h  piso de madeira  T  mesa  o  cadeira  K  balcão da cozinha
 //  B  quadro das fases M  mural da Palavra
 //  q  piso da pastoral N  imagem de Nossa Senhora  b  estante  s  sofá  r  tapete
-//  Q  lousa do quiz    d  lote do bairro (cercado)  l  poste de luz
-export const SOLID = new Set('twWGXpALSkCUPTKBMNbsnQdlIV'.split(''));
+//  Q  lousa do quiz    d  lote do bairro (cercado)  l  poste de luz  F  confessionário (na parede)
+export const SOLID = new Set('twWGXpALSkCUPTKBMNbsnQdlIVF'.split(''));
 
 export const INTERACT = {
   L: { id: 'lectio',   label: 'Fazer a Lectio Divina' },
@@ -66,6 +66,7 @@ export const INTERACT = {
   I: { id: 'intencoes', label: 'Livro de Intenções' },
   V: { id: 'viasacra', label: 'Rezar a Via Sacra' },
   Z: { id: 'presepio', label: 'Presépio' },
+  F: { id: 'confissao', label: 'Confessionário' },
 };
 
 function build() {
@@ -105,6 +106,7 @@ function build() {
   for (const y of [11, 15]) { set(17, y, 'G'); set(41, y, 'G'); }
   for (const y of [10, 12, 14, 16, 18]) { rect(19, y, 8, 1, 'p'); rect(32, y, 8, 1, 'p'); }
   set(38, 19, 'U');               // pia batismal
+  set(41, 13, 'F'); set(41, 14, 'F'); // confessionário embutido na parede da direita
   set(19, 19, 'k');
 
   // ---------- Salão Paroquial ----------

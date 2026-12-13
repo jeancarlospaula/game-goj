@@ -45,6 +45,12 @@ Os valores ficam em `public/js/city.js`.
   oratório (12), crucifixo (8), tapete (8) e plantas (6) são comprados com tijolos pela placa de dentro da casa; os irmãos
   podem dar móveis de presente.
 
+## Confessionário
+
+Na parede da direita da Matriz. É um momento de **preparação**: exame de consciência (com Deus, com o próximo, consigo mesmo),
+um espaço para escrever só para si (não é enviado nem salvo) e o ato de contrição. Vale +1 🧱, uma vez por dia, e ninguém
+mais fica sabendo quem passou por lá. O jogo lembra que o sacramento é celebrado pessoalmente, com um padre.
+
 ## Lazer no bairro
 
 - **🎣 Lago da Pesca** (obra comunitária): chegue perto e toque em *Pescar*. Lance o anzol, espere a boia afundar (o **!**) e puxe

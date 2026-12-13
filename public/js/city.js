@@ -44,6 +44,7 @@ export const RECOMPENSAS = {
   viaSacra: 2,            // Via Sacra (sextas da Quaresma)
   parabens: 1,            // aniversariante recebe por felicitação (até 10)
   metaMes: 10,            // para cada membro ativo quando o grupo cumpre a meta do mês
+  confissao: 1,           // confessionário: exame de consciência e ato de contrição (1 vez por dia)
   pescasPorDia: 8,        // lançamentos de anzol por pessoa por dia
   peixeDourado: 1,        // tijolos por peixe dourado (raro)
   pescaMilagrosa: 153,    // peixes do grupo no mês (Jo 21,11)

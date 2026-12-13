@@ -556,6 +556,20 @@ function drawTile(ctx, ch, tx, ty) {
       p(6, 12, 4, 1, '#c9b995');
       break;
     }
+    case 'F': { // confessionário embutido na parede: em cima o arco com a cruz, embaixo a cortina roxa
+      drawTile(ctx, 'w', tx, ty);
+      if (!same(0, -1)) { // parte de cima
+        p(1, 3, 14, 13, '#5e3a1e'); p(2, 4, 12, 12, '#7a4b2a');
+        p(3, 1, 10, 3, '#5e3a1e'); p(5, 0, 6, 2, '#5e3a1e');
+        p(7, -3, 2, 6, '#e8c14d'); p(5, -1, 6, 2, '#e8c14d');           // cruz
+        p(4, 7, 8, 5, '#3a2414'); for (let i = 0; i < 4; i++) p(5 + i * 2, 7, 1, 5, '#8a5a36'); // grade
+      } else {             // parte de baixo
+        p(1, 0, 14, 16, '#5e3a1e'); p(2, 0, 12, 14, '#6d3f8f');
+        for (let i = 0; i < 4; i++) p(3 + i * 3, 0, 1, 14, '#57307a'); // dobras da cortina
+        p(1, 14, 14, 2, '#8a5a36');                                  // genuflexório
+      }
+      break;
+    }
     case 'Z': { // lugar do presépio (desenhado conforme o tempo litúrgico)
       drawTile(ctx, '.', tx, ty);
       break;

@@ -55,7 +55,7 @@ const dataDe = ms => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'num
 let db = {
   users: {}, sessions: {}, progress: {}, completed: [], mural: {}, buildings: {}, quiz: {},
   descanso: {}, lembretes: {}, intencoes: [], rezasDia: {}, parabens: {}, novena: {}, missaRecompensa: {},
-  metas: {}, config: {}, pesca: {}, pescaMes: {},
+  metas: {}, config: {}, pesca: {}, pescaMes: {}, confissao: {},
 };
 // Se não conseguir ler os dados, o servidor NÃO sobe: começar vazio apagaria tudo na primeira gravação
 const armazem = await criarArmazem({ dataDir: DATA_DIR, databaseUrl: (process.env.DATABASE_URL || '').trim() }).catch(e => {
@@ -752,6 +752,23 @@ const handlers = {
     if (PEIXES[peixe].raro) broadcast({ t: 'toast', text: `✨ ${u.name} pescou um peixe dourado!` }, ws);
     save();
     send(ws, { t: 'pescaResultado', peixe, tijolos, restam, album: u.peixes, mes: pm.n });
+    broadcastState();
+  },
+  // confessionário: preparação (exame de consciência e ato de contrição); +1 tijolo, uma vez por dia.
+  // Fica só entre a pessoa e o servidor: ninguém mais sabe quem passou por lá.
+  confissaoInfo(ws) {
+    const u = quem(ws); if (!u) return;
+    send(ws, { t: 'confissaoInfo', feita: !!db.confissao[today()]?.includes(u.id) });
+  },
+  confissao(ws) {
+    const c = conns.get(ws), u = quem(ws); if (!u || !naIgrejaDaCidade(c)) return;
+    const t = today(), lista = db.confissao[t] || (db.confissao[t] = []);
+    if (lista.includes(u.id)) return send(ws, { t: 'confissaoInfo', feita: true });
+    lista.push(u.id);
+    for (const d of Object.keys(db.confissao).sort().slice(0, -3)) delete db.confissao[d];
+    award(u.id, RECOMPENSAS.confissao);
+    save();
+    send(ws, { t: 'confissaoOk', feita: true, tijolos: RECOMPENSAS.confissao });
     broadcastState();
   },
   pescaInfo(ws) {

@@ -550,6 +550,42 @@ async function partilharResumo(app) {
   partilhar(texto);
 }
 
+// ------------------------------------------------------------------ Confessionário
+// Um momento de preparação: exame de consciência e ato de contrição. O que a pessoa escreve não sai do aparelho.
+const EXAME = [
+  ['Com Deus', ['Reservei um tempo para rezar, ou deixei a oração para depois?', 'Participei da Missa no domingo?', 'Usei o nome de Deus com respeito?']],
+  ['Com o próximo', ['Fui paciente e carinhoso com a minha família?', 'Falei mal de alguém, menti ou guardei mágoa?', 'Ajudei quem precisava, ou fechei os olhos?']],
+  ['Comigo mesmo', ['Cuidei do meu corpo, do meu tempo e do que vejo e ouço?', 'Fui honesto nos estudos, no trabalho e no que é dos outros?', 'Deixei o orgulho ou a preguiça mandarem em mim?']],
+];
+const ATO_DE_CONTRICAO = 'Meu Deus, porque sois infinitamente bom e Vos amo de todo o meu coração, pesa-me de Vos ter ofendido e, com o auxílio da Vossa divina graça, proponho firmemente emendar-me e nunca mais Vos tornar a ofender. Peço e espero o perdão das minhas culpas pela Vossa infinita misericórdia. Amém.';
+let confissao = null;
+export function openConfissao(app) {
+  const botao = h('button', { class: 'primary', onclick: () => { botao.disabled = true; app.send({ t: 'confissao' }); } }, `🙏 Rezei o ato de contrição (+${RECOMPENSAS.confissao} 🧱)`);
+  const status = h('p', { class: 'muted small center' });
+  confissao = { botao, status };
+  const body = h('div', { class: 'confissao' },
+    h('p', { class: 'aviso-confissao' }, '✝ Este é um momento de preparação. O sacramento da Confissão é celebrado pessoalmente, com um padre. Faça aqui o seu exame de consciência e, quando puder, procure a confissão na paróquia.'),
+    h('h3', {}, 'Exame de consciência'),
+    h('p', { class: 'muted small' }, 'Leia com calma, em silêncio, pedindo luz ao Espírito Santo.'),
+    ...EXAME.map(([titulo, perguntas]) => h('div', { class: 'exame' }, h('b', {}, titulo), h('ul', {}, perguntas.map(q => h('li', {}, q))))),
+    h('textarea', { class: 'anotacao', rows: 3, placeholder: 'Se quiser, escreva aqui só para você. Isto não é enviado nem salvo: some ao fechar.' }),
+    h('h3', {}, 'Ato de contrição'),
+    h('blockquote', { class: 'oracao' }, ATO_DE_CONTRICAO),
+    h('p', { class: 'muted small center' }, '“Se confessarmos os nossos pecados, Ele é fiel e justo para nos perdoar.” (1Jo 1,9)'),
+    h('div', { class: 'actions' }, botao),
+    status);
+  openModal('Confessionário', body, { onClose: () => { confissao = null; } });
+  app.send({ t: 'confissaoInfo' });
+}
+export function onConfissao(app, m) {
+  if (!confissao) return;
+  if (m.feita) {
+    confissao.botao.disabled = true;
+    confissao.botao.textContent = '🙏 Você já rezou aqui hoje';
+    confissao.status.textContent = m.t === 'confissaoOk' ? `Que a paz de Deus fique com você. +${m.tijolos} 🧱` : 'Volte amanhã. E não se esqueça de procurar a confissão com o padre.';
+  }
+}
+
 // ------------------------------------------------------------------ Lago da pesca
 function albumPeixes(album) {
   return h('div', { class: 'peixes' }, Object.entries(PEIXES).map(([id, p]) => {
