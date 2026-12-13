@@ -297,6 +297,33 @@ details.outras summary { cursor: pointer; color: var(--sky); font-weight: 600; f
 .big-phase { background: var(--wood); color: var(--gold2); border-radius: 8px; padding: 8px 16px; text-align: center; box-shadow: 0 0 0 2px var(--gold) inset; flex: none; }
 .big-phase small { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
 .big-phase b { font-size: 38px; line-height: 1; }
+/* irmãos em grade de cartões */
+.irmaos-tit { margin: 14px 0 2px; }
+.mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 8px 0 10px; }
+.mcard { position: relative; background: #fffaf0; border: 2px solid #e3d6b8; border-radius: 8px; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; min-width: 0; }
+.mcard.feito { border-color: #8cc79c; background: #f1faf2; }
+.mcard.eu { box-shadow: 0 0 0 2px var(--gold) inset; }
+.mcard.inativo { opacity: .55; }
+.mcard-av { position: relative; background: #e9dfc6; border-radius: 50%; width: 56px; height: 56px; display: grid; place-items: center; }
+.mcard-av canvas { image-rendering: pixelated; }
+.mcard-av .dot { position: absolute; right: 2px; bottom: 2px; width: 12px; height: 12px; border-radius: 50%; background: #b9ad95; border: 2px solid #fff; }
+.mcard-av .dot.on { background: #2fb34a; }
+.mcard-nome { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcard-nome small { font-weight: 400; color: var(--muted); }
+.mcard-tit, .mcard-visto { font-size: 11px; color: var(--muted); }
+.mcard-status { font-size: 12px; font-weight: 700; color: #9a4a2a; }
+.mcard.feito .mcard-status { color: var(--ok); }
+.mchips { display: flex; gap: 4px; justify-content: center; }
+.mchip { font-size: 14px; background: #eee3c9; border-radius: 6px; padding: 1px 5px; filter: grayscale(1); opacity: .55; }
+.mchip.ok { background: #cdebd4; filter: none; opacity: 1; }
+.mchip small { font-size: 10px; font-weight: 800; margin-left: 2px; }
+.mcard .lembrar { width: 100%; margin-top: 3px; background: #fff1c2; border-color: #d4a537; font-weight: 800; }
+.mcard .mini { width: 100%; }
+.card-adm { position: absolute; top: 2px; right: 4px; z-index: 1; }
+.card-adm summary { list-style: none; cursor: pointer; font-weight: 800; color: var(--muted); padding: 0 4px; }
+.card-adm summary::-webkit-details-marker { display: none; }
+.card-adm[open] > div { position: absolute; right: 0; top: 20px; background: #fff; border: 2px solid var(--wood2); border-radius: 6px; padding: 4px; display: flex; flex-direction: column; gap: 4px; width: 110px; box-shadow: 0 4px 10px rgba(0,0,0,.2); }
+@media (max-width: 480px) { .mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 table.members { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
 table.members th { text-align: left; font-size: 12px; color: var(--muted); border-bottom: 2px solid #e3d6b8; padding: 4px 6px; }
 table.members td { padding: 4px 6px; border-bottom: 1px dashed #e3d6b8; }

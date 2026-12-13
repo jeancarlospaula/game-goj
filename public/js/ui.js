@@ -494,30 +494,31 @@ export function openQuadro(app) {
   const mult = multiplicadorSequencia(s.sequencia + (s.todayComplete ? 0 : 1)) * (s.festa ? RECOMPENSAS.festa : 1);
   const premio = Math.round(obrig.length * RECOMPENSAS.faseMembro * mult); // o que cada um ganha se todos cumprirem hoje
 
-  const rows = s.members.map(m => {
-    const tags = [
-      m.isAdmin ? h('em', { class: 'tag' }, 'coord.') : '',
-      !m.active ? h('em', { class: 'tag gray' }, 'pausado') : '',
-      m.descansando ? h('em', { class: 'tag gray' }, '😴 descanso') : '',
-      m.aniversarioHoje ? h('em', { class: 'tag niver' }, `🎂 aniversário${m.parabens ? ' · ' + m.parabens : ''}`) : '',
-    ];
+  // cartões: quem ainda falta primeiro (para lembrar), depois quem já rezou, por último descanso/pausados
+  const ordem = m => (!m.active ? 3 : m.descansando ? 2 : m.done ? 1 : 0);
+  const membros = [...s.members].sort((a, b) => ordem(a) - ordem(b) || (b.id === app.me.id) - (a.id === app.me.id));
+  const cards = membros.map(m => {
     const jaLembrei = (lembretes[m.id] || []).includes(app.me.id);
     const podeLembrar = m.id !== app.me.id && m.active && !m.done && !m.descansando;
     const jaDeiParabens = (s.parabensDe?.[m.id] || []).includes(app.me.id);
-    const acoes = h('td', { class: 'adm' },
-      podeLembrar ? h('button', { class: 'mini', disabled: jaLembrei || meusLembretes >= RECOMPENSAS.lembretesPorDia, title: `Se ${m.name} cumprir as missões hoje, você ganha +${RECOMPENSAS.lembrete} 🧱`, onclick: () => app.send({ t: 'lembrar', userId: m.id }) }, jaLembrei ? '💛 lembrado' : '💛 Lembrar') : '',
-      m.aniversarioHoje && m.id !== app.me.id ? h('button', { class: 'mini', disabled: jaDeiParabens, onclick: () => app.send({ t: 'parabens', userId: m.id }) }, jaDeiParabens ? '🎉 enviado' : '🎉 Parabéns') : '',
-      meIsAdmin ? h('button', { class: 'mini', title: 'Membros pausados não contam para concluir a fase', onclick: () => app.send({ t: 'admin', action: 'toggleActive', userId: m.id }) }, m.active ? 'Pausar' : 'Ativar') : '',
-      meIsAdmin && m.id !== app.me.id ? h('button', { class: 'mini', onclick: () => app.send({ t: 'admin', action: 'toggleAdmin', userId: m.id }) }, m.isAdmin ? '− coord.' : '+ coord.') : '',
-      meIsAdmin && m.id !== app.me.id ? h('button', { class: 'mini danger', onclick: () => { if (confirm(`Remover ${m.name} do jogo? Essa ação não pode ser desfeita.`)) app.send({ t: 'admin', action: 'remove', userId: m.id }); } }, 'Remover') : '');
-    return h('tr', { class: m.active ? '' : 'inactive' },
-      h('td', { class: 'who' }, avatarThumb(m.avatar, 2), h('span', {}, h('b', {}, m.name), h('small', { class: 'titulo' }, ` ${m.titulo?.emoji || ''} ${m.titulo?.nome || ''}`), ...tags),
-        h('i', { class: 'dot' + (m.online ? ' on' : ''), title: m.online ? 'Online agora' : 'Offline' })),
-      h('td', { class: 'c' }, m.lectio ? '✔' : '·'),
-      h('td', { class: 'c' }, m.terco ? '✔' : '·'),
-      h('td', { class: 'c' }, m.quiz != null ? `${m.quiz}/5` : '·'),
-      h('td', { class: 'c' }, String(m.total)),
-      acoes);
+    const chip = (ok, emoji, nome, txt) => h('span', { class: 'mchip' + (ok ? ' ok' : ''), title: `${nome}: ${ok ? 'feito' : 'falta'}` }, emoji, txt ? h('small', {}, txt) : '');
+    const status = !m.active ? 'Pausado' : m.descansando ? '😴 Descansando hoje' : m.done ? '🙏 Rezou hoje' : 'Ainda não terminou';
+    const adm = meIsAdmin ? h('details', { class: 'card-adm' }, h('summary', { title: 'Coordenação' }, '⋯'),
+      h('div', {},
+        h('button', { class: 'mini', title: 'Membros pausados não contam para concluir a fase', onclick: () => app.send({ t: 'admin', action: 'toggleActive', userId: m.id }) }, m.active ? 'Pausar' : 'Ativar'),
+        m.id !== app.me.id ? h('button', { class: 'mini', onclick: () => app.send({ t: 'admin', action: 'toggleAdmin', userId: m.id }) }, m.isAdmin ? '− coord.' : '+ coord.') : '',
+        m.id !== app.me.id ? h('button', { class: 'mini danger', onclick: () => { if (confirm(`Remover ${m.name} do jogo? Essa ação não pode ser desfeita.`)) app.send({ t: 'admin', action: 'remove', userId: m.id }); } }, 'Remover') : '')) : '';
+    return h('div', { class: 'mcard' + (m.done ? ' feito' : '') + (m.active && !m.descansando ? '' : ' inativo') + (m.id === app.me.id ? ' eu' : '') },
+      adm,
+      h('div', { class: 'mcard-av' }, avatarThumb(m.avatar, 3), h('i', { class: 'dot' + (m.online ? ' on' : ''), title: m.online ? 'Online agora' : 'Offline' })),
+      h('b', { class: 'mcard-nome' }, m.name, m.id === app.me.id ? h('small', {}, ' (você)') : ''),
+      h('small', { class: 'mcard-tit' }, `${m.titulo?.emoji || ''} ${m.titulo?.nome || ''}${m.isAdmin ? ' · coord.' : ''}`),
+      m.aniversarioHoje ? h('small', { class: 'tag niver' }, `🎂 aniversário${m.parabens ? ' · ' + m.parabens : ''}`) : '',
+      h('div', { class: 'mchips' }, chip(m.lectio, '📜', 'Lectio'), chip(m.terco, '📿', 'Terço'), chip(m.quiz != null, '✏️', 'Quiz', m.quiz != null ? `${m.quiz}/5` : '')),
+      h('small', { class: 'mcard-status' }, status),
+      h('small', { class: 'mcard-visto' }, m.online ? '🟢 Online agora' : vistoEm(m.ultimoAcesso, s.tz)),
+      podeLembrar ? h('button', { class: 'mini lembrar', disabled: jaLembrei || meusLembretes >= RECOMPENSAS.lembretesPorDia, title: `Se ${m.name} cumprir as missões hoje, você ganha +${RECOMPENSAS.lembrete} 🧱`, onclick: () => app.send({ t: 'lembrar', userId: m.id }) }, jaLembrei ? '💛 Lembrado' : '💛 Lembrar') : '',
+      m.aniversarioHoje && m.id !== app.me.id ? h('button', { class: 'mini', disabled: jaDeiParabens, onclick: () => app.send({ t: 'parabens', userId: m.id }) }, jaDeiParabens ? '🎉 Enviado' : '🎉 Parabéns') : '');
   });
 
   const meta = s.meta;
@@ -547,9 +548,9 @@ export function openQuadro(app) {
     h('div', { class: 'meta-box' },
       h('b', {}, `🏆 Meta do mês: ${meta.texto}`),
       h('div', { class: 'obra-bar' }, h('div', { style: `width:${metaPct}%` }), h('span', {}, meta.concluida ? '✔ Cumprida!' : `${meta.progresso} / ${meta.alvo}`))),
-    h('div', { class: 'tabela-rolavel' }, h('table', { class: 'members' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'Irmãos'), h('th', {}, 'Lectio'), h('th', {}, 'Terço'), h('th', {}, 'Quiz'), h('th', { title: 'Dias com as missões cumpridas' }, 'Dias'), h('th', {}, ''))),
-      h('tbody', {}, rows))),
+    h('h3', { class: 'irmaos-tit' }, `Irmãos · ${obrig.filter(m => m.done).length} de ${obrig.length} rezaram hoje`),
+    !s.todayComplete && faltam.some(m => m.id !== app.me.id) ? h('p', { class: 'muted small' }, `💛 Toque em Lembrar para avisar quem ainda falta (${RECOMPENSAS.lembretesPorDia - meusLembretes > 0 ? `você ainda pode lembrar ${RECOMPENSAS.lembretesPorDia - meusLembretes} hoje` : 'você já usou seus lembretes de hoje'}).`) : '',
+    h('div', { class: 'mgrid' }, cards),
     h('details', { class: 'outras como-funciona' }, h('summary', {}, '❓ Como funciona'),
       h('ul', {},
         h('li', {}, 'A fase passa quando todos fazem a missão do dia.'),
@@ -565,6 +566,16 @@ export function openQuadro(app) {
     h('h3', {}, `Jardim da Matriz · ${s.completedCount} ${s.completedCount === 1 ? 'fase concluída' : 'fases concluídas'}`),
     hist);
   openModal('Quadro das Fases', body, { wide: true });
+}
+
+// "visto hoje às 14:32", "ontem às 9:10", "12/12 às 20:05"
+function vistoEm(ts, tz = 'America/Sao_Paulo') {
+  if (!ts) return 'Último acesso: —';
+  const dia = d => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const hora = new Intl.DateTimeFormat('pt-BR', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).format(ts);
+  const hoje = dia(Date.now()), ontem = dia(Date.now() - 86400000), d = dia(ts);
+  const quando = d === hoje ? 'hoje' : d === ontem ? 'ontem' : new Intl.DateTimeFormat('pt-BR', { timeZone: tz, day: '2-digit', month: '2-digit' }).format(ts);
+  return `Visto ${quando} às ${hora}`;
 }
 
 function linkConvite(codigo) { return `${location.origin}/?convite=${codigo}`; }

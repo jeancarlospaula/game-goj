@@ -523,6 +523,7 @@ function buildState() {
       done: missoesCompletas(prog[u.id]), total: totals[u.id] || 0, bricks: u.bricks || 0,
       titulo: tituloDe(totals[u.id] || 0), descansando: descansando(t, u.id),
       aniversarioHoje: u.aniversario === niver, parabens: (db.parabens[t]?.[u.id] || []).length,
+      ultimoAcesso: u.ultimoAcesso || null,
     }));
   const completed = [...db.completed].sort();
   const muralSemana = diasAtras(t, 7).flatMap(d => (db.mural[d] || []).map(e => ({ ...e, data: d })));
@@ -580,6 +581,7 @@ function enterGame(ws, user, token) {
   const base = isWalkable(user.x, user.y) ? { x: user.x, y: user.y } : SPAWN;
   const { x, y } = lugarLivre('cidade', base.x, base.y, null);
   conns.set(ws, { uid: user.id, x, y, d: user.d || 0, cena: 'cidade' });
+  user.ultimoAcesso = Date.now(); save(); // quando entrou
   online.set(user.id, ws);
 
   const players = [...conns.keys()].filter(w => w !== ws && conns.get(w)?.uid).map(publicPlayer);
@@ -599,7 +601,7 @@ function dropConn(ws) {
     if (u) {
       if (c.cena && c.cena !== 'cidade') { const f = frenteDoLote(lotById(loteDaCena(c.cena)) || {}); u.x = f.x; u.y = f.y; } // dentro de uma construção: volta na frente dela
       else { u.x = c.sit ? c.standX : c.x; u.y = c.sit ? c.standY : c.y; }
-      u.d = c.d; save();
+      u.d = c.d; u.ultimoAcesso = Date.now(); save(); // quando saiu do jogo
     }
     broadcast({ t: 'leave', id: c.uid });
     broadcastState();
