@@ -342,6 +342,7 @@ ol.ranking-lista b { color: #9a4a2a; white-space: nowrap; }
 .mchip.ok { background: #cdebd4; filter: none; opacity: 1; }
 .mchip small { font-size: 10px; font-weight: 800; margin-left: 2px; }
 .mcard .lembrar { width: 100%; margin-top: 3px; background: #fff1c2; border-color: #d4a537; font-weight: 800; }
+.mcard .whats { width: 100%; margin-top: 3px; background: #d9f7e2; border-color: #25a55a; color: #14532d; font-weight: 800; }
 .mcard .mini { width: 100%; }
 .card-adm { position: absolute; top: 2px; right: 4px; z-index: 1; }
 .card-adm summary { list-style: none; cursor: pointer; font-weight: 800; color: var(--muted); padding: 0 4px; }

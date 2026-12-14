@@ -33,6 +33,9 @@ export const RECOMPENSAS = {
   festa: 2,               // multiplicador do bônus na festa do padroeiro
   lembrete: 2,            // quem lembrou, se o irmão cumprir as missões naquele dia
   lembretesPorDia: 2,
+  chamarSumido: 3,        // chamar no WhatsApp quem sumiu: se voltar e cumprir as missões em até 2 dias
+  chamarSumidoDias: 2,
+  chamarSumidoIntervalo: 3, // dias até poder chamar a mesma pessoa de novo
   intencao: 1,            // rezar por uma intenção de outra pessoa
   intencoesPorDia: 5,
   convite: 15,            // para quem convidou e para o convidado, quando o convidado completa conviteDias

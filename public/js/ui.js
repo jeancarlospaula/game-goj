@@ -490,6 +490,16 @@ export function openTerco(app) {
   render();
 }
 
+// Convite pelo WhatsApp para quem sumiu: abre o WhatsApp com o texto pronto (sem guardar telefone de ninguém)
+function chamarNoWhatsApp(app, m) {
+  const s = app.state, fh = s.faseHoje || {};
+  const primeiro = m.name.split(' ')[0];
+  const falta = s.todayComplete ? (fh.perfeito ? '' : ' Falta pouco para o dia perfeito, com todo mundo 🌼') : ` Hoje precisamos de ${fh.precisa} para passar de fase.`;
+  const texto = `Oi, ${primeiro}! Sentimos sua falta no Servos 🙏 O grupo está na Fase ${s.phase}.${falta} Vem rezar com a gente hoje? ${location.origin}`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
+  app.send({ t: 'chamarSumido', userId: m.id });
+}
+
 // ------------------------------------------------------------------ Quadro das Fases
 export function openQuadro(app) {
   const s = app.state;
@@ -508,7 +518,9 @@ export function openQuadro(app) {
   const membros = [...s.members].sort((a, b) => ordem(a) - ordem(b) || (b.id === app.me.id) - (a.id === app.me.id));
   const cards = membros.map(m => {
     const jaLembrei = (lembretes[m.id] || []).includes(app.me.id);
-    const podeLembrar = m.id !== app.me.id && m.active && !m.done && !m.descansando;
+    const podeLembrar = m.id !== app.me.id && m.active && !m.done && !m.descansando && !m.sumido;
+    const podeChamar = m.id !== app.me.id && m.active && m.sumido;
+    const jaChamei = (m.chamadoPor || []).includes(app.me.id);
     const jaDeiParabens = (s.parabensDe?.[m.id] || []).includes(app.me.id);
     const chip = (ok, emoji, nome, txt) => h('span', { class: 'mchip' + (ok ? ' ok' : ''), title: `${nome}: ${ok ? 'feito' : 'falta'}` }, emoji, txt ? h('small', {}, txt) : '');
     const status = !m.active ? 'Pausado' : m.descansando ? '😴 Descansando hoje' : m.done ? '🙏 Rezou hoje' : m.sumido ? '💤 Sumido: não conta até voltar' : 'Ainda não terminou';
@@ -529,6 +541,7 @@ export function openQuadro(app) {
       h('small', { class: 'mcard-status' }, status),
       h('small', { class: 'mcard-visto' }, m.online ? '🟢 Online agora' : vistoEm(m.ultimoAcesso, s.tz)),
       podeLembrar ? h('button', { class: 'mini lembrar', disabled: jaLembrei || meusLembretes >= RECOMPENSAS.lembretesPorDia, title: `Se ${m.name} cumprir as missões hoje, você ganha +${RECOMPENSAS.lembrete} 🧱`, onclick: () => app.send({ t: 'lembrar', userId: m.id }) }, jaLembrei ? '💛 Lembrado' : '💛 Lembrar') : '',
+      podeChamar ? h('button', { class: 'mini whats', title: `Abre o WhatsApp com um convite para ${m.name} voltar. Se voltar e cumprir as missões em até ${RECOMPENSAS.chamarSumidoDias} dias, você ganha +${RECOMPENSAS.chamarSumido} 🧱`, onclick: () => chamarNoWhatsApp(app, m) }, jaChamei ? '📲 Chamado · de novo' : '📲 Chamar no WhatsApp') : '',
       m.aniversarioHoje && m.id !== app.me.id ? h('button', { class: 'mini', disabled: jaDeiParabens, onclick: () => app.send({ t: 'parabens', userId: m.id }) }, jaDeiParabens ? '🎉 Enviado' : '🎉 Parabéns') : '');
   });
 
@@ -621,6 +634,7 @@ function listaTijolos() {
       item('🌸', `Fase concluída: +${R.faseMembro} por irmão necessário na fase, para cada um que cumpriu (mesmo depois que ela passou) · ${d1} dias seguidos ×${String(m1).replace('.', ',')} · ${d2} dias ×${m2} · festa do padroeiro ×${R.festa}`, `+${R.faseMembro} × irmãos`),
       item('🌼', 'Dia perfeito: se todo o grupo cumprir as missões, o bônus da fase dobra', `×${R.diaPerfeito}`),
       item('💛', `Lembrar um irmão no Quadro das Fases, se ele cumprir as missões no dia (até ${R.lembretesPorDia} por dia)`, `+${R.lembrete}`),
+      item('📲', `Chamar no WhatsApp quem sumiu (no Quadro das Fases), se a pessoa voltar e cumprir as missões em até ${R.chamarSumidoDias} dias`, `+${R.chamarSumido}`),
       item('🙏', `Rezar por uma intenção de outra pessoa no Livro de Intenções (até ${R.intencoesPorDia} por dia)`, `+${R.intencao}`),
       item('✉️', `Convidar alguém: quando a pessoa completar ${R.conviteDias} dias de missão, vocês dois ganham`, `+${R.convite}`),
       item('🎂', 'No seu aniversário, cada parabéns dos irmãos (até 10)', `+${R.parabens}`),

@@ -59,6 +59,7 @@ let db = {
   metas: {}, config: {}, pesca: {}, pescaMes: {}, confissao: {},
   chat: [], chatSeq: 0,
   ranking: {}, // { semana: { 'AAAA-MM-DD' (domingo): { uid: { n, at } } }, mes: { 'AAAA-MM': {...} } }
+  chamadas: {}, // uid de quem sumiu -> [{ de: uid, at: ms }] (chamado no WhatsApp)
   fasesDia: {}, // data -> { precisa, total, bonus, pagos: [uid], perfeito }
   push: {}, // uid -> inscrições de notificação (Web Push) de cada aparelho
 };
@@ -523,6 +524,15 @@ function aoCumprirMissoes(uid) {
     const q = db.users[de];
     if (q) { q.stats.lembretesOk = (q.stats.lembretesOk || 0) + 1; notificar(de, `💛 ${u.name} cumpriu a missão depois do seu lembrete: +${RECOMPENSAS.lembrete} 🧱`); checarMedalhas(de); }
   }
+  // quem chamou no WhatsApp ganha, se a pessoa voltou e cumpriu dentro do prazo
+  const prazo = Date.now() - RECOMPENSAS.chamarSumidoDias * 86400000;
+  const chamaram = (db.chamadas[uid] || []).filter(c => c.at >= prazo);
+  for (const de of new Set(chamaram.map(c => c.de))) {
+    const q = db.users[de]; if (!q) continue;
+    award(de, RECOMPENSAS.chamarSumido);
+    notificar(de, `📲 ${u.name} voltou e cumpriu a missão depois que você chamou no WhatsApp: +${RECOMPENSAS.chamarSumido} 🧱`);
+  }
+  delete db.chamadas[uid];
   // álbum do dia
   getLiturgia().then(lit => {
     u.album[t] = { titulo: lit?.liturgia || 'Dia de oração', cor: lit?.cor || null, ref: lit?.leituras?.evangelho?.[0]?.referencia || null };
@@ -660,6 +670,7 @@ function buildState() {
       aniversarioHoje: u.aniversario === niver, parabens: (db.parabens[t]?.[u.id] || []).length,
       ultimoAcesso: u.ultimoAcesso || null, avisos: !!db.push[u.id]?.length,
       sumido: sumido(u) && !missoesCompletas(prog[u.id]),
+      chamadoPor: sumido(u) ? (db.chamadas[u.id] || []).filter(c => Date.now() - c.at < RECOMPENSAS.chamarSumidoIntervalo * 86400000).map(c => c.de) : [],
     }));
   const fd = faseDoDia(t);
   const completed = [...db.completed].sort();
@@ -1197,6 +1208,21 @@ const handlers = {
     save();
     notificar(alvo.id, `💛 ${u.name} lembrou de você: ainda dá tempo de rezar hoje! Estamos juntos.`);
     send(ws, { t: 'toast', text: `💛 Lembrete enviado para ${alvo.name}. Se cumprir a missão hoje, você ganha +${RECOMPENSAS.lembrete} 🧱` });
+    broadcastState();
+  },
+
+  // chamar no WhatsApp quem sumiu (o cliente abre o WhatsApp; aqui só registra para a recompensa)
+  chamarSumido(ws, m) {
+    const u = quem(ws); if (!u) return;
+    const alvo = db.users[m.userId];
+    if (!alvo || alvo.id === u.id || alvo.active === false) return;
+    if (!sumido(alvo)) return erro(ws, `${alvo.name} tem entrado no jogo. Use o 💛 Lembrar.`);
+    const lista = db.chamadas[alvo.id] ||= [];
+    const minha = lista.find(c => c.de === u.id);
+    if (minha && Date.now() - minha.at < RECOMPENSAS.chamarSumidoIntervalo * 86400000) return; // já chamou há pouco: só reabre o WhatsApp, sem nova chamada
+    db.chamadas[alvo.id] = [...lista.filter(c => c.de !== u.id), { de: u.id, at: Date.now() }];
+    save();
+    send(ws, { t: 'toast', text: `📲 Se ${alvo.name} voltar e cumprir as missões em até ${RECOMPENSAS.chamarSumidoDias} dias, você ganha +${RECOMPENSAS.chamarSumido} 🧱` });
     broadcastState();
   },
 
