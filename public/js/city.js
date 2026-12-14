@@ -27,7 +27,8 @@ export const RECOMPENSAS = {
   terco: 2,               // primeiro Terço do dia
   quiz: 1,                // se acertar pelo menos quizMinAcertos (1ª tentativa)
   quizMinAcertos: 4,
-  faseMembro: 1,          // ao concluir a fase: +1 para cada membro que cumpriu, para cada um que cumpriu
+  faseMembro: 1,          // ao concluir a fase: +1 por pessoa necessária na fase, para cada um que cumpriu
+  diaPerfeito: 2,         // se o grupo inteiro cumprir no dia, o bônus da fase vale o dobro
   sequencia: [[7, 2], [3, 1.5]], // dias seguidos de fase concluída -> multiplicador do bônus
   festa: 2,               // multiplicador do bônus na festa do padroeiro
   lembrete: 2,            // quem lembrou, se o irmão cumprir as missões naquele dia
@@ -78,6 +79,19 @@ export const MAX_OBRAS_POR_PESSOA = 2;
 export const DONO_PAGA_MAX = 0.5;  // fração da casa que o próprio dono pode pagar
 export const MUTIRAO_MIN = 3;      // a partir de 3 pessoas diferentes, cada tijolo vale 2 em obras comunitárias
 export const DESCANSOS_POR_MES = 2;
+
+// Escada das fases: quanto mais fases o grupo já concluiu, maior a parte do grupo que precisa cumprir as missões.
+// [fases já concluídas, porcentagem do grupo]. Com 5 pessoas ou mais, nunca exige todo mundo (no máximo todos menos 1);
+// quando todos cumprem, é um "dia perfeito" e o bônus dobra.
+export const ESCADA_FASES = [[12, 0.9], [7, 0.8], [3, 0.7], [0, 0.6]];
+export const DIAS_SUMIDO = 3; // quem não entra no jogo há 3 dias não conta no grupo até voltar
+export const porcentagemDaFase = concluidas => ESCADA_FASES.find(([f]) => concluidas >= f)[1];
+export function pessoasParaFase(concluidas, total) {
+  if (total <= 0) return 0;
+  let n = Math.ceil(total * porcentagemDaFase(concluidas) - 1e-9);
+  if (total >= 5) n = Math.min(n, total - 1);
+  return Math.max(1, Math.min(n, total));
+}
 
 export function multiplicadorSequencia(dias) {
   for (const [min, mult] of RECOMPENSAS.sequencia) if (dias >= min) return mult;

@@ -5,14 +5,19 @@
 Jogo multiplayer em pixel art (no estilo Gather) para o grupo de oração.
 O cenário tem a **Igreja Matriz**, o **Salão Paroquial** e o **Centro de Pastoral**.
 
-**Cada dia é uma fase.** Para avançar, **todos os membros ativos** precisam cumprir a missão do dia:
+**Cada dia é uma fase.** Para avançar, **uma parte do grupo** precisa cumprir a missão do dia (a escada abaixo):
 
 1. **Lectio Divina** no ambão da Matriz, com o Evangelho da liturgia do dia (buscado automaticamente), em 4 passos: Lectio, Meditatio, Oratio e Contemplatio.
 2. **Santo Terço** diante da imagem de Nossa Senhora, no Centro de Pastoral, conta por conta, com os mistérios do dia.
 3. **Quiz das leituras**, na lousa do Salão Paroquial: 5 perguntas sobre as leituras do dia (as mesmas para todo o grupo).
 
-Quando todos completam, a fase é concluída, todo mundo vê a comemoração e nascem flores no jardim da praça.
-Se faltar alguém, o grupo repete a fase no dia seguinte.
+Quando o número necessário de irmãos completa, a fase é concluída, todo mundo vê a comemoração e nascem flores no jardim
+da Matriz. Quem cumpre depois, no mesmo dia, também ganha o bônus. Se não chegar ao número, o grupo repete a fase no dia seguinte.
+
+**Escada das fases** (`ESCADA_FASES` em `public/js/city.js`): até a 3ª fase, 60% do grupo; da 4ª à 7ª, 70%; da 8ª à 12ª, 80%;
+da 13ª em diante, 90% (arredondando para cima). Com 5 irmãos ou mais, nunca exige todos: no máximo todos menos 1.
+O grupo do dia são os membros ativos, sem quem está descansando e sem quem não entra há 3 dias (`DIAS_SUMIDO`), que volta
+a contar assim que entrar de novo. Se **todos** cumprirem, é **dia perfeito** 🌼: o bônus da fase dobra para quem cumpriu.
 
 ## Tijolos: sozinho se ganha pouco, em comunidade se ganha muito
 

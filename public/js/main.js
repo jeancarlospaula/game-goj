@@ -385,6 +385,7 @@ function onMessage(m) {
       break;
     }
     case 'celebrate': celebrate(m); break;
+    case 'perfeito': UI.toast(`🌼 Dia perfeito! Todo o grupo rezou hoje. O bônus da fase dobrou: +${m.extra} 🧱 para cada um que cumpriu`, 9000); burst(); break;
     case 'meta': UI.toast(`🏆 Meta do mês cumprida: ${m.texto}! +${m.bonus} 🧱 para cada um`, 9000); burst(); break;
     case 'perfil': if ($('#modal .panel')?.dataset.painel === 'perfil') UI.openPerfil(app, m); break;
     case 'intencoes': if ($('#modal .panel')?.dataset.painel === 'intencoes') UI.openIntencoes(app, m); break;
@@ -1605,8 +1606,10 @@ function celebrate(info) {
   UI.openModal('Fase concluída!', h('div', { class: 'done-msg' },
     h('div', { class: 'big-emoji' }, '🎉🙏🌸'),
     h('h3', {}, `Fase ${phase} concluída!`),
-    h('p', {}, 'Todo o grupo cumpriu a missão de hoje. Novas flores nasceram no jardim da Matriz!'),
-    info.bonus ? h('p', { class: 'ok' }, `+${info.bonus} 🧱 para cada um que cumpriu (${info.membros} irmão${info.membros > 1 ? 's' : ''}${info.mult > 1 ? `, ×${info.mult} pela sequência de ${info.seq} dias` : ''})`) : '',
+    h('p', {}, info.perfeito ? 'Todo o grupo cumpriu a missão de hoje: dia perfeito! 🌼 Novas flores nasceram no jardim da Matriz!'
+      : `${info.membros} de ${info.total ?? info.membros} irmãos já cumpriram a missão de hoje. Novas flores nasceram no jardim da Matriz!`),
+    info.bonus ? h('p', { class: 'ok' }, `+${info.bonus + (info.extra || 0)} 🧱 para cada um que cumpriu${info.mult > 1 ? ` (×${info.mult} pela sequência de ${info.seq} dias)` : ''}`) : '',
+    !info.perfeito && info.total > info.membros ? h('p', {}, `Quem ainda não rezou também ganha o bônus ao cumprir. Se todos rezarem, é dia perfeito 🌼 e o bônus dobra!`) : '',
     info.seq >= 2 ? h('p', {}, `🔥 ${info.seq} dias seguidos! Não deixem a corrente quebrar.`) : '',
     h('p', { class: 'muted' }, '“Onde dois ou três estiverem reunidos em meu nome, eu estou ali, no meio deles.” (Mt 18,20)'),
     h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: UI.closeModal }, 'Amém!'))));

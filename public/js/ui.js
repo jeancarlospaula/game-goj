@@ -108,7 +108,7 @@ export function showLoginGoogle({ error }) {
   box.replaceChildren(h('div', { class: 'login-card' },
     h('div', { class: 'logo' }, h('span', { class: 'cross' }, '✝'), h('h1', {}, 'Servos')),
     h('p', { class: 'subtitulo' }, 'Rezar e construir juntos, todo dia'),
-    h('p', { class: 'tagline' }, 'Cada dia é uma fase. O grupo só avança quando todos rezam juntos: Lectio Divina, Santo Terço e o Quiz das leituras. E com cada missão, a cidade cresce!'),
+    h('p', { class: 'tagline' }, 'Cada dia é uma fase. O grupo avança quando reza junto: Lectio Divina, Santo Terço e o Quiz das leituras. E com cada missão, a cidade cresce!'),
     h('div', { class: 'google-area' }, h('div', { class: 'google-btn' })),
     err,
     h('p', { class: 'muted small center' }, 'Entre com a sua conta Google. Na primeira vez, você escolhe o seu nome no jogo e informa a data de nascimento.'),
@@ -157,9 +157,9 @@ export function hideLogin() { $('#login').hidden = true; $('#login').replaceChil
 export function renderHud(app) {
   const s = app.state; if (!s || !app.me) return;
   const me = s.members.find(m => m.id === app.me.id) || {};
-  const obrig = s.members.filter(m => m.active && !m.descansando);
-  const done = obrig.filter(m => m.done).length;
-  const pct = obrig.length ? Math.round((done / obrig.length) * 100) : 0;
+  const fh = s.faseHoje || { precisa: 0, total: 0, cumpriram: 0 };
+  const done = fh.cumpriram;
+  const pct = fh.precisa ? Math.min(100, Math.round((done / fh.precisa) * 100)) : 0;
   const tl = tempoLiturgico(s.today);
   const linhaTempo = [`${tl.emoji} ${tl.nome}`, tl.mes ? `${tl.mes.emoji} ${tl.mes.nome}` : null, s.festa ? `🎊 Festa de ${s.padroeiro?.nome}` : null].filter(Boolean).join(' · ');
   const hud = $('#hud');
@@ -193,7 +193,7 @@ export function renderHud(app) {
     h('div', { class: 'tempo' }, linhaTempo, s.sequencia >= 2 ? h('b', {}, ` · 🔥 ${s.sequencia} dias`) : ''),
     app.visaoCidade ? h('div', { class: 'aviso-visao' }, '🧪 Modo de teste: cidade completa e tijolos de teste (só na sua tela)') : '',
     s.todayComplete
-      ? h('div', { class: 'phase-done' }, '🎉 Fase concluída! O grupo cumpriu a missão hoje.')
+      ? h('div', { class: 'phase-done' }, fh.perfeito ? '🌼 Dia perfeito! Todo o grupo rezou hoje.' : '🎉 Fase concluída! Ainda dá para cumprir e ganhar o bônus.')
       : me.descansando ? h('div', { class: 'phase-done' }, '😴 Hoje é seu dia de descanso.') : h('div', { class: 'mission-title' }, 'Sua missão de hoje'),
     h('ul', { class: 'missions' },
       missao(me.lectio, 'Lectio Divina', ' · ambão da Matriz', 'lectio'),
@@ -202,9 +202,9 @@ export function renderHud(app) {
       tl.novena ? missao(me.novena, `Novena de Natal (${tl.novena}º dia)`, ' · presépio, extra', 'novena') : '',
       tl.viaSacra ? missao(me.viaSacra, 'Via Sacra', ' · igreja, extra', 'viaSacra') : ''),
     h('button', { class: 'bricks', title: 'Como ganhar tijolos', onclick: e => { e.stopPropagation(); openTijolos(app); } }, `🧱 ${me.bricks ?? 0} tijolos`, h('small', {}, ' · como ganhar?')),
-    h('div', { class: 'group-bar', title: 'Pessoas que completaram as missões' },
+    h('div', { class: 'group-bar', title: `A fase ${s.phase} passa quando ${fh.precisa} de ${fh.total} irmãos cumprirem as missões` },
       h('div', { class: 'bar' }, h('div', { class: 'fill', style: `width:${pct}%` })),
-      h('span', {}, `Grupo: ${done} de ${obrig.length}`)),
+      h('span', {}, s.todayComplete ? `Grupo: ${done} de ${fh.total} rezaram` : `Fase: ${done} de ${fh.precisa} necessários`)),
     h('button', { class: 'ver-grupo', onclick: e => { e.stopPropagation(); app.openPanel('quadro'); } }, '👥 Ver quem já rezou ›'),
     podeOferecer() ? h('button', { class: 'ver-grupo instalar-hud', onclick: e => { e.stopPropagation(); abrirInstalar(); } }, '📲 Instalar o jogo no celular') : '');
   hud.onclick = e => { if (!e.target.closest('button')) app.openPanel('quadro'); };
@@ -495,29 +495,30 @@ export function openQuadro(app) {
   const s = app.state;
   const me = s.members.find(m => m.id === app.me.id) || {};
   const meIsAdmin = !!me.isAdmin;
-  const obrig = s.members.filter(m => m.active && !m.descansando);
-  const faltam = obrig.filter(m => !m.done);
+  const fh = s.faseHoje || { precisa: 0, total: 0, cumpriram: 0, pct: 1 };
+  const faltam = s.members.filter(m => m.active && !m.descansando && !m.sumido && !m.done);
+  const faltamFase = Math.max(0, fh.precisa - fh.cumpriram);
   const lembretes = s.lembretes || {};
   const meusLembretes = Object.values(lembretes).filter(l => l.includes(app.me.id)).length;
   const mult = multiplicadorSequencia(s.sequencia + (s.todayComplete ? 0 : 1)) * (s.festa ? RECOMPENSAS.festa : 1);
-  const premio = Math.round(obrig.length * RECOMPENSAS.faseMembro * mult); // o que cada um ganha se todos cumprirem hoje
+  const premio = Math.round(fh.precisa * RECOMPENSAS.faseMembro * mult); // o que cada um que cumprir ganha quando a fase passar
 
   // cartões: quem ainda falta primeiro (para lembrar), depois quem já rezou, por último descanso/pausados
-  const ordem = m => (!m.active ? 3 : m.descansando ? 2 : m.done ? 1 : 0);
+  const ordem = m => (!m.active ? 3 : m.descansando || m.sumido ? 2 : m.done ? 1 : 0);
   const membros = [...s.members].sort((a, b) => ordem(a) - ordem(b) || (b.id === app.me.id) - (a.id === app.me.id));
   const cards = membros.map(m => {
     const jaLembrei = (lembretes[m.id] || []).includes(app.me.id);
     const podeLembrar = m.id !== app.me.id && m.active && !m.done && !m.descansando;
     const jaDeiParabens = (s.parabensDe?.[m.id] || []).includes(app.me.id);
     const chip = (ok, emoji, nome, txt) => h('span', { class: 'mchip' + (ok ? ' ok' : ''), title: `${nome}: ${ok ? 'feito' : 'falta'}` }, emoji, txt ? h('small', {}, txt) : '');
-    const status = !m.active ? 'Pausado' : m.descansando ? '😴 Descansando hoje' : m.done ? '🙏 Rezou hoje' : 'Ainda não terminou';
+    const status = !m.active ? 'Pausado' : m.descansando ? '😴 Descansando hoje' : m.done ? '🙏 Rezou hoje' : m.sumido ? '💤 Sumido: não conta até voltar' : 'Ainda não terminou';
     const adm = meIsAdmin ? h('details', { class: 'card-adm' }, h('summary', { title: 'Coordenação' }, '⋯'),
       h('div', {},
         h('button', { class: 'mini', disabled: !m.avisos, title: m.avisos ? 'Manda uma notificação de teste para o celular' : 'Ainda não ativou os avisos no celular', onclick: () => app.send({ t: 'admin', action: 'pushTeste', userId: m.id }) }, m.avisos ? '🔔 Aviso de teste' : '🔕 Sem avisos'),
         h('button', { class: 'mini', title: 'Membros pausados não contam para concluir a fase', onclick: () => app.send({ t: 'admin', action: 'toggleActive', userId: m.id }) }, m.active ? 'Pausar' : 'Ativar'),
         m.id !== app.me.id ? h('button', { class: 'mini', onclick: () => app.send({ t: 'admin', action: 'toggleAdmin', userId: m.id }) }, m.isAdmin ? '− coord.' : '+ coord.') : '',
         m.id !== app.me.id ? h('button', { class: 'mini danger', onclick: () => { if (confirm(`Remover ${m.name} do jogo? Essa ação não pode ser desfeita.`)) app.send({ t: 'admin', action: 'remove', userId: m.id }); } }, 'Remover') : '')) : '';
-    return h('div', { class: 'mcard' + (m.done ? ' feito' : '') + (m.active && !m.descansando ? '' : ' inativo') + (m.id === app.me.id ? ' eu' : '') },
+    return h('div', { class: 'mcard' + (m.done ? ' feito' : '') + (m.active && !m.descansando && !m.sumido ? '' : ' inativo') + (m.id === app.me.id ? ' eu' : '') },
       adm,
       h('div', { class: 'mcard-av' }, avatarThumb(m.avatar, 3), h('i', { class: 'dot' + (m.online ? ' on' : ''), title: m.online ? 'Online agora' : 'Offline' })),
       h('b', { class: 'mcard-nome' }, m.name, m.id === app.me.id ? h('small', {}, ' (você)') : ''),
@@ -534,8 +535,8 @@ export function openQuadro(app) {
   const meta = s.meta;
   const metaPct = Math.min(100, Math.round((meta.progresso / meta.alvo) * 100));
   const hist = h('div', { class: 'history' }, s.history.length
-    ? s.history.map((d, i) => h('span', { class: 'hday', title: `Fase ${i + 1 + Math.max(0, s.completedCount - s.history.length)} · ${formatDate(d)}` }, '🌸'))
-    : h('span', { class: 'muted' }, 'Ainda nenhum. Basta um dia em que ninguém falte!'));
+    ? s.history.map((d, i) => { const p = (s.perfeitos || []).includes(d); return h('span', { class: 'hday', title: `Fase ${i + 1 + Math.max(0, s.completedCount - s.history.length)} · ${formatDate(d)}${p ? ' · dia perfeito' : ''}` }, p ? '🌼' : '🌸'); })
+    : h('span', { class: 'muted' }, 'Ainda nenhuma. A primeira fase pede só uma parte do grupo!'));
 
   const padroeiro = meIsAdmin ? (() => {
     const nome = h('input', { placeholder: 'Padroeiro(a) da paróquia', value: s.padroeiro?.nome || '' });
@@ -551,15 +552,17 @@ export function openQuadro(app) {
       h('div', { class: 'big-phase' }, h('small', {}, 'Fase'), h('b', {}, String(s.phase))),
       h('div', {},
         h('p', {}, h('strong', {}, formatDate(s.today)), s.sequencia >= 2 ? `  ·  🔥 ${s.sequencia} dias seguidos` : ''),
+        h('p', { class: 'meta-fase' }, `🎯 Fase ${s.phase}: precisa de ${fh.precisa} de ${fh.total} irmãos (${Math.round(fh.pct * 100)}% do grupo)`),
         s.todayComplete
-          ? h('p', { class: 'ok' }, '🎉 Fase concluída! Amanhã começa a Fase ' + (s.phase + 1) + '.')
-          : h('p', {}, faltam.length === 1 ? 'Falta 1 pessoa para concluir a fase.' : `Faltam ${faltam.length} pessoas para concluir a fase.`),
-        !s.todayComplete ? h('p', { class: 'premio' }, `🎁 Se todos cumprirem hoje, cada um ganha +${premio} 🧱`) : '')),
+          ? h('p', { class: 'ok' }, fh.perfeito ? `🌼 Dia perfeito! Todos rezaram e o bônus dobrou. Amanhã começa a Fase ${s.phase + 1}.` : `🎉 Fase concluída! Amanhã começa a Fase ${s.phase + 1}.`)
+          : h('p', {}, faltamFase === 1 ? 'Falta 1 irmão para concluir a fase.' : `Faltam ${faltamFase} irmãos para concluir a fase.`),
+        !s.todayComplete ? h('p', { class: 'premio' }, `🎁 Quando a fase passar, cada um que cumpriu ganha +${premio} 🧱. Se todos cumprirem, dobra!`)
+          : !fh.perfeito && faltam.length ? h('p', { class: 'premio' }, `🌼 Faltam ${faltam.length} para o dia perfeito: aí o bônus dobra para todos que cumpriram.`) : '')),
     h('div', { class: 'meta-box' },
       h('b', {}, `🏆 Meta do mês: ${meta.texto}`),
       h('div', { class: 'obra-bar' }, h('div', { style: `width:${metaPct}%` }), h('span', {}, meta.concluida ? '✔ Cumprida!' : `${meta.progresso} / ${meta.alvo}`))),
-    h('h3', { class: 'irmaos-tit' }, `Irmãos · ${obrig.filter(m => m.done).length} de ${obrig.length} rezaram hoje`),
-    !s.todayComplete && faltam.some(m => m.id !== app.me.id) ? h('p', { class: 'muted small' }, `💛 Toque em Lembrar para avisar quem ainda falta (${RECOMPENSAS.lembretesPorDia - meusLembretes > 0 ? `você ainda pode lembrar ${RECOMPENSAS.lembretesPorDia - meusLembretes} hoje` : 'você já usou seus lembretes de hoje'}).`) : '',
+    h('h3', { class: 'irmaos-tit' }, `Irmãos · ${fh.cumpriram} de ${fh.total} rezaram hoje`),
+    !fh.perfeito && faltam.some(m => m.id !== app.me.id) ? h('p', { class: 'muted small' }, `💛 Toque em Lembrar para avisar quem ainda falta (${RECOMPENSAS.lembretesPorDia - meusLembretes > 0 ? `você ainda pode lembrar ${RECOMPENSAS.lembretesPorDia - meusLembretes} hoje` : 'você já usou seus lembretes de hoje'}).`) : '',
     h('div', { class: 'mgrid' }, cards),
     rankingTijolos(app),
     h('details', { class: 'outras como-funciona' }, h('summary', {}, '❓ Como funciona'),
@@ -574,8 +577,9 @@ export function openQuadro(app) {
       h('button', { onclick: () => partilharResumo(app) }, '📣 Compartilhar o resumo da semana'),
       h('button', { onclick: () => app.openPanel('perfil', 'convidar') }, '✉️ Convidar alguém')),
     padroeiro,
-    h('h3', {}, `🌸 Dias em que todos rezaram: ${s.completedCount}`),
-    h('p', { class: 'muted small' }, 'Cada dia em que todos os irmãos cumprem as missões é uma fase concluída: ganha uma flor aqui e nascem flores no jardim da Igreja Matriz. As fases também liberam novos terrenos no Bairro.'),
+    h('h3', {}, `🌸 Fases concluídas: ${s.completedCount}${s.diasPerfeitos ? ` · 🌼 dias perfeitos: ${s.diasPerfeitos}` : ''}`),
+    h('p', { class: 'muted small' }, 'Cada fase concluída ganha uma flor aqui e faz nascer flores no jardim da Igreja Matriz. As fases também liberam novos terrenos no Bairro.'),
+    h('p', { class: 'muted small' }, 'Como passa de fase: a primeira pede 60% do grupo; a partir da 4ª, 70%; da 8ª, 80%; da 13ª, 90% (com 5 irmãos ou mais, nunca precisa de todos). Quem está descansando, pausado ou sumido há 3 dias não conta. Se todos rezarem, é dia perfeito 🌼 e o bônus dobra.'),
     hist);
   openModal('Quadro das Fases', body, { wide: true });
 }
@@ -614,7 +618,8 @@ function listaTijolos() {
       item('✏️', `Quiz das leituras, acertando ${R.quizMinAcertos} ou mais (lousa do Salão)`, `+${R.quiz}`),
       item('✝️', 'Confessionário: exame de consciência e ato de contrição (1 vez por dia)', `+${R.confissao}`)),
     ...grupo('🤝 Em comunidade (é onde se ganha mais)',
-      item('🌸', `Fase concluída (todos cumpriram): +${R.faseMembro} por irmão que cumpriu · ${d1} dias seguidos ×${String(m1).replace('.', ',')} · ${d2} dias ×${m2} · festa do padroeiro ×${R.festa}`, `+${R.faseMembro} × irmãos`),
+      item('🌸', `Fase concluída: +${R.faseMembro} por irmão necessário na fase, para cada um que cumpriu (mesmo depois que ela passou) · ${d1} dias seguidos ×${String(m1).replace('.', ',')} · ${d2} dias ×${m2} · festa do padroeiro ×${R.festa}`, `+${R.faseMembro} × irmãos`),
+      item('🌼', 'Dia perfeito: se todo o grupo cumprir as missões, o bônus da fase dobra', `×${R.diaPerfeito}`),
       item('💛', `Lembrar um irmão no Quadro das Fases, se ele cumprir as missões no dia (até ${R.lembretesPorDia} por dia)`, `+${R.lembrete}`),
       item('🙏', `Rezar por uma intenção de outra pessoa no Livro de Intenções (até ${R.intencoesPorDia} por dia)`, `+${R.intencao}`),
       item('✉️', `Convidar alguém: quando a pessoa completar ${R.conviteDias} dias de missão, vocês dois ganham`, `+${R.convite}`),
@@ -857,7 +862,7 @@ export function openHelp() {
       h('li', {}, h('b', {}, 'Lectio Divina: '), 'no ambão da Igreja Matriz, com o Evangelho do dia.'),
       h('li', {}, h('b', {}, 'Santo Terço: '), 'diante de Nossa Senhora, no Centro de Pastoral.'),
       h('li', {}, h('b', {}, 'Quiz das leituras: '), 'na lousa do Salão Paroquial (faça depois da Lectio!).')),
-    h('p', {}, 'Cada dia é uma fase. Quando todos os membros ativos cumprem as missões, a fase é concluída. Se alguém estiver doente ou viajando, pode tirar um dia de descanso (2 por mês).'),
+    h('p', {}, 'Cada dia é uma fase. A fase passa quando uma parte do grupo cumpre as missões: no começo 60%, e a porcentagem sobe conforme o grupo avança (até 90%). Se todos rezarem, é dia perfeito e o bônus dobra. Quem tira um dia de descanso (2 por mês) ou some por 3 dias não conta.'),
     h('h3', {}, '🧱 Tijolos: sozinho se ganha pouco, em comunidade se ganha muito'),
     h('p', { class: 'muted small' }, 'Toque no contador de tijolos (no painel das missões) para ver esta lista a qualquer hora.'),
     listaTijolos(),

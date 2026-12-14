@@ -13,7 +13,7 @@ import webpush from 'web-push';
 import { SPAWN, isWalkable, isSeat, seatFacing, lotById, lotLiberado, areaAt, tileAt } from './public/js/map.js';
 import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './public/js/interiores.js';
 import {
-  BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MIN, DESCANSOS_POR_MES,
+  BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MIN, DESCANSOS_POR_MES, pessoasParaFase, porcentagemDaFase, DIAS_SUMIDO,
   multiplicadorSequencia, tituloDe, MEDALHAS, ACESSORIOS, DECORACOES, metaDoMes,
   PEIXES, RODA_VOLTA_MS, cabineDeBaixo,
 } from './public/js/city.js';
@@ -59,6 +59,7 @@ let db = {
   metas: {}, config: {}, pesca: {}, pescaMes: {}, confissao: {},
   chat: [], chatSeq: 0,
   ranking: {}, // { semana: { 'AAAA-MM-DD' (domingo): { uid: { n, at } } }, mes: { 'AAAA-MM': {...} } }
+  fasesDia: {}, // data -> { precisa, total, bonus, pagos: [uid], perfeito }
   push: {}, // uid -> inscrições de notificação (Web Push) de cada aparelho
 };
 // Se não conseguir ler os dados, o servidor NÃO sobe: começar vazio apagaria tudo na primeira gravação
@@ -322,7 +323,18 @@ function dayProgress(date) { return db.progress[date] || (db.progress[date] = {}
 const missoesCompletas = p => !!(p?.lectio && p?.terco && (!QUIZ_OBRIGATORIO || p?.quiz));
 const ativos = () => Object.values(db.users).filter(u => u.active !== false);
 const descansando = (date, uid) => !!db.descanso[date]?.includes(uid);
-const obrigatorios = date => ativos().filter(u => !descansando(date, u.id));
+// quem não entra no jogo há DIAS_SUMIDO dias não conta para a fase até voltar (não trava o grupo)
+const sumido = u => !online.has(u.id) && Date.now() - (u.ultimoAcesso || 0) > DIAS_SUMIDO * 86400000;
+// o grupo do dia: ativos, sem descanso e sem estar sumido (quem já cumpriu hoje sempre conta)
+const obrigatorios = date => ativos().filter(u => !descansando(date, u.id) && (!sumido(u) || missoesCompletas(db.progress[date]?.[u.id])));
+// a fase de hoje: quantos precisam cumprir (escada de porcentagens) e quantos já cumpriram
+function faseDoDia(t = today()) {
+  const grupo = obrigatorios(t);
+  const prog = db.progress[t] || {};
+  const anteriores = db.completed.filter(d => d < t).length;
+  const cumpriram = grupo.filter(u => missoesCompletas(prog[u.id])).length;
+  return { grupo, total: grupo.length, cumpriram, precisa: pessoasParaFase(anteriores, grupo.length), pct: porcentagemDaFase(anteriores) };
+}
 const festaHoje = date => { const p = db.config.padroeiro; return !!(p?.dia && p?.mes && date.slice(5) === `${String(p.mes).padStart(2, '0')}-${String(p.dia).padStart(2, '0')}`); };
 
 function userTotals() {
@@ -401,6 +413,15 @@ function semearRanking() {
   console.log('  🏆 Ranking começou com os tijolos de cada um até agora.');
 }
 semearRanking();
+
+// Migração da escada das fases (uma vez): quem ainda não tem último acesso registrado ganha 3 dias de folga
+// antes de ser considerado sumido, e os dias concluídos antes da escada (todos cumpriram) contam como dias perfeitos.
+if (!db.config.escadaFases) {
+  for (const u of Object.values(db.users)) if (!u.ultimoAcesso) u.ultimoAcesso = Date.now();
+  for (const d of db.completed) db.fasesDia[d] ||= { antiga: true, perfeito: true, pagos: [] };
+  db.config.escadaFases = Date.now();
+  save();
+}
 
 function rankingAtual() {
   const k = chavesRanking(), t = today();
@@ -524,24 +545,47 @@ function aoCumprirMissoes(uid) {
   save();
 }
 
+// Fase: passa quando a parte do grupo pedida pela escada cumpre as missões. Quem cumprir depois, no mesmo dia,
+// também ganha o bônus. Se o grupo inteiro cumprir, é dia perfeito: o bônus dobra para todos que cumpriram.
 function checkPhase() {
   const t = today();
-  if (db.completed.includes(t)) return false;
-  const obrig = obrigatorios(t);
-  if (!obrig.length) return false;
+  const f = faseDoDia(t);
+  if (!f.total) return false;
   const prog = db.progress[t] || {};
-  if (!obrig.every(u => missoesCompletas(prog[u.id]))) return false;
-  db.completed.push(t);
+  let dia = db.fasesDia[t];
+  let nova = false;
+  if (!db.completed.includes(t)) {
+    if (f.cumpriram < f.precisa) return false;
+    db.completed.push(t);
+    const seq = sequenciaAte(t);
+    const mult = multiplicadorSequencia(seq) * (festaHoje(t) ? RECOMPENSAS.festa : 1);
+    dia = db.fasesDia[t] = { precisa: f.precisa, total: f.total, bonus: Math.round(f.precisa * RECOMPENSAS.faseMembro * mult), mult, seq, pagos: [], perfeito: false };
+    nova = true;
+  }
+  if (!dia) return false; // dia concluído antes da escada (já foi pago)
+  // bônus para quem cumpriu (na hora da fase ou depois)
   const cumpriram = Object.values(db.users).filter(u => missoesCompletas(prog[u.id]));
-  const seq = sequenciaAte(t);
-  const mult = multiplicadorSequencia(seq) * (festaHoje(t) ? RECOMPENSAS.festa : 1);
-  const bonus = Math.round(cumpriram.length * RECOMPENSAS.faseMembro * mult);
-  for (const u of cumpriram) award(u.id, bonus);
+  for (const u of cumpriram) if (!dia.pagos.includes(u.id)) {
+    dia.pagos.push(u.id);
+    award(u.id, dia.bonus);
+    if (!nova) notificar(u.id, `🌸 A fase de hoje já tinha passado, e você também ganhou o bônus: +${dia.bonus} 🧱`);
+  }
+  const perfeitoAgora = !dia.perfeito && f.cumpriram === f.total;
+  if (perfeitoAgora) {
+    dia.perfeito = true;
+    const extra = Math.round(dia.bonus * (RECOMPENSAS.diaPerfeito - 1));
+    for (const id of dia.pagos) award(id, extra);
+    dia.extraPerfeito = extra;
+  }
   save();
   const phase = db.completed.filter(d => d < t).length + 1;
-  broadcast({ t: 'celebrate', phase, bonus, seq, mult, membros: cumpriram.length });
-  checkMeta();
-  return true;
+  if (nova) {
+    broadcast({ t: 'celebrate', phase, bonus: dia.bonus, seq: dia.seq, mult: dia.mult, membros: f.cumpriram, precisa: f.precisa, total: f.total, perfeito: dia.perfeito, extra: dia.extraPerfeito || 0 });
+    checkMeta();
+  } else if (perfeitoAgora) {
+    broadcast({ t: 'perfeito', phase, extra: dia.extraPerfeito, total: f.total });
+  }
+  return nova || perfeitoAgora;
 }
 
 // ---------------------------------------------------------------- meta do mês e presépio
@@ -615,7 +659,9 @@ function buildState() {
       titulo: tituloDe(totals[u.id] || 0), descansando: descansando(t, u.id),
       aniversarioHoje: u.aniversario === niver, parabens: (db.parabens[t]?.[u.id] || []).length,
       ultimoAcesso: u.ultimoAcesso || null, avisos: !!db.push[u.id]?.length,
+      sumido: sumido(u) && !missoesCompletas(prog[u.id]),
     }));
+  const fd = faseDoDia(t);
   const completed = [...db.completed].sort();
   const muralSemana = diasAtras(t, 7).flatMap(d => (db.mural[d] || []).map(e => ({ ...e, data: d })));
   return {
@@ -624,6 +670,9 @@ function buildState() {
     todayComplete: completed.includes(t),
     completedCount: completed.length,
     history: completed.slice(-60),
+    perfeitos: completed.slice(-60).filter(d => db.fasesDia[d]?.perfeito),
+    diasPerfeitos: completed.filter(d => db.fasesDia[d]?.perfeito).length,
+    faseHoje: { precisa: fd.precisa, total: fd.total, cumpriram: fd.cumpriram, pct: fd.pct, perfeito: !!db.fasesDia[t]?.perfeito, bonus: db.fasesDia[t]?.bonus ?? null },
     members,
     ranking: rankingAtual(),
     mural: db.mural[t] || [],
@@ -675,6 +724,7 @@ function enterGame(ws, user, token) {
   conns.set(ws, { uid: user.id, x, y, d: user.d || 0, cena: 'cidade' });
   user.ultimoAcesso = Date.now(); save(); // quando entrou
   online.set(user.id, ws);
+  checkPhase(); // alguém pode ter ficado sumido desde a última checagem: o grupo do dia diminuiu
 
   const players = [...conns.keys()].filter(w => w !== ws && conns.get(w)?.uid).map(publicPlayer);
   const avisos = user.avisos.splice(0);
