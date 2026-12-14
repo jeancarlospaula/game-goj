@@ -374,6 +374,34 @@ function listaRanking(tipo, chave) {
   return Object.entries(db.ranking[tipo]?.[chave] || {}).filter(([id]) => db.users[id])
     .map(([id, r]) => ({ id, n: r.n, at: r.at })).sort((a, b) => b.n - a.n || a.at - b.at);
 }
+// Carga inicial (uma vez): o ranking começou depois do jogo, então a semana e o mês em que ele foi criado
+// começam com tudo o que cada um já juntou: tijolos de agora + o que já gastou (obras, loja, decoração, móveis).
+// Empate: quem entrou no jogo primeiro fica na frente.
+function semearRanking() {
+  if (db.config.rankingSemeado) return;
+  const gasto = {};
+  const soma = (uid, n) => { if (uid && n > 0) gasto[uid] = (gasto[uid] || 0) + n; };
+  for (const b of Object.values(db.buildings)) {
+    for (const [uid, ct] of Object.entries(b.contributors || {})) soma(uid, ct.amount || 0);
+    for (const it of b.decor || []) soma(b.ownerId, DECORACOES[it]?.custo || 0);
+    for (const it of b.moveis || []) soma(b.ownerId, MOVEIS_CASA[it]?.custo || 0); // quem deu de presente não fica registrado: conta para o dono
+  }
+  const k = chavesRanking();
+  for (const u of Object.values(db.users)) {
+    for (const it of u.itens || []) soma(u.id, ACESSORIOS[it]?.custo || 0);
+    const total = (u.bricks || 0) + (gasto[u.id] || 0);
+    if (total <= 0) continue;
+    for (const [tipo, chave] of Object.entries(k)) {
+      const per = (db.ranking[tipo] ||= {})[chave] ||= {};
+      per[u.id] = { n: total, at: u.createdAt || 0 }; // os tijolos ganhos desde a atualização já estão em u.bricks
+    }
+  }
+  db.config.rankingSemeado = { em: Date.now(), semana: k.semana, mes: k.mes };
+  save();
+  console.log('  🏆 Ranking começou com os tijolos de cada um até agora.');
+}
+semearRanking();
+
 function rankingAtual() {
   const k = chavesRanking(), t = today();
   const semanaPassada = dataIso(addDias(deIso(k.semana), -7));
