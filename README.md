@@ -16,7 +16,7 @@ da Matriz. Quem cumpre depois, no mesmo dia, também ganha o bônus. Se não che
 
 **Escada das fases** (`ESCADA_FASES` em `public/js/city.js`): até a 3ª fase, 60% do grupo; da 4ª à 7ª, 70%; da 8ª à 12ª, 80%;
 da 13ª em diante, 90% (arredondando para cima). Com 5 irmãos ou mais, nunca exige todos: no máximo todos menos 1.
-O grupo do dia são os membros ativos, sem quem está descansando e sem quem não entra há 3 dias (`DIAS_SUMIDO`), que volta
+O grupo do dia são os membros ativos, sem quem está descansando e sem quem não entra há 48h (`DIAS_SUMIDO`), que volta
 a contar assim que entrar de novo. Se **todos** cumprirem, é **dia perfeito** 🌼: o bônus da fase dobra para quem cumpriu.
 
 ## Tijolos: sozinho se ganha pouco, em comunidade se ganha muito
@@ -25,7 +25,7 @@ a contar assim que entrar de novo. Se **todos** cumprirem, é **dia perfeito** �
 |---|---|
 | Lectio Divina / Terço (1ª vez no dia) | +2 / +2 |
 | Quiz com 4 ou mais acertos | +1 |
-| Fase concluída | +1 por irmão que cumpriu, para cada um; ×1,5 com 3 dias seguidos, ×2 com 7 (×2 na festa do padroeiro) |
+| Fase concluída | +1 por irmão necessário na fase, para cada um que cumpriu (×2 no dia perfeito); ×1,5 com 3 dias seguidos, ×2 com 7 (×2 na festa do padroeiro) |
 | Missa inteira respondendo às aclamações (1 por dia) | +3 (×2 no domingo), +1 por irmão na mesma missa (até +3), +1 pela comunhão espiritual |
 | 💛 Lembrar um irmão que ainda não rezou (2 por dia) | +2 se ele cumprir a missão naquele dia |
 | 🙏 Rezar por uma intenção do Livro de Intenções (até 5 por dia) | +1 |

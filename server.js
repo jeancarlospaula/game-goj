@@ -324,7 +324,7 @@ function dayProgress(date) { return db.progress[date] || (db.progress[date] = {}
 const missoesCompletas = p => !!(p?.lectio && p?.terco && (!QUIZ_OBRIGATORIO || p?.quiz));
 const ativos = () => Object.values(db.users).filter(u => u.active !== false);
 const descansando = (date, uid) => !!db.descanso[date]?.includes(uid);
-// quem não entra no jogo há DIAS_SUMIDO dias não conta para a fase até voltar (não trava o grupo)
+// quem não entra no jogo há DIAS_SUMIDO dias (48h) não conta para a fase até voltar (não trava o grupo)
 const sumido = u => !online.has(u.id) && Date.now() - (u.ultimoAcesso || 0) > DIAS_SUMIDO * 86400000;
 // o grupo do dia: ativos, sem descanso e sem estar sumido (quem já cumpriu hoje sempre conta)
 const obrigatorios = date => ativos().filter(u => !descansando(date, u.id) && (!sumido(u) || missoesCompletas(db.progress[date]?.[u.id])));
@@ -415,12 +415,23 @@ function semearRanking() {
 }
 semearRanking();
 
-// Migração da escada das fases (uma vez): quem ainda não tem último acesso registrado ganha 3 dias de folga
-// antes de ser considerado sumido, e os dias concluídos antes da escada (todos cumpriram) contam como dias perfeitos.
+// "Visto por último" de quem ainda não tem: um horário aleatório entre 12h e 14h atrás
+const vistoAleatorio = () => Date.now() - Math.round((12 + Math.random() * 2) * 3600000);
+// Migração da escada das fases (uma vez): os dias concluídos antes da escada (todos cumpriram) contam como dias perfeitos.
 if (!db.config.escadaFases) {
-  for (const u of Object.values(db.users)) if (!u.ultimoAcesso) u.ultimoAcesso = Date.now();
+  for (const u of Object.values(db.users)) if (!u.ultimoAcesso) u.ultimoAcesso = vistoAleatorio();
   for (const d of db.completed) db.fasesDia[d] ||= { antiga: true, perfeito: true, pagos: [] };
   db.config.escadaFases = Date.now();
+  save();
+}
+// Correção (uma vez): a primeira versão da migração acima pôs "agora" em quem não tinha último acesso.
+// Quem ficou com esse horário e não entrou desde então recebe o horário aleatório de 12h a 14h atrás.
+if (!db.config.vistoAleatorio) {
+  const marco = db.config.escadaFases;
+  for (const u of Object.values(db.users)) {
+    if (!u.ultimoAcesso || (marco && u.ultimoAcesso <= marco && marco - u.ultimoAcesso < 5000)) u.ultimoAcesso = vistoAleatorio();
+  }
+  db.config.vistoAleatorio = Date.now();
   save();
 }
 

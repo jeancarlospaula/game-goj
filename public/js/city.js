@@ -87,7 +87,7 @@ export const DESCANSOS_POR_MES = 2;
 // [fases já concluídas, porcentagem do grupo]. Com 5 pessoas ou mais, nunca exige todo mundo (no máximo todos menos 1);
 // quando todos cumprem, é um "dia perfeito" e o bônus dobra.
 export const ESCADA_FASES = [[12, 0.9], [7, 0.8], [3, 0.7], [0, 0.6]];
-export const DIAS_SUMIDO = 3; // quem não entra no jogo há 3 dias não conta no grupo até voltar
+export const DIAS_SUMIDO = 2; // quem não entra no jogo há 48h não conta no grupo até voltar
 export const porcentagemDaFase = concluidas => ESCADA_FASES.find(([f]) => concluidas >= f)[1];
 export function pessoasParaFase(concluidas, total) {
   if (total <= 0) return 0;

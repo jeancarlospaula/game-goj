@@ -592,7 +592,7 @@ export function openQuadro(app) {
     padroeiro,
     h('h3', {}, `🌸 Fases concluídas: ${s.completedCount}${s.diasPerfeitos ? ` · 🌼 dias perfeitos: ${s.diasPerfeitos}` : ''}`),
     h('p', { class: 'muted small' }, 'Cada fase concluída ganha uma flor aqui e faz nascer flores no jardim da Igreja Matriz. As fases também liberam novos terrenos no Bairro.'),
-    h('p', { class: 'muted small' }, 'Como passa de fase: a primeira pede 60% do grupo; a partir da 4ª, 70%; da 8ª, 80%; da 13ª, 90% (com 5 irmãos ou mais, nunca precisa de todos). Quem está descansando, pausado ou sumido há 3 dias não conta. Se todos rezarem, é dia perfeito 🌼 e o bônus dobra.'),
+    h('p', { class: 'muted small' }, 'Como passa de fase: a primeira pede 60% do grupo; a partir da 4ª, 70%; da 8ª, 80%; da 13ª, 90% (com 5 irmãos ou mais, nunca precisa de todos). Quem está descansando, pausado ou sumido há 48h não conta. Se todos rezarem, é dia perfeito 🌼 e o bônus dobra.'),
     hist);
   openModal('Quadro das Fases', body, { wide: true });
 }
@@ -876,7 +876,7 @@ export function openHelp() {
       h('li', {}, h('b', {}, 'Lectio Divina: '), 'no ambão da Igreja Matriz, com o Evangelho do dia.'),
       h('li', {}, h('b', {}, 'Santo Terço: '), 'diante de Nossa Senhora, no Centro de Pastoral.'),
       h('li', {}, h('b', {}, 'Quiz das leituras: '), 'na lousa do Salão Paroquial (faça depois da Lectio!).')),
-    h('p', {}, 'Cada dia é uma fase. A fase passa quando uma parte do grupo cumpre as missões: no começo 60%, e a porcentagem sobe conforme o grupo avança (até 90%). Se todos rezarem, é dia perfeito e o bônus dobra. Quem tira um dia de descanso (2 por mês) ou some por 3 dias não conta.'),
+    h('p', {}, 'Cada dia é uma fase. A fase passa quando uma parte do grupo cumpre as missões: no começo 60%, e a porcentagem sobe conforme o grupo avança (até 90%). Se todos rezarem, é dia perfeito e o bônus dobra. Quem tira um dia de descanso (2 por mês) ou some por 48h não conta.'),
     h('h3', {}, '🧱 Tijolos: sozinho se ganha pouco, em comunidade se ganha muito'),
     h('p', { class: 'muted small' }, 'Toque no contador de tijolos (no painel das missões) para ver esta lista a qualquer hora.'),
     listaTijolos(),
