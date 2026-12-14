@@ -332,6 +332,10 @@ ol.ranking-lista b { color: #9a4a2a; white-space: nowrap; }
 .mcard-av canvas { image-rendering: pixelated; }
 .mcard-av .dot { position: absolute; right: 2px; bottom: 2px; width: 12px; height: 12px; border-radius: 50%; background: #b9ad95; border: 2px solid #fff; }
 .mcard-av .dot.on { background: #2fb34a; }
+.mcard-av .sino { position: absolute; left: -2px; bottom: -2px; font-size: 13px; line-height: 1; background: #fff; border-radius: 50%; padding: 2px; box-shadow: 0 0 0 1px #d8cbb0; filter: grayscale(1); opacity: .7; }
+.mcard-av .sino.on { filter: none; opacity: 1; }
+.mcard .pedir-avisos { width: 100%; margin-top: 3px; font-size: 11px; }
+.resumo-avisos { font-size: 13px; margin: 2px 0 6px; padding: 6px 8px; background: #fff7df; border: 1px solid #e6d3a3; border-radius: 6px; }
 .mcard-nome { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mcard-nome small { font-weight: 400; color: var(--muted); }
 .mcard-tit, .mcard-visto { font-size: 11px; color: var(--muted); }

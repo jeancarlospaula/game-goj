@@ -2,7 +2,7 @@
 // Android/computador: pelo navegador. iPhone: só com o jogo adicionado à tela de início (iOS 16.4+).
 import { instalado, ehIOS } from './instalar.js';
 
-const ESPERA_DIAS = 7;
+const ESPERA_DIAS = 2; // "Agora não": o convite para ativar volta depois de 2 dias, até a pessoa ativar
 let chave = null; // chave pública do servidor (vem no welcome); sem ela o recurso fica desligado
 
 export function configurarPush(k) { chave = k || null; }

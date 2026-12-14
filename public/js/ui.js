@@ -500,6 +500,15 @@ function chamarNoWhatsApp(app, m) {
   app.send({ t: 'chamarSumido', userId: m.id });
 }
 
+// Pedir pelo WhatsApp para a pessoa ligar os avisos no celular (só abre o WhatsApp com o passo a passo)
+function pedirAvisosNoWhatsApp(m) {
+  const primeiro = m.name.split(' ')[0];
+  const texto = `Oi, ${primeiro}! Liga os avisos do Servos no celular? 🔔 Assim você fica sabendo quando a missa vai começar, quando alguém te lembrar de rezar e quando faltar pouco para a fase.\n\n` +
+    `1. Abra o jogo: ${location.origin}\n2. Toque em 👤 e depois em ⚙️ Ajustes\n3. Em "Avisos no celular", toque em Ativar e permita as notificações\n\n` +
+    `No iPhone: antes, abra o jogo no Safari, toque em Compartilhar e em "Adicionar à Tela de Início", e abra o jogo pelo ícone novo.`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
+}
+
 // ------------------------------------------------------------------ Quadro das Fases
 export function openQuadro(app) {
   const s = app.state;
@@ -521,6 +530,7 @@ export function openQuadro(app) {
     const podeLembrar = m.id !== app.me.id && m.active && !m.done && !m.descansando && !m.sumido;
     const podeChamar = m.id !== app.me.id && m.active && m.sumido;
     const jaChamei = (m.chamadoPor || []).includes(app.me.id);
+    const podePedirAvisos = m.id !== app.me.id && m.active && !m.avisos && !m.sumido;
     const jaDeiParabens = (s.parabensDe?.[m.id] || []).includes(app.me.id);
     const chip = (ok, emoji, nome, txt) => h('span', { class: 'mchip' + (ok ? ' ok' : ''), title: `${nome}: ${ok ? 'feito' : 'falta'}` }, emoji, txt ? h('small', {}, txt) : '');
     const status = !m.active ? 'Pausado' : m.descansando ? '😴 Descansando hoje' : m.done ? '🙏 Rezou hoje' : m.sumido ? '💤 Sumido: não conta até voltar' : 'Ainda não terminou';
@@ -532,7 +542,8 @@ export function openQuadro(app) {
         m.id !== app.me.id ? h('button', { class: 'mini danger', onclick: () => { if (confirm(`Remover ${m.name} do jogo? Essa ação não pode ser desfeita.`)) app.send({ t: 'admin', action: 'remove', userId: m.id }); } }, 'Remover') : '')) : '';
     return h('div', { class: 'mcard' + (m.done ? ' feito' : '') + (m.active && !m.descansando && !m.sumido ? '' : ' inativo') + (m.id === app.me.id ? ' eu' : '') },
       adm,
-      h('div', { class: 'mcard-av' }, avatarThumb(m.avatar, 3), h('i', { class: 'dot' + (m.online ? ' on' : ''), title: m.online ? 'Online agora' : 'Offline' })),
+      h('div', { class: 'mcard-av' }, avatarThumb(m.avatar, 3), h('i', { class: 'dot' + (m.online ? ' on' : ''), title: m.online ? 'Online agora' : 'Offline' }),
+        h('span', { class: 'sino' + (m.avisos ? ' on' : ''), title: m.avisos ? 'Avisos no celular ligados' : 'Avisos no celular desligados' }, m.avisos ? '🔔' : '🔕')),
       h('b', { class: 'mcard-nome' }, m.name, m.id === app.me.id ? h('small', {}, ' (você)') : ''),
       h('small', { class: 'mcard-tit' }, `${m.titulo?.emoji || ''} ${m.titulo?.nome || ''}${m.isAdmin ? ' · coord.' : ''}`),
       h('small', { class: 'mcard-tijolos', title: 'Tijolos que tem agora' }, `🧱 ${m.bricks ?? 0}`),
@@ -541,6 +552,7 @@ export function openQuadro(app) {
       h('small', { class: 'mcard-status' }, status),
       h('small', { class: 'mcard-visto' }, m.online ? '🟢 Online agora' : vistoEm(m.ultimoAcesso, s.tz)),
       podeLembrar ? h('button', { class: 'mini lembrar', disabled: jaLembrei || meusLembretes >= RECOMPENSAS.lembretesPorDia, title: `Se ${m.name} cumprir as missões hoje, você ganha +${RECOMPENSAS.lembrete} 🧱`, onclick: () => app.send({ t: 'lembrar', userId: m.id }) }, jaLembrei ? '💛 Lembrado' : '💛 Lembrar') : '',
+      podePedirAvisos ? h('button', { class: 'mini pedir-avisos', title: `Abre o WhatsApp com o passo a passo para ${m.name} ligar os avisos no celular`, onclick: () => pedirAvisosNoWhatsApp(m) }, '📲 Pedir para ativar 🔔') : '',
       podeChamar ? h('button', { class: 'mini whats', title: `Abre o WhatsApp com um convite para ${m.name} voltar. Se voltar e cumprir as missões em até ${RECOMPENSAS.chamarSumidoDias} dias, você ganha +${RECOMPENSAS.chamarSumido} 🧱`, onclick: () => chamarNoWhatsApp(app, m) }, jaChamei ? '📲 Chamado · de novo' : '📲 Chamar no WhatsApp') : '',
       m.aniversarioHoje && m.id !== app.me.id ? h('button', { class: 'mini', disabled: jaDeiParabens, onclick: () => app.send({ t: 'parabens', userId: m.id }) }, jaDeiParabens ? '🎉 Enviado' : '🎉 Parabéns') : '');
   });
@@ -575,6 +587,12 @@ export function openQuadro(app) {
       h('b', {}, `🏆 Meta do mês: ${meta.texto}`),
       h('div', { class: 'obra-bar' }, h('div', { style: `width:${metaPct}%` }), h('span', {}, meta.concluida ? '✔ Cumprida!' : `${meta.progresso} / ${meta.alvo}`))),
     h('h3', { class: 'irmaos-tit' }, `Irmãos · ${fh.cumpriram} de ${fh.total} rezaram hoje`),
+    meIsAdmin ? (() => {
+      const ativos = s.members.filter(m => m.active);
+      const sem = ativos.filter(m => !m.avisos);
+      return h('p', { class: 'resumo-avisos' }, h('b', {}, `🔔 Avisos ligados: ${ativos.length - sem.length} de ${ativos.length}`),
+        sem.length ? ` · faltam: ${sem.map(m => m.name).join(', ')}` : ' · todos ligaram! 🎉');
+    })() : '',
     !fh.perfeito && faltam.some(m => m.id !== app.me.id) ? h('p', { class: 'muted small' }, `💛 Toque em Lembrar para avisar quem ainda falta (${RECOMPENSAS.lembretesPorDia - meusLembretes > 0 ? `você ainda pode lembrar ${RECOMPENSAS.lembretesPorDia - meusLembretes} hoje` : 'você já usou seus lembretes de hoje'}).`) : '',
     h('div', { class: 'mgrid' }, cards),
     rankingTijolos(app),
