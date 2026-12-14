@@ -1672,6 +1672,46 @@ setInterval(() => {
 }, 20000);
 setInterval(acompanharMissa, Math.max(200, 10000 / VEL_TESTE));
 
+// ---------------------------------------------------------------- avisos diários no celular
+// 19h55: a missa das 20h vai começar (para todos). 15h: quem ainda não cumpriu as missões do dia.
+// Quem está no jogo recebe um aviso na tela; quem está fora recebe a notificação (se ativou os avisos).
+// Cada aviso sai uma vez por dia, só dentro da sua janela (se o servidor reiniciar depois, não manda atrasado).
+const AVISOS_DIARIOS = [
+  { id: 'missa20', inicio: 19 * 3600 + 55 * 60, fim: 20 * 3600 + 10 * 60 },
+  { id: 'tarde', inicio: 15 * 3600, fim: 15 * 3600 + 30 * 60 },
+];
+function avisar(uid, texto) {
+  const ws = online.get(uid);
+  if (ws) send(ws, { t: 'toast', text: texto });
+  else enviarPush(uid, texto);
+}
+function textoMissoesFaltando(p) {
+  const falta = [!p?.lectio && 'Lectio Divina', !p?.terco && 'Santo Terço', QUIZ_OBRIGATORIO && !p?.quiz && 'Quiz'].filter(Boolean);
+  return falta.length > 1 ? `${falta.slice(0, -1).join(', ')} e ${falta.at(-1)}` : falta[0];
+}
+function avisosDiarios() {
+  const t = today(), seg = segundosDoDia();
+  const enviados = db.config.avisosDiarios ||= {};
+  for (const a of AVISOS_DIARIOS) {
+    if (seg < a.inicio || seg >= a.fim || enviados[a.id] === t) continue;
+    enviados[a.id] = t; save();
+    if (a.id === 'missa20') {
+      for (const u of ativos()) avisar(u.id, '⛪ A missa das 20h vai começar na Igreja Matriz. Entre no jogo e participe: vale tijolos!');
+    } else {
+      const f = faseDoDia(t);
+      const prog = db.progress[t] || {};
+      const fase = db.completed.includes(t) ? 'A fase de hoje já passou: cumpra e ganhe o bônus também.'
+        : `A fase precisa de ${f.precisa} irmãos e ${f.cumpriram} já cumpriram.`;
+      for (const u of ativos()) {
+        if (missoesCompletas(prog[u.id]) || descansando(t, u.id)) continue;
+        avisar(u.id, `🙏 ${u.name.split(' ')[0]}, ainda falta: ${textoMissoesFaltando(prog[u.id])}. ${fase}`);
+      }
+    }
+    console.log(`  🔔 Aviso diário enviado: ${a.id} (${t})`);
+  }
+}
+setInterval(avisosDiarios, 30000);
+
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`\n  🙏 Servos rodando em http://localhost:${PORT}`);
   console.log(`     Na mesma rede Wi-Fi, outras pessoas podem entrar pelo IP deste computador.\n`);

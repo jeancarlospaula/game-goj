@@ -273,6 +273,9 @@ Quando alguém lembra um irmão de rezar (ou reza pela intenção dele, dá para
 chega um aviso no celular. Funciona no Android e no computador pelo navegador, e no iPhone só com o jogo
 adicionado à tela de início (iOS 16.4+). Cada pessoa ativa no cartão que aparece depois do login ou em 👤 → ⚙️ Ajustes.
 
+Avisos diários (`AVISOS_DIARIOS` no `server.js`): às **19h55** todos recebem que a missa das 20h vai começar, e às **15h**
+quem ainda não cumpriu as missões (e não está descansando) recebe o que falta. Quem está no jogo vê o aviso na tela.
+
 Precisa de um par de chaves VAPID nas variáveis de ambiente `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`
 (gere com `npx web-push generate-vapid-keys`). Sem elas o jogo funciona normalmente, só sem os avisos.
 Não troque as chaves depois de publicadas: quem já ativou deixaria de receber até ativar de novo.
