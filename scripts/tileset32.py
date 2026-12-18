@@ -1750,6 +1750,76 @@ def predio(tipo):
     return None
 
 
+# ============================================================ unificar paleta e textura
+# peças que já vêm da arte (só passam pela paleta); as outras ganham a granulação, a luz e o tom quente da arte
+DA_ARTE = {'igreja_fachada', 'centro_pastoral_fachada', 'salao_fachada', 'vitral', 'arvore_florida', 'arvore_verde', 'arvore_pequena',
+           'gruta', 'quadro_avisos_praca', 'horta_canteiros', 'casa_telhado_vermelho', 'casa_telhado_azul', 'casa_telhado_preto',
+           'casa_telhado_branco', 'padaria', 'catequese', 'biblioteca', 'acolhida', 'saude', 'capela', 'santuario'}
+EMENDAVEIS = {'grama', 'caminho_pedra', 'agua_rio', 'terra_lote', 'canteiro_flores', 'cerca_viva', 'piso_pedra_igreja', 'marmore_presbiterio',
+              'degrau_presbiterio', 'madeira_salao', 'madeira_palco', 'tapete_vermelho', 'carpete_pastoral', 'tapete_sala',
+              'parede_pedra_igreja', 'parede_tijolo', 'parede_reboco', 'ponte_madeira'}
+
+
+def paleta_da_arte(n=150):
+    """Paleta: as cores das artes de referência + os tons de destaque que elas usam, exatamente (grama, água, branco...)."""
+    destaques = ['#fbf8f1', '#f4efe4', '#e8e4da', '#b5e2f7', '#7cc4ec', '#4b9bd8', '#2c74b8', '#e8c14d', '#fff0a8', '#c8962e',
+                 '#6a3a8a', '#9b5bd3', '#b8323c', '#e8476a', '#f4a9cb', '#3f6fb5', '#2a2a33', '#7a7a8a', '#c8c8d4', '#ffffff',
+                 '#2f5a9c', '#4f86d6', '#6aa0e6', '#215f9c', '#3586c9', '#9cc0e8',
+                 '#36641a', '#41721d', '#4c8122', '#5a9029', '#6aa031', '#7cb13a', '#8cc046', '#9cd052',
+                 '#4f7f86', '#5e9198', '#6599a0', '#9ccaca', '#f2d3b5', '#d8a888',
+                 '#7d3657', '#9c4470', '#b85283', '#cc6a98', '#de7fac', '#ec98bf', '#f4a9cb', '#fcd6e8', '#e2a0b8']
+    q = ARTE.quantize(n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    cores = q.getpalette()[:n * 3]
+    for h in destaques:
+        cores += list(c(h)[:3])
+    cores += [0, 0, 0] * (256 - len(cores) // 3)
+    pal = Image.new('P', (1, 1))
+    pal.putpalette(cores[:768])
+    return pal
+
+
+def tom_quente(r, g, b):
+    """A luz da arte: dourada (mais vermelho/amarelo, menos azul) e verdes puxando para o oliva."""
+    h, l, s_ = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+    if 0.17 < h < 0.45:                       # verdes: só um toque mais quente (a grama da arte é verde vivo)
+        h = h - (h - 0.22) * 0.1
+    r2, g2, b2 = colorsys.hls_to_rgb(h, l, s_)
+    azul = 0.5 < h < 0.78 and s_ > 0.25                # azuis (manto, água, colcha) ficam azuis
+    k = 0.0 if azul else (1 - max(0, l - 0.7) / 0.3) if l > 0.7 else 1.0   # tons muito claros esquentam pouco
+    return (min(255, int(r2 * 255 * (1 + 0.05 * k) + 6 * k)), min(255, int(g2 * 255 + 2 * k)), max(0, int(b2 * 255 * (1 - 0.14 * k))))
+
+
+def texturizar(folha, pos):
+    """Granulação suave + luz de cima à esquerda nas peças desenhadas (emendáveis: granulação periódica, sem degradê)."""
+    px = folha.px
+    for (grupo, nome, w, h, desc, tipo) in PECAS:
+        if nome in DA_ARTE:
+            continue
+        x0, y0 = pos[nome][0] * T, pos[nome][1] * T
+        W, H = w * T, h * T
+        emenda = nome in EMENDAVEIS
+        for y in range(H):
+            for x in range(W):
+                q = px[x0 + x, y0 + y]
+                if not q[3]:
+                    continue
+                lx, ly = (x % 32, y % 32) if emenda else (x, y)
+                k = (ruido(lx, ly, 32, 4, 71) - 0.5) * 16 + (hashf(lx, ly, 72) - 0.5) * 8
+                if not emenda:
+                    k += 10 - 20 * ((x / W) * 0.4 + (y / H) * 0.6)      # luz de cima à esquerda
+                r, g, b = tom_quente(*q[:3])
+                px[x0 + x, y0 + y] = (max(0, min(255, int(r + k))), max(0, min(255, int(g + k))), max(0, min(255, int(b + k * 0.8))), q[3])
+
+
+def unificar(folha, pos):
+    texturizar(folha, pos)
+    pal = paleta_da_arte()
+    rgb = folha.im.convert('RGB').quantize(palette=pal, dither=Image.Dither.NONE).convert('RGB')
+    alfa = folha.im.getchannel('A')
+    folha.im = Image.merge('RGBA', (*rgb.split(), alfa))
+    folha.px = folha.im.load()
+
+
 # ============================================================ montagem
 def gerar():
     pos, linhas = empacotar()
@@ -1879,6 +1949,7 @@ def gerar():
         if tt:
             colocar(nome, tt)
 
+    unificar(folha, pos)
     destino = os.path.join(RAIZ, 'public', 'img', 'tileset32')
     os.makedirs(destino, exist_ok=True)
     folha.im.save(os.path.join(destino, 'tileset.png'), optimize=True)

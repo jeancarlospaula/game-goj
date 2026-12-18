@@ -239,3 +239,49 @@ export function desenharNaPraca(ctx, s32, cx, by) {
   ctx.drawImage(img, p.x, p.y, p.w, p.h, Math.round(cx - w / 2), Math.round(by - h), w, h);
   return true;
 }
+
+// ------------------------------------------------------------------ enfeites das festas (no mundo: metade do tamanho)
+const meia = (ctx, nome, x, y, cx = 0, cy = 0, w, h) => { // célula/peça desenhada na metade do tamanho
+  const p = atlas?.[nome]; if (!p) return;
+  const sw = (w ?? p.w / R) * R, sh = (h ?? p.h / R) * R;
+  ctx.drawImage(img, p.x + cx * R, p.y + cy * R, sw, sh, Math.round(x), Math.round(y), sw / 2, sh / 2);
+};
+// Presépio: o estábulo desde o Advento; as figuras chegam com a novena (info.pecas), o Menino no Natal, os Reis no dia 6
+export function presepio32(ctx, tx, ty, info, now) {
+  if (!pronto32() || !info) return false;
+  const x = tx * TILE - 16, y = ty * TILE - 16, n = info.pecas || 0;
+  meia(ctx, 'presepio_estabulo', x, y);
+  if (n >= 1) { const g = 0.5 + Math.sin(now / 400) * 0.15; ctx.fillStyle = `rgba(255,214,120,${g * 0.45})`; ctx.beginPath(); ctx.arc(x + 42, y + 14, 6, 0, Math.PI * 2); ctx.fill(); }
+  const fig = (i, fx, fy) => meia(ctx, 'presepio_figuras', x + fx, y + fy, i, 0, 1, 1);
+  if (n >= 2) fig(4, 3, 15);              // boi
+  if (n >= 3) fig(5, 29, 15);             // burro
+  if (n >= 5) fig(3, -14, 16);            // pastor
+  if (n >= 7) fig(1, 9, 13);              // José
+  if (n >= 8) fig(0, 23, 13);             // Maria
+  if (info.menino) { fig(2, 16, 17); ctx.fillStyle = 'rgba(255,240,170,0.3)'; ctx.beginPath(); ctx.arc(x + 24, y + 25, 8, 0, Math.PI * 2); ctx.fill(); }
+  if (n >= 9) { const g = 0.6 + Math.sin(now / 300) * 0.4; ctx.fillStyle = `rgba(255,240,170,${g})`; ctx.beginPath(); ctx.arc(x + 24, y - 8, 4, 0, Math.PI * 2); ctx.fill(); }
+  if (info.reis) for (let i = 0; i < 3; i++) meia(ctx, 'reis_magos', x + 48 + i * 11, y + 16 + (i % 2), i, 0, 1, 1);
+  return true;
+}
+export function arvoreNatal32(ctx, tx, ty, now) {
+  if (!pronto32()) return false;
+  meia(ctx, 'arvore_natal', tx * TILE - 8, ty * TILE + 16 - 48);
+  const g = (Math.sin(now / 350) + 1) / 2; // estrela piscando
+  ctx.fillStyle = `rgba(255,240,170,${0.25 + g * 0.35})`; ctx.beginPath(); ctx.arc(tx * TILE + 8, ty * TILE - 29, 5, 0, Math.PI * 2); ctx.fill();
+  return true;
+}
+export function luzesNatal32(ctx, x0, x1, ty) {
+  if (!pronto32()) return false;
+  for (let x = x0; x < x1; x += 2) meia(ctx, 'luzes_natal', x * TILE, ty * TILE - 6, 0, 0, Math.min(2, x1 - x), 1);
+  return true;
+}
+export function bandeirinhas32(ctx, x0, x1, ty) {
+  if (!pronto32()) return false;
+  for (let x = x0; x < x1; x += 2) meia(ctx, 'bandeirinhas', x * TILE, ty * TILE - 6, 0, 0, Math.min(2, x1 - x), 1);
+  return true;
+}
+export function barraca32(ctx, tx, ty) {
+  if (!pronto32()) return false;
+  meia(ctx, 'barraca_festa', tx * TILE - 16, ty * TILE - 32);
+  return true;
+}

@@ -10,7 +10,7 @@ import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
 import { renderInterior, VISUAL_NOVO } from './art.js';
 import { PREDIOS } from './exteriores.js';
 import { carregarTileset, tilesetPronto, desenharPeca } from './tileset.js';
-import { carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32 } from './render32.js';
+import { carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32 } from './render32.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
 import { sugerirInstalar } from './instalar.js';
@@ -1245,19 +1245,21 @@ function draw(now) {
   // Jardim que floresce com as fases
   // Enfeites do tempo litúrgico e das festas
   const tl = tempoHoje();
-  if (app.state?.presepio) drawPresepio(ctx, LUGAR_PRESEPIO.x, LUGAR_PRESEPIO.y, app.state.presepio, now);
+  const v32 = VISUAL_NOVO && pronto32();
+  if (app.state?.presepio && !(v32 && presepio32(ctx, LUGAR_PRESEPIO.x, LUGAR_PRESEPIO.y, app.state.presepio, now))) drawPresepio(ctx, LUGAR_PRESEPIO.x, LUGAR_PRESEPIO.y, app.state.presepio, now);
   if (tl.id === 'advento') drawCoroaAdvento(ctx, 19, 6, tl.velas, now);
   if (tl.id === 'quaresma' || tl.id === 'semanaSanta') drawVeuRoxo(ctx, 29, 2);
   if (tl.id === 'pascoa') drawCirio(ctx, 25, 6, now);
   if (tl.mes?.nome === 'Mês de Maria') drawFloresMaria(ctx, LUGAR_MARIA.x - 1, LUGAR_MARIA.y, now);
   if (tl.enfeitesNatal) {
-    for (const [x0, x1, y] of LUZES_NATAL) drawLuzesNatal(ctx, x0, x1, y, now);
-    for (const y of ruasComLuzes()) { drawLuzesNatal(ctx, 2, 28, y, now); drawLuzesNatal(ctx, 31, 58, y, now); }
-    drawArvoreNatal(ctx, ARVORE_NATAL.x, ARVORE_NATAL.y, now);
+    const luzes = (x0, x1, y) => (v32 && luzesNatal32(ctx, x0, x1, y)) || drawLuzesNatal(ctx, x0, x1, y, now);
+    for (const [x0, x1, y] of LUZES_NATAL) luzes(x0, x1, y);
+    for (const y of ruasComLuzes()) { luzes(2, 28, y); luzes(31, 58, y); }
+    if (!(v32 && arvoreNatal32(ctx, ARVORE_NATAL.x, ARVORE_NATAL.y, now))) drawArvoreNatal(ctx, ARVORE_NATAL.x, ARVORE_NATAL.y, now);
   }
   if (app.state?.festa) {
-    drawBandeirinhas(ctx, 2, 56, 30.6, now);
-    [[14, 31, '#e85d5d', 'pipoca'], [18, 31, '#3f7fd6', 'doces'], [40, 31, '#3fae5a', 'pipoca'], [46, 31, '#f2a03c', 'doces']].forEach(([x, y, c, r]) => drawBarraca(ctx, x, y, c, r));
+    if (!(v32 && bandeirinhas32(ctx, 2, 56, 30.6))) drawBandeirinhas(ctx, 2, 56, 30.6, now);
+    [[14, 31, '#e85d5d', 'pipoca'], [18, 31, '#3f7fd6', 'doces'], [40, 31, '#3fae5a', 'pipoca'], [46, 31, '#f2a03c', 'doces']].forEach(([x, y, c, r]) => (v32 && barraca32(ctx, x, y)) || drawBarraca(ctx, x, y, c, r));
   }
 
   const extrasPascoa = tl.id === 'pascoa' ? 30 : 0;
