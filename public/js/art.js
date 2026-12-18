@@ -258,7 +258,7 @@ function drawTile(ctx, ch, tx, ty) {
       }
       break;
     }
-    case 'Y': { // água do rio: margem de terra e grama onde encosta na terra firme
+    case 'y': { // água do rio: margem de terra e grama onde encosta na terra firme
       const agua = (dx, dy) => 'YJ'.includes(M.tile(tx + dx, ty + dy));
       p(0, 0, 16, 16, '#3d8fd1');
       p(0, 4, 16, 8, '#4a9ddc');
@@ -270,10 +270,10 @@ function drawTile(ctx, ch, tx, ty) {
       if (r(30) > 0.85) { p(3, 6, 4, 3, '#3f8a3a'); p(4, 6, 1, 1, '#f4a3c0'); } // vitória-régia
       break;
     }
-    case 'J': { // ponte de madeira: tábuas atravessadas e corrimão nas bordas
+    case 'j': { // ponte de madeira: tábuas atravessadas e corrimão nas bordas
       p(0, 0, 16, 16, '#3d8fd1');
       for (let y = 0; y < 16; y += 4) { p(0, y, 16, 3, '#a8784e'); p(0, y + 3, 16, 1, '#6b432a'); p(2 + Math.floor(r(y) * 10), y + 1, 2, 1, '#c49668'); }
-      const ponte = dx => M.tile(tx + dx, ty) === 'J';
+      const ponte = dx => M.tile(tx + dx, ty) === 'j';
       if (!ponte(-1)) { p(0, 0, 3, 16, '#7a5236'); p(0, 0, 1, 16, '#4e3220'); if (ty % 2 === 0) p(0, 1, 3, 3, '#5a3a24'); }
       if (!ponte(1)) { p(13, 0, 3, 16, '#7a5236'); p(15, 0, 1, 16, '#4e3220'); if (ty % 2 === 0) p(13, 1, 3, 3, '#5a3a24'); }
       break;
@@ -667,7 +667,7 @@ function drawTile(ctx, ch, tx, ty) {
       p(L ? 2 : 0, 9, 16 - (L ? 2 : 0) - (R ? 2 : 0), 5, '#3f7fd6'); p(L ? 2 : 0, 9, 16 - (L ? 2 : 0) - (R ? 2 : 0), 1, '#5a95e6');
       break;
     }
-    case 'F': { // forno / fogão
+    case 'O': { // forno / fogão
       drawTile(ctx, M.base(tx, ty), tx, ty);
       p(1, 1, 14, 14, '#5c5f66'); p(1, 1, 14, 2, '#7a7e86');
       p(3, 6, 10, 7, '#2a2a30'); p(4, 9, 8, 3, '#e8692c'); p(5, 8, 2, 2, '#ffb030'); p(9, 8, 2, 2, '#ffb030');

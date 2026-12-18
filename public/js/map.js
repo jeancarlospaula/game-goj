@@ -58,8 +58,8 @@ export const PONTES = [[28, 31], [12, 13]];
 //  B  quadro das fases M  mural da Palavra
 //  q  piso da pastoral N  imagem de Nossa Senhora  b  estante  s  sofá  r  tapete
 //  Q  lousa do quiz    d  lote do bairro (cercado)  l  poste de luz  F  confessionário (na parede)  R  palco do salão
-//  Y  água do rio       J  ponte de madeira
-export const SOLID = new Set('twWGXpALSkCUPTKBMNbsnQdlIVFY'.split(''));
+//  y  água do rio       j  ponte de madeira (minúsculas: Y e J maiúsculos são a cama e a lousa dos interiores)
+export const SOLID = new Set('twWGXpALSkCUPTKBMNbsnQdlIVFy'.split(''));
 
 export const INTERACT = {
   L: { id: 'lectio',   label: 'Fazer a Lectio Divina' },
@@ -173,9 +173,9 @@ function build() {
   // corre de um lado ao outro um pouco ondulado (3 tiles de largura); as pontes deixam passar
   for (let x = 1; x < W - 1; x++) {
     const topo = RIO_TOPO(x);
-    for (let y = topo; y < topo + 3; y++) set(x, y, 'Y');
+    for (let y = topo; y < topo + 3; y++) set(x, y, 'y');
   }
-  for (const [x0, x1] of PONTES) for (let x = x0; x <= x1; x++) for (let y = 40; y <= 45; y++) if (tileAt0(x, y) === 'Y') set(x, y, 'J');
+  for (const [x0, x1] of PONTES) for (let x = x0; x <= x1; x++) for (let y = 40; y <= 45; y++) if (tileAt0(x, y) === 'y') set(x, y, 'j');
 
   // ---------- Postes de luz (acendem à noite) ----------
   for (const [x, y] of [[6, 22], [22, 22], [36, 22], [52, 22], [24, 26], [34, 26],

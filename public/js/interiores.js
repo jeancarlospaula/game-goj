@@ -4,9 +4,9 @@
 // Legenda dos interiores
 //  W parede de tijolo  w parede de pedra  G janela  J lousa  i placa (informações da construção)
 //  h madeira  q piso claro  f piso xadrez  m mármore  e degrau  c tapete vermelho  r tapete
-//  T mesa  o cadeira  s sofá  b estante  P planta  K balcão  F forno/fogão  Y cama
+//  T mesa  o cadeira  s sofá  b estante  P planta  K balcão  O forno/fogão  Y cama
 //  p banco de igreja  A altar  S sacrário  k castiçal  E porta (saída)
-const SOLIDOS = new Set('WwGJiTsbPKFYpASkX'.split(''));
+const SOLIDOS = new Set('WwGJiTsbPKOYpASkX'.split(''));
 const ASSENTOS = new Set(['o', 's', 'p']);
 
 const PLANTAS = {
@@ -112,7 +112,7 @@ const PISO = { casa: 'h', padaria: 'h', catequese: 'h', biblioteca: 'h', acolhid
 // Móveis da casa: cada um tem preço em tijolos e lugar fixo na planta (x, y, tile)
 export const MOVEIS_CASA = {
   cama:      { nome: 'Cama', emoji: '🛏️', custo: 15, tiles: [[9, 1, 'Y'], [10, 1, 'Y']] },
-  cozinha:   { nome: 'Cozinha (balcão e fogão)', emoji: '🍳', custo: 20, tiles: [[5, 1, 'K'], [6, 1, 'K'], [7, 1, 'F']] },
+  cozinha:   { nome: 'Cozinha (balcão e fogão)', emoji: '🍳', custo: 20, tiles: [[5, 1, 'K'], [6, 1, 'K'], [7, 1, 'O']] },
   mesa:      { nome: 'Mesa com cadeiras', emoji: '🪑', custo: 15, tiles: [[8, 3, 'T'], [9, 3, 'T'], [8, 4, 'o'], [9, 4, 'o']] },
   sofa:      { nome: 'Sofá', emoji: '🛋️', custo: 15, tiles: [[1, 3, 's'], [2, 3, 's']] },
   estante:   { nome: 'Estante de livros', emoji: '📚', custo: 10, tiles: [[1, 1, 'b'], [2, 1, 'b']] },

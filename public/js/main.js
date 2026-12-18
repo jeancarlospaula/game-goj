@@ -592,7 +592,7 @@ const COR_MINI = {
   f: '#efe7d6', m: '#f4f1ea', e: '#d6cdb9', c: '#b8322e', p: '#8a5a36', A: '#f4f1ea', L: '#c9a46a', S: '#e0b84a', k: '#efe7d6', C: '#8a5a36',
   U: '#9fc7e0', P: '#5f9e45', h: '#c9955e', T: '#a8784e', o: '#a8784e', K: '#a8784e', B: '#7a5236', M: '#7a5236', q: '#cfe3ef', N: '#9fc7e0',
   b: '#7a5236', s: '#b85c5c', r: '#b8322e', Q: '#2e4a3a', d: '#7d6a4f', l: '#cbbd99', I: '#c9a46a', V: '#efe7d6', Z: '#efe7d6', F: '#6d3f8f', R: '#8a5530',
-  Y: '#3d8fd1', J: '#a8784e',
+  y: '#3d8fd1', j: '#a8784e',
 };
 const mini = { el: $('#minimapa'), cv: $('#minimapa-cv'), base: null, px: 2, y0: 0, linhas: 0, ultimo: 0 };
 let miniAberto = localStorage.getItem('minimapa') ? localStorage.getItem('minimapa') === '1' : innerWidth > 700;
@@ -1342,9 +1342,9 @@ function desenharCorrenteza(now) {
   const y0 = Math.max(0, Math.floor(camY / TILE)), y1 = Math.min(H - 1, Math.ceil((camY + viewH) / TILE));
   const t = now / 1000;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    if (tileAt(x, y) !== 'Y') continue;
+    if (tileAt(x, y) !== 'y') continue;
     const ox = x * TILE, oy = y * TILE;
-    const cima = tileAt(x, y - 1) !== 'Y' && tileAt(x, y - 1) !== 'J', baixo = tileAt(x, y + 1) !== 'Y' && tileAt(x, y + 1) !== 'J';
+    const cima = tileAt(x, y - 1) !== 'y' && tileAt(x, y - 1) !== 'j', baixo = tileAt(x, y + 1) !== 'y' && tileAt(x, y + 1) !== 'j';
     for (let i = 0; i < 3; i++) {
       const fy = 4 + ((i * 5 + y * 3) % 9);                       // linha do reflexo dentro do tile
       if ((cima && fy < 4) || (baixo && fy > 11)) continue;
