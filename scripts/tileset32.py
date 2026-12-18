@@ -2510,6 +2510,63 @@ def detalhe_copa(t, ox, oy, var, lados, canto, dmap):
                 t.p(ox + x, oy + y, c('#3a2414') if x in (bx, bx + 3) else c('#6e4626') if x == bx + 1 else c('#55361e'))
 
 
+
+TERRA_CAMINHO = [c('#9a7040'), c('#ac8048'), c('#bc9052'), c('#c99e5c'), c('#d6ad68'), c('#e2bd78')]
+
+
+def terra_caminho(var):
+    """Terra batida amarelada: manchas suaves, marquinhas de pisada e pedrinhas (emenda nas bordas)."""
+    t = Tela(32, 32)
+    for y in range(32):
+        for x in range(32):
+            v = ruido(x, y, 32, 8, 110 + var) * 0.55 + ruido(x, y, 32, 4, 114 + var) * 0.3 + (BAYER[y & 3][x & 3] / 16 - 0.5) * 0.15
+            t.p(x, y, escolhe(TERRA_CAMINHO, v))
+    for i in range(3 + var):
+        x, y = 3 + int(hashf(var, i, 115) * 26), 3 + int(hashf(var, i, 116) * 26)
+        g = [c('#8c8478'), c('#aaa294'), c('#c8c0b0')]
+        t.r(x, y, 2, 2, g[1]); t.p(x, y, g[2]); t.p(x + 1, y + 1, g[0]); t.p(x, y + 2, c('#86643a')); t.p(x + 1, y + 2, c('#86643a'))
+    return t
+
+
+def vitoria_regia(var):
+    t = Tela(32, 32)
+    folhas = [(16, 17, 9, 6)] if var != 1 else [(11, 14, 7, 4.5), (21, 21, 6, 4)]
+    for (cx, cy, rx, ry) in folhas:
+        for y in range(32):
+            for x in range(32):
+                d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+                ang = math.atan2(y - cy, x - cx)
+                if d > 1 or (-0.35 < ang < 0.05 and d > 0.05):       # o cortezinho da folha
+                    continue
+                cor_ = c('#2f6e2e') if d > 0.75 else c('#58a44a') if (x - cx) + (y - cy) * 1.5 < -2 else c('#438a3c')
+                if abs(ang) % 0.9 < 0.08 and d < 0.7:
+                    cor_ = c('#2f6e2e')                                        # nervuras
+                t.p(x, y, cor_)
+    if var == 2:
+        for (dx, dy, cor_) in ((0, -2, c('#fbe0ec')), (-2, 0, c('#f4a9cb')), (2, 0, c('#f4a9cb')), (0, 0, c('#f7d23a')), (-1, -1, c('#ffffff')), (1, -1, c('#ffffff'))):
+            t.r(14 + dx, 14 + dy, 2, 2, cor_)
+    t.im = contorno_fino(t.im, c('#1e3c26')); t.px = t.im.load()
+    return t
+
+
+def pedras_margem(var):
+    t = Tela(32, 32)
+    pedras = [[(14, 18, 8, 6), (23, 22, 5, 4)], [(16, 19, 10, 6.5)], [(10, 20, 5, 4), (19, 17, 6, 5), (24, 23, 4, 3)]][var]
+    for (cx, cy, rx, ry) in pedras:
+        for y in range(32):
+            for x in range(32):
+                d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+                if d > 1:
+                    continue
+                v = 0.55 - (x - cx) / (rx * 2.5) - (y - cy) / (ry * 1.6) + ruido(x, y, 32, 4, 120 + var) * 0.25
+                cor_ = escolhe([c('#4a4844'), c('#64605a'), c('#7e7a72'), c('#9a958a'), c('#bab4a6'), c('#d6d0c0')], max(0, min(0.999, v)))
+                if y > cy + ry * 0.45:
+                    cor_ = tom(cor_, -26)                                     # parte molhada
+                t.p(x, y, cor_)
+    t.im = contorno_fino(t.im, c('#24221e')); t.px = t.im.load()
+    return t
+
+
 def gruta_desenhada():
     t = Tela(64, 96)
     t.sombra_chao(32, 92, 28, 3)
@@ -2584,7 +2641,7 @@ def vitral_desenhado():
 # ============================================================ unificar paleta e textura
 # peças que já vêm da arte (só passam pela paleta); as outras ganham a granulação, a luz e o tom quente da arte
 DA_ARTE = set()  # nenhuma peça vem de recorte: tudo é desenhado pixel a pixel
-EMENDAVEIS = {'grama', 'copa_mata', 'caminho_pedra', 'agua_rio', 'terra_lote', 'canteiro_flores', 'cerca_viva', 'piso_pedra_igreja', 'marmore_presbiterio',
+EMENDAVEIS = {'grama', 'copa_mata', 'terra_caminho', 'caminho_pedra', 'agua_rio', 'terra_lote', 'canteiro_flores', 'cerca_viva', 'piso_pedra_igreja', 'marmore_presbiterio',
               'degrau_presbiterio', 'madeira_salao', 'madeira_palco', 'tapete_vermelho', 'carpete_pastoral', 'tapete_sala',
               'parede_pedra_igreja', 'parede_tijolo', 'parede_reboco', 'ponte_madeira'}
 
@@ -2601,7 +2658,8 @@ def paleta_da_arte(n=150):
                  '#0f3a2c', '#16503a', '#1f6646', '#2b7c52', '#3f945e', '#5fae6c',
                  '#0c2614', '#12341a', '#184420', '#205628', '#2b6a30', '#3a7e38',
                  '#24501c', '#2f6422', '#3d7a28', '#4f9230', '#66aa3a', '#84c24a', '#a6d860',
-                 '#d8402e', '#ff8a6a', '#f7d23a', '#ffe98a', '#e88a2a']
+                 '#d8402e', '#ff8a6a', '#f7d23a', '#ffe98a', '#e88a2a',
+                 '#9a7040', '#ac8048', '#bc9052', '#c99e5c', '#d6ad68', '#e2bd78', '#86643a', '#2f6e2e', '#438a3c', '#58a44a']
     q = ARTE.quantize(n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
     cores = q.getpalette()[:n * 3]
     for h in destaques:
@@ -2833,6 +2891,9 @@ def gerar():
                                                   cachos=[(0.5, 0.34, 0.26), (0.24, 0.42, 0.21), (0.76, 0.4, 0.21), (0.38, 0.2, 0.19), (0.66, 0.22, 0.18),
                                                           (0.14, 0.32, 0.12), (0.86, 0.3, 0.12), (0.5, 0.5, 0.2), (0.32, 0.52, 0.14), (0.68, 0.52, 0.14)]))
     colocar_lista('plantas_baixas', [planta_baixa(i) for i in range(8)])
+    colocar_lista('terra_caminho', [terra_caminho(i) for i in range(4)])
+    colocar_lista('vitoria_regia', [vitoria_regia(i) for i in range(3)])
+    colocar_lista('pedras_margem', [pedras_margem(i) for i in range(3)])
     colocar('copa_mata', autotile(mat_copa, mat_grama_tufos, margem=9, jitter=7, contorno=c('#08180c'), detalhe=detalhe_copa))
     colocar('poste', poste())
     colocar('banco_praca', banco_praca())

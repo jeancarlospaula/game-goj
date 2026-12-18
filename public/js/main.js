@@ -1462,7 +1462,7 @@ function desenharCorrenteza(now) {
   const y0 = Math.max(0, Math.floor(camY / TILE)), y1 = Math.min(H - 1, Math.ceil((camY + viewH) / TILE));
   const t = now / 1000;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    if (tileAt(x, y) !== 'y') continue;
+    if (tileAt(x, y) !== 'y' || y < 40) continue;   // só o rio corre (o laguinho da praça fica parado)
     const ox = x * TILE, oy = y * TILE;
     const cima = tileAt(x, y - 1) !== 'y' && tileAt(x, y - 1) !== 'j', baixo = tileAt(x, y + 1) !== 'y' && tileAt(x, y + 1) !== 'j';
     for (let i = 0; i < 3; i++) {

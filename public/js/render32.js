@@ -191,8 +191,8 @@ export function renderMap32() {
   };
   return desenharGrade(tileAt, W, H, {
     base: baseCidade, onde: (x, y) => { const id = areaAt(x, y).id; return ['igreja', 'salao', 'pastoral'].includes(id) ? id : null; },
-    chaoDe: (ch, x, y) => (ch === ',' && y >= Y_BAIRRO ? '.' : (ch === 't' && ehMata(x, y)) || (ch === 'x' && y === ZONA_PRACA_Y - 1) ? '§' : ch),
-    depoisDoChao: ctx => { ruasCurvas(ctx); plantasBaixas(ctx); },
+    chaoDe: (ch, x, y) => ((ch === ',' && y >= Y_BAIRRO) || ehLago(x, y) ? '.' : (ch === 't' && ehMata(x, y)) || (ch === 'x' && y === ZONA_PRACA_Y - 1) ? '§' : ch),
+    depoisDoChao: ctx => { ruasCurvas(ctx); laguinho(ctx); plantasBaixas(ctx); enfeitesAgua(ctx); },
   });
 }
 
@@ -204,11 +204,55 @@ function plantasBaixas(ctx) {
   for (let y = ZONA_PRACA_Y + 1; y < H; y++) for (let x = 0; x < W; x++) {
     if (tileAt(x, y) !== '.' || hash(x, y, 31) > 0.24) continue;
     let perto = false;
-    for (let j = -1; j <= 1 && !perto; j++) for (let i = -1; i <= 1; i++) if (',zuj'.includes(tileAt(x + i, y + j))) { perto = true; break; }
+    for (let j = -1; j <= 1 && !perto; j++) for (let i = -1; i <= 1; i++) if (',zujy'.includes(tileAt(x + i, y + j))) { perto = true; break; }
     if (perto) continue;
     let v = hash(x, y, 32), k = 0;
     while (k < PESO_PLANTAS.length - 1 && v > PESO_PLANTAS[k]) { v -= PESO_PLANTAS[k]; k++; }
     cel(ctx, 'plantas_baixas', k, 0, x * R, y * R);
+  }
+}
+
+// ------------------------------------------------------------------ laguinho da praça (água acima do rio), em curva
+const ehLago = (x, y) => y < 40 && y > ZONA_PRACA_Y && tileAt(x, y) === 'y';
+function laguinho(ctx) {
+  const cels = [];
+  for (let y = ZONA_PRACA_Y + 1; y < 40; y++) for (let x = 0; x < W; x++) if (ehLago(x, y)) cels.push([(x + 0.5) * R, (y + 0.5) * R]);
+  if (!cels.length) return;
+  const p = atlas.agua_rio, t = atlas.terra_caminho;
+  const pad = (px, py) => { const c = document.createElement('canvas'); c.width = c.height = R; c.getContext('2d').drawImage(img, px, py, R, R, 0, 0, R, R); return ctx.createPattern(c, 'repeat'); };
+  const agua = pad(p.x + R, p.y + R), terra = pad(t.x, t.y);
+  const forma = (extra, estilo) => {
+    ctx.fillStyle = estilo; ctx.beginPath();
+    for (const [x, y] of cels) { const r = R * 0.78 + extra; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
+    ctx.fill();
+  };
+  ctx.save();
+  forma(8, 'rgba(36,50,18,0.25)');       // sombra na grama
+  forma(6, terra);                       // margem de terra batida
+  forma(2, '#5a3e22');                   // barranco
+  forma(0, agua);
+  forma(-12, 'rgba(20,50,110,0.28)');    // fundo mais escuro no meio
+  ctx.strokeStyle = 'rgba(200,235,255,0.55)'; ctx.lineWidth = 2;   // reflexo na beira de cima
+  for (const [x, y] of cels) if (!cels.some(([a, b]) => a === x && b === y - R)) { ctx.beginPath(); ctx.arc(x, y, R * 0.78 - 3, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+  ctx.restore();
+}
+
+// ------------------------------------------------------------------ água: vitórias-régias e pedras na margem
+// o laguinho (acima do rio) tem bem mais folhas; as pedras ficam na beira, por cima do barranco
+function enfeitesAgua(ctx) {
+  const agua = (x, y) => tileAt(x, y) === 'y';
+  for (let y = ZONA_PRACA_Y + 1; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!agua(x, y)) continue;
+    const lago = y < 40;
+    const beiraCima = !agua(x, y - 1) && tileAt(x, y - 1) !== 'j', beiraBaixo = !agua(x, y + 1) && tileAt(x, y + 1) !== 'j';
+    if ((lago || !beiraCima) && hash(x, y, 51) < (lago ? 0.4 : 0.07)) cel(ctx, 'vitoria_regia', Math.floor(hash(x, y, 52) * 3), 0, x * R, y * R);
+    if (lago) {                                    // no laguinho: pedras em volta, onde a margem faz curva
+      const fora = [[0, -1], [1, 0], [0, 1], [-1, 0]].filter(([i, j]) => !agua(x + i, y + j));
+      fora.forEach(([i, j], k) => { if (hash(x, y, 57 + k) < 0.4) cel(ctx, 'pedras_margem', Math.floor(hash(x, y, 60 + k) * 3), 0, x * R + i * 20, y * R + j * 20); });
+      continue;
+    }
+    if (beiraCima && hash(x, y, 53) < 0.24) cel(ctx, 'pedras_margem', Math.floor(hash(x, y, 54) * 3), 0, x * R, y * R - 12);
+    if (beiraBaixo && hash(x, y, 55) < 0.2) cel(ctx, 'pedras_margem', Math.floor(hash(x, y, 56) * 3), 0, x * R, y * R + 14);
   }
 }
 
@@ -222,35 +266,51 @@ const suaviza = (v, raio, vezes = 2) => {
   return a;
 };
 function ruasCurvas(ctx) {
-  const p = atlas.caminho_pedra;
-  const ladrilho = document.createElement('canvas'); ladrilho.width = ladrilho.height = R;
-  ladrilho.getContext('2d').drawImage(img, p.x + R, p.y + R, R, R, 0, 0, R, R);
+  // trilhas de terra batida: a largura varia ao longo do caminho (borda solta), com pedrinhas na beira
+  const p = atlas.terra_caminho;
+  const ladrilho = document.createElement('canvas'); ladrilho.width = ladrilho.height = 2 * R;
+  const lg = ladrilho.getContext('2d');
+  for (let k = 0; k < 4; k++) lg.drawImage(img, p.x + k * R, p.y, R, R, (k % 2) * R, (k >> 1) * R, R, R);
   const padrao = ctx.createPattern(ladrilho, 'repeat');
   const linhas = [];
   for (const topo of RUAS) {
     const xs = [], ys = [];
     for (let x = topo.ini; x <= topo.fim; x++) { xs.push(x + 0.5); ys.push(topo[x] + 1); }
-    xs.unshift(topo.ini + 0.4); ys.unshift(ys[0]); xs.push(topo.fim + 0.6); ys.push(ys[ys.length - 1]);
     linhas.push(suaviza(ys, 2).map((y, i) => [xs[i], y]));
   }
   const ys = [], xs = [];
-  for (let y = Y_BAIRRO - 1; y <= H - 3; y++) { ys.push(y + 0.5); xs.push(AVENIDA_X(y) + 1); }
-  linhas.push(suaviza(xs, 3).map((x, i) => [x, ys[i]]));
-  const tracar = pts => {
-    ctx.beginPath(); ctx.moveTo(pts[0][0] * R, pts[0][1] * R);
-    for (let i = 1; i < pts.length - 1; i++) {
-      const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
-      ctx.quadraticCurveTo(pts[i][0] * R, pts[i][1] * R, mx * R, my * R);
+  for (let y = Y_BAIRRO; y <= H - 3; y++) { ys.push(y + 0.5); xs.push(AVENIDA_X(y) + 1); }
+  linhas.push(suaviza(xs, 3).map((x, i) => [x, ys[i]]).filter(([, y]) => y > Y_BAIRRO + 0.8));
+  // bolinhas ao longo de cada linha: o raio sobe e desce devagar, com umas barriguinhas aqui e ali
+  const bolas = [];
+  linhas.forEach((l, k) => {
+    let s = 0;
+    for (let i = 0; i < l.length - 1; i++) {
+      const [ax, ay] = l[i], [bx, by] = l[i + 1];
+      for (let f = 0; f < 1; f += 0.2) {
+        s += 0.2;
+        const r = 0.98 + Math.sin(s * 0.8 + k * 1.7) * 0.12 + Math.sin(s * 2.1 + k) * 0.07 + Math.max(0, Math.sin(s * 0.37 + k * 2.3) - 0.75) * 0.9;
+        bolas.push([(ax + (bx - ax) * f) * R, (ay + (by - ay) * f) * R, r * R]);
+      }
     }
-    const u = pts[pts.length - 1]; ctx.lineTo(u[0] * R, u[1] * R);
+  });
+  const camada = (extra, estilo) => {
+    ctx.fillStyle = estilo; ctx.beginPath();
+    for (const [x, y, r] of bolas) { ctx.moveTo(x + r + extra, y); ctx.arc(x, y, r + extra, 0, Math.PI * 2); }
+    ctx.fill();
   };
   ctx.save();
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const camada = (largura, estilo) => { ctx.lineWidth = largura; ctx.strokeStyle = estilo; for (const l of linhas) { tracar(l); ctx.stroke(); } };
-  camada(2 * R + 6, 'rgba(40,52,20,0.35)');   // sombra na grama
-  camada(2 * R, '#6e5238');                    // meio-fio de pedras escuras
-  camada(2 * R - 6, '#9a7552');
-  camada(2 * R - 10, padrao);                  // pedras do calçamento
+  camada(5, 'rgba(36,50,18,0.22)');      // sombrinha na grama
+  camada(2, '#7a5a30');                  // beirada de terra mais escura
+  camada(0, padrao);
+  // pedrinhas soltas na beira da trilha
+  bolas.forEach(([x, y, r], i) => {
+    if (hash(i, 7, 41) > 0.06) return;
+    const a = hash(i, 8, 42) * Math.PI * 2, px = Math.round(x + Math.cos(a) * (r - 3)), py = Math.round(y + Math.sin(a) * (r - 3));
+    ctx.fillStyle = '#5c5448'; ctx.fillRect(px - 1, py - 1, 5, 4);
+    ctx.fillStyle = '#a8a090'; ctx.fillRect(px, py - 1, 3, 2);
+    ctx.fillStyle = '#d0c8b6'; ctx.fillRect(px, py - 1, 1, 1);
+  });
   ctx.restore();
 }
 

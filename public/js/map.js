@@ -222,6 +222,8 @@ function build() {
     [2, 35], [57, 39], [10, 39], [24, 39], [35, 39], [45, 40]]) if (tileAt0(x, y) === '.') set(x, y, 't');
   rect(18, 32, 3, 1, 'v'); rect(39, 32, 3, 1, 'v'); rect(14, 35, 3, 1, 'v'); rect(43, 35, 3, 1, 'v'); rect(26, 38, 2, 1, 'v'); rect(32, 38, 2, 1, 'v');
   for (const [x, y] of [[10, 37], [17, 33], [40, 33], [47, 38]]) { set(x, y, 'n'); set(x + 1, y, 'n'); }
+  // laguinho do lado direito da praça, de margem irregular
+  for (const [y, x0, x1] of [[32, 50, 53], [33, 49, 54], [34, 49, 54], [35, 50, 53]]) for (let x = x0; x <= x1; x++) set(x, y, 'y');
   set(35, 35, 'Z');                                 // manjedoura: o presépio é desenhado conforme o tempo litúrgico
   // por último: a área de cada enfeite grande fica sólida (nada colocado antes pode deixá-la livre)
   for (const d of ENFEITES) if (d.solido) rect(d.solido[0], d.solido[1], d.solido[2], d.solido[3], 'u');
