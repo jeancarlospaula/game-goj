@@ -78,19 +78,13 @@ let saindo = false;
 const canvas = $('#game');
 const ctx = canvas.getContext('2d');
 let mapCanvas = renderMap();
-// Tileset (peças recortadas da arte): os prédios da praça usam sempre; no visual Novo, o mapa e os interiores também
-carregarTileset().then(ok => {
-  if (!ok || !VISUAL_NOVO) return;
-  mapCanvas = renderMap();
+// Tileset 32x32 (tudo desenhado pixel a pixel): os prédios e enfeites da praça usam sempre;
+// no visual Novo, o mapa, os interiores e as construções do bairro também
+carregarTileset32().then(ok32 => {
+  if (!ok32 || !VISUAL_NOVO) return;
+  mapCanvas = renderMap32();
   cenasInteriores.clear();
   if (C !== CIDADE) C = cenaDe(C.id);
-  // e o tileset 32x32 (o dobro de detalhe) por cima de tudo
-  carregarTileset32().then(ok32 => {
-    if (!ok32) return;
-    mapCanvas = renderMap32();
-    cenasInteriores.clear();
-    if (C !== CIDADE) C = cenaDe(C.id);
-  });
 });
 
 const candles = [];
@@ -1306,9 +1300,9 @@ function draw(now) {
     .filter(e => C !== CIDADE || !VISUAL_NOVO || predioDe(e.rx, e.ry) === meu)
     .sort((a, b) => a.ry - b.ry);
   // prédios e enfeites da praça entram na mesma ordem de profundidade (quem passa atrás fica escondido)
-  const fundo = C === CIDADE && tilesetPronto() ? [
-    ...FACHADAS.map(f => ({ ord: f.y1 + 0.6, f: () => (VISUAL_NOVO && pronto32() ? desenharNaPraca(ctx, f.s32, f.cx, f.by) : desenharPeca(ctx, f.sprite, f.px, f.py)) })),
-    ...ENFEITES.map(d => ({ ord: d.base + 0.6, f: () => (VISUAL_NOVO && pronto32() ? desenharNaPraca(ctx, d.s32, d.cx, d.by) : desenharPeca(ctx, d.sprite, d.px, d.py)) })),
+  const fundo = C === CIDADE && pronto32() ? [
+    ...FACHADAS.map(f => ({ ord: f.y1 + 0.6, f: () => desenharNaPraca(ctx, f.s32, f.cx, f.by) })),
+    ...ENFEITES.map(d => ({ ord: d.base + 0.6, f: () => desenharNaPraca(ctx, d.s32, d.cx, d.by) })),
     // árvores e postes (só os que estão perto da tela)
     ...(VISUAL_NOVO && pronto32() ? altos32().filter(a => a.x + a.w > camX - 8 && a.x < camX + viewW + 8 && a.y + a.h > camY - 8 && a.y < camY + viewH + 8)
       .map(a => ({ ord: a.ord, f: () => desenharAlto(ctx, a) })) : []),
@@ -1329,7 +1323,7 @@ function draw(now) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `700 ${Math.round(13 * dpr)}px system-ui, sans-serif`;
   const placas = C !== CIDADE ? [] : meu ? [{ ...AREAS[meu], y: AREAS[meu].y + 0.2 }]
-    : FACHADAS.map(f => ({ name: f.nome, x: f.x0, w: f.x1 - f.x0 + 1, y: (VISUAL_NOVO && pronto32() ? f.by - tamanho32(f.s32).h / 2 : f.py) / TILE + 0.2 })).concat([{ name: AREAS.bairro.name, x: AREAS.bairro.x, w: AREAS.bairro.w, y: AREAS.bairro.y + 1 }]);
+    : FACHADAS.map(f => ({ name: f.nome, x: f.x0, w: f.x1 - f.x0 + 1, y: (pronto32() ? f.by - tamanho32(f.s32).h / 2 : f.py) / TILE + 0.2 })).concat([{ name: AREAS.bairro.name, x: AREAS.bairro.x, w: AREAS.bairro.w, y: AREAS.bairro.y + 1 }]);
   for (const a of placas) {
     const [sx, sy] = toScreen(a.x + a.w / 2, a.y - 0.45);
     const tw = ctx.measureText(a.name).width + 16 * dpr;
