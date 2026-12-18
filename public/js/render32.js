@@ -1,7 +1,7 @@
 // Visual Novo em 32x32: desenha a cidade, os interiores, as construções e os enfeites com o tileset 32x32
 // (public/img/tileset32/, gerado por scripts/tileset32.py). A lógica do jogo continua em tiles de 16; aqui cada
 // tile vira 32 pixels de desenho, e o canvas é desenhado na metade do tamanho (o dobro de detalhe na tela).
-import { TILE, W, H, tileAt, areaAt, seatFacing } from './map.js';
+import { TILE, W, H, tileAt, areaAt, seatFacing, RUAS, AVENIDA_X } from './map.js';
 
 export const R = 32;               // pixels de desenho por tile
 let img = null, atlas = null;
@@ -160,7 +160,7 @@ function seatFacing0(x, y, t, area) {
 
 // ------------------------------------------------------------------ mapa e interiores
 // Desenha uma grade (cidade ou interior) num canvas de 32 px por tile
-function desenharGrade(tile, w, h, { base, interior = false, onde = () => null }) {
+function desenharGrade(tile, w, h, { base, interior = false, onde = () => null, chaoDe = ch => ch, depoisDoChao = null }) {
   const cv = document.createElement('canvas');
   cv.width = w * R; cv.height = h * R;
   const ctx = cv.getContext('2d');
@@ -168,8 +168,9 @@ function desenharGrade(tile, w, h, { base, interior = false, onde = () => null }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const ch = tile(x, y), t = (ax, ay) => tile(x + ax, y + ay);
     const b = DE_PAREDE.includes(ch) ? (interior || areaAtSafe(onde, x, y) !== 'igreja' ? 'W' : 'w') : base(x, y);
-    chao(ctx, ch, t, x, y, x * R, y * R, b, interior);
+    chao(ctx, chaoDe(ch, x, y), t, x, y, x * R, y * R, b, interior);
   }
+  if (depoisDoChao) depoisDoChao(ctx);
   // objetos, linha por linha (os de baixo cobrem os de cima)
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const ch = tile(x, y);
@@ -187,7 +188,53 @@ export function renderMap32() {
     if (id === 'pastoral') return 'q';
     return '.';
   };
-  return desenharGrade(tileAt, W, H, { base: baseCidade, onde: (x, y) => { const id = areaAt(x, y).id; return ['igreja', 'salao', 'pastoral'].includes(id) ? id : null; } });
+  return desenharGrade(tileAt, W, H, {
+    base: baseCidade, onde: (x, y) => { const id = areaAt(x, y).id; return ['igreja', 'salao', 'pastoral'].includes(id) ? id : null; },
+    chaoDe: (ch, x, y) => (ch === ',' && y >= Y_BAIRRO ? '.' : ch),   // no bairro, as ruas são desenhadas em curva (abaixo)
+    depoisDoChao: ruasCurvas,
+  });
+}
+
+// ------------------------------------------------------------------ ruas do bairro em curva
+// Por onde se anda continua sendo a faixa de tiles da rua; o desenho segue uma linha suavizada por ela, então
+// os degraus de um lote para o outro viram curvas. Pinta por cima da grama e por baixo dos objetos.
+const Y_BAIRRO = 45;
+const suaviza = (v, raio, vezes = 2) => {
+  let a = v.slice();
+  for (let k = 0; k < vezes; k++) a = a.map((_, i) => { let s = 0, n = 0; for (let j = i - raio; j <= i + raio; j++) if (a[j] != null) { s += a[j]; n++; } return s / n; });
+  return a;
+};
+function ruasCurvas(ctx) {
+  const p = atlas.caminho_pedra;
+  const ladrilho = document.createElement('canvas'); ladrilho.width = ladrilho.height = R;
+  ladrilho.getContext('2d').drawImage(img, p.x + R, p.y + R, R, R, 0, 0, R, R);
+  const padrao = ctx.createPattern(ladrilho, 'repeat');
+  const linhas = [];
+  for (const topo of RUAS) {
+    const xs = [], ys = [];
+    for (let x = topo.ini; x <= topo.fim; x++) { xs.push(x + 0.5); ys.push(topo[x] + 1); }
+    xs.unshift(topo.ini + 0.4); ys.unshift(ys[0]); xs.push(topo.fim + 0.6); ys.push(ys[ys.length - 1]);
+    linhas.push(suaviza(ys, 2).map((y, i) => [xs[i], y]));
+  }
+  const ys = [], xs = [];
+  for (let y = Y_BAIRRO - 1; y <= H - 3; y++) { ys.push(y + 0.5); xs.push(AVENIDA_X(y) + 1); }
+  linhas.push(suaviza(xs, 3).map((x, i) => [x, ys[i]]));
+  const tracar = pts => {
+    ctx.beginPath(); ctx.moveTo(pts[0][0] * R, pts[0][1] * R);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+      ctx.quadraticCurveTo(pts[i][0] * R, pts[i][1] * R, mx * R, my * R);
+    }
+    const u = pts[pts.length - 1]; ctx.lineTo(u[0] * R, u[1] * R);
+  };
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const camada = (largura, estilo) => { ctx.lineWidth = largura; ctx.strokeStyle = estilo; for (const l of linhas) { tracar(l); ctx.stroke(); } };
+  camada(2 * R + 6, 'rgba(40,52,20,0.35)');   // sombra na grama
+  camada(2 * R, '#6e5238');                    // meio-fio de pedras escuras
+  camada(2 * R - 6, '#9a7552');
+  camada(2 * R - 10, padrao);                  // pedras do calçamento
+  ctx.restore();
 }
 
 export function renderInterior32(pl) {

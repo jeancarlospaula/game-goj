@@ -1263,7 +1263,7 @@ function draw(now) {
   if (tl.enfeitesNatal) {
     const luzes = (x0, x1, y) => (v32 && luzesNatal32(ctx, x0, x1, y)) || drawLuzesNatal(ctx, x0, x1, y, now);
     for (const [x0, x1, y] of LUZES_NATAL) luzes(x0, x1, y);
-    for (const y of ruasComLuzes()) { luzes(2, 28, y); luzes(31, 58, y); }
+    for (const [x0, x1, y] of ruasComLuzes()) luzes(x0, x1, y);
     if (!(v32 && arvoreNatal32(ctx, ARVORE_NATAL.x, ARVORE_NATAL.y, now))) drawArvoreNatal(ctx, ARVORE_NATAL.x, ARVORE_NATAL.y, now);
   }
   if (app.state?.festa) {
@@ -1637,7 +1637,7 @@ function drawLighting(now, ents) {
   windows.forEach(([x, y]) => hole(x + 0.5, y + 1, 1.6, 0.6));
   const tlL = tempoHoje();
   if (tlL.enfeitesNatal) {
-    for (const [x0, x1, y] of [...LUZES_NATAL, ...ruasComLuzes().flatMap(y => [[2, 28, y], [31, 58, y]])]) for (let x = x0; x < x1; x += 3) hole(x + 0.5, y + 0.2, 1.2, 0.5);
+    for (const [x0, x1, y] of [...LUZES_NATAL, ...ruasComLuzes()]) for (let x = x0; x < x1; x += 3) hole(x + 0.5, y + 0.2, 1.2, 0.5);
     hole(ARVORE_NATAL.x + 0.5, ARVORE_NATAL.y - 1.2, 2.6, 0.9);
   }
   if (app.state?.presepio) hole(46, 21, 3, 0.9);
@@ -1777,8 +1777,8 @@ const LUZES_NATAL = [[4, 12, 27.4], [25, 35, 28.6], [46, 56, 27.4]];
 const ARVORE_NATAL = { x: 37, y: 32 };
 function ruasComLuzes() {
   const fases = app.state?.completedCount ?? 0;
-  const ruas = [...new Set(LOTS.filter(l => CIDADE_COMPLETA || lotLiberado(l, fases, predios()).ok).map(l => l.y + 4))];
-  return ruas;
+  // um trecho de luzinhas na rua em frente a cada lote já aberto: [x inicial, x final, linha]
+  return LOTS.filter(l => CIDADE_COMPLETA || lotLiberado(l, fases, predios()).ok).map(l => [l.x - 1, l.x + l.w + 1, l.y + l.h + 1]);
 }
 let tlCache = { dia: null, v: { id: 'comum' } };
 function tempoHoje() {

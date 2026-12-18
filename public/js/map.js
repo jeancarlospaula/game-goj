@@ -20,9 +20,37 @@ export const AREAS = {
 const LOT_ROWS = [0, 3, 7, 12, 18, 25, 32, 40, 50, 60].map((unlock, i) => ({ y: 46 + i * 8, unlock }));
 export const OCUPACAO_PARA_CRESCER = 0.75;
 const LOT_XS = [3, 9, 15, 21, 33, 39, 45, 51];
-export const LOTS = LOT_ROWS.flatMap((r, ri) => LOT_XS.map((x, xi) => ({
-  id: `L${ri + 1}-${xi + 1}`, x, y: r.y, w: 4, h: 3, unlock: r.unlock, row: ri,
-})));
+// Para o bairro não parecer um tabuleiro: cada rua acompanha uma onda suave (os lotes sobem e descem com ela)
+// e os lotes ficam um pouco desencontrados na horizontal. Os dois lotes junto da avenida não avançam sobre ela.
+const ONDA = (x, row) => Math.round(Math.sin(x / 6.5 + row * 0.55) * 1.15);
+const DESLOCA = [0, 1, 0, -1];
+export const LOTS = LOT_ROWS.flatMap((r, ri) => LOT_XS.map((x0, xi) => {
+  let dx = DESLOCA[(xi + ri) % 4];
+  if (xi === 3) dx = Math.min(0, dx);
+  if (xi === 4) dx = Math.max(0, dx);
+  const x = x0 + dx;
+  const dy = Math.max(ri === 0 ? 0 : -1, ONDA(x + 2, ri));        // a primeira fileira não encosta no rio
+  return { id: `L${ri + 1}-${xi + 1}`, x, y: r.y + dy, w: 4, h: 3, unlock: r.unlock, row: ri };
+}));
+// Rua de cada fileira: passa colada na frente dos lotes (uma linha de grama no meio) e, entre um lote e outro,
+// sobe ou desce aos poucos. topo[x] = primeira das duas linhas da rua na coluna x.
+export const RUAS = LOT_ROWS.map((r, ri) => {
+  const topo = [];
+  for (const l of LOTS) if (l.row === ri) for (let x = l.x; x < l.x + l.w; x++) topo[x] = l.y + l.h + 1;
+  const fixos = topo.map((v, x) => (v == null ? null : x)).filter(x => x != null);
+  for (let x = 2; x <= 57; x++) {
+    if (topo[x] != null) continue;
+    const e = fixos.filter(c => c < x).pop(), d = fixos.find(c => c > x);
+    topo[x] = e == null ? topo[d] : d == null ? topo[e] : Math.round(topo[e] + (topo[d] - topo[e]) * (x - e) / (d - e));
+  }
+  // as pontas não terminam todas na mesma coluna: cada rua vai um pouco além do último lote, de um jeito diferente
+  const meus = LOTS.filter(l => l.row === ri);
+  topo.ini = Math.max(2, Math.min(...meus.map(l => l.x)) - 1 - (ri * 2) % 3);
+  topo.fim = Math.min(57, Math.max(...meus.map(l => l.x + l.w)) + (ri * 5) % 3);
+  return topo;
+});
+// Avenida que desce da ponte para o bairro, fazendo curvas leves (coluna da esquerda das duas)
+export const AVENIDA_X = y => (y < 46 ? 29 : 29 + Math.round(Math.sin((y - 46) / 7)));
 export const lotById = id => LOTS.find(l => l.id === id);
 // O lote está liberado? Devolve { ok, motivo }
 export function lotLiberado(lot, fases, buildings) {
@@ -197,11 +225,20 @@ function build() {
   for (const d of ENFEITES) if (d.solido) rect(d.solido[0], d.solido[1], d.solido[2], d.solido[3], 'u');
 
   // ---------- Bairro da Paróquia ----------
-  rect(29, 38, 2, H - 40, ',');               // avenida que desce da praça para a ponte e o bairro
-  for (const r of LOT_ROWS) rect(2, r.y + 4, W - 4, 2, ',');      // ruas
+  for (let y = 38; y < H - 2; y++) { const x = AVENIDA_X(y); set(x, y, ','); set(x + 1, y, ','); }   // avenida da ponte ao bairro
+  for (const topo of RUAS) for (let x = topo.ini; x <= topo.fim; x++) { set(x, topo[x], ','); set(x, topo[x] + 1, ','); }   // ruas
   for (const l of LOTS) rect(l.x, l.y, l.w, l.h, 'd');
-  for (const [x, y] of [[27, 46], [32, 54], [27, 62], [32, 70], [27, 70], [32, 46], [57, 47], [2, 55], [57, 63], [2, 71]]) set(x, y, 't');
-  LOT_ROWS.slice(4).forEach((r, i) => { set(i % 2 ? 32 : 27, r.y, 't'); set(i % 2 ? 2 : 57, r.y + 1, 't'); });
+  // árvores e canteiros soltos na grama entre as fileiras: nunca na frente de um lote (por onde se entra),
+  // nem colados do lado dele, nem a menos de um tile da avenida
+  const sorteio = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const frente = (x, y) => LOTS.some(l => y >= l.y + l.h && y <= l.y + l.h && x >= l.x - 1 && x <= l.x + l.w);
+  const colado = (x, y) => lotAt(x - 1, y) || lotAt(x + 1, y);
+  for (let y = 46; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+    if (tileAt0(x, y) !== '.' || frente(x, y) || colado(x, y) || Math.abs(x - AVENIDA_X(y) - 0.5) < 2.6) continue;
+    if (['t', 'v'].includes(tileAt0(x - 1, y)) || ['t', 'v'].includes(tileAt0(x, y - 1))) continue;   // nada grudado
+    const r = sorteio(x, y);
+    if (r < 0.2) set(x, y, 't'); else if (r < 0.26) set(x, y, 'v');
+  }
   // Bancos de 2 lugares pelo bairro (x, y = lugar da esquerda)
   for (const [x, y] of [
     [25, 49], [31, 57], [25, 65], [31, 73],          // junto à avenida
