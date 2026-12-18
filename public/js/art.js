@@ -259,7 +259,7 @@ function drawTile(ctx, ch, tx, ty) {
       break;
     }
     case 'y': { // água do rio: margem de terra e grama onde encosta na terra firme
-      const agua = (dx, dy) => 'YJ'.includes(M.tile(tx + dx, ty + dy));
+      const agua = (dx, dy) => { const t = M.tile(tx + dx, ty + dy); return t === 'y' || t === 'j'; };
       p(0, 0, 16, 16, '#3d8fd1');
       p(0, 4, 16, 8, '#4a9ddc');
       for (let i = 0; i < 3; i++) { const x = Math.floor(r(i) * 12), y = 3 + Math.floor(r(i + 5) * 10); p(x, y, 4, 1, '#8cc8f0'); }
