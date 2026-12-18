@@ -325,7 +325,7 @@ export function isWalkable(x, y) {
 // Onde dá para andar na cidade, contando as construções do bairro (predios: lote -> construção).
 // Construções abertas: só o miolo é sólido (o resto do lote é grama). Casas e construções fechadas: o lote inteiro
 // e a faixa de grama ao lado que o desenho ocupa (o desenho é mais largo que o lote). Lote vazio e obra: cercados.
-const MIOLO_ABERTO = { fonte: [1, 1, 2, 2], poco: [1, 1, 2, 2], coreto: [0, 1, 4, 2], jardim: [1, 0, 2, 2], campinho: null };
+export const MIOLO_ABERTO = { fonte: [1, 1, 2, 2], poco: [1, 1, 2, 2], coreto: [0, 1, 4, 2], jardim: [1, 0, 2, 2], campinho: null };
 const ocupaAoLado = b => b?.done && !(b.type in MIOLO_ABERTO) && b.type !== 'horta' && b.type !== 'lago' && b.type !== 'roda';
 export function caminhavelCidade(x, y, predios) {
   if (!Number.isInteger(x) || !Number.isInteger(y)) return false;

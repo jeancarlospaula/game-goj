@@ -3,7 +3,7 @@ import { TILE, W, H, MAP, AREAS, INTERACT, GARDEN_SLOTS, LOTS, tileAt, isWalkabl
 import { renderMap, charSheet, npcSheet, drawGardenFlower, drawLot, SHIRTS, cabineRoda } from './art.js';
 import { missaNoMomento, roteiro, atoresNoMomento, faseAtual, momentosDaMissa } from './missa.js';
 import { tempoLiturgico } from './calendario.js';
-import { lotLiberado, portaEm, ZONA_PRACA_Y, FACHADAS, ENFEITES, caminhavelCidade, SAIDAS } from './map.js';
+import { lotLiberado, portaEm, ZONA_PRACA_Y, FACHADAS, ENFEITES, caminhavelCidade, SAIDAS, MIOLO_ABERTO } from './map.js';
 import { drawPresepio, drawCoroaAdvento, drawCirio, drawVeuRoxo, drawFloresMaria, drawBandeirinhas, drawBarraca, drawLuzesNatal, drawArvoreNatal } from './art.js';
 import { BUILDINGS, DECORACOES, ACESSORIOS, RODA_VOLTA_MS, RODA_CABINES, cabineDeBaixo, PEIXES } from './city.js';
 import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
@@ -11,7 +11,7 @@ import { renderInterior, VISUAL_NOVO } from './art.js';
 import { PREDIOS } from './exteriores.js';
 import { carregarTileset, tilesetPronto, desenharPeca } from './tileset.js';
 import { folhaPersonagem, folhaMinistro, colunaQuadro, PW, PH } from './personagens.js';
-import { carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32, altos32, desenharAlto } from './render32.js';
+import { predio32, carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32, altos32, desenharAlto } from './render32.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
 import { sugerirInstalar } from './instalar.js';
@@ -1247,7 +1247,22 @@ function draw(now) {
     if ((lot.y + 4) * TILE < camY || (lot.y - 2) * TILE > camY + viewH) continue;
     const b = predios()[lot.id];
     const desenhar = () => drawLot(ctx, lot, b, !b && !lotLiberado(lot, completed, predios()).ok, b ? SHIRTS[b.shirt] : null, now, Date.now() + clockOffset);
-    if (VISUAL_NOVO && pronto32() && b?.done && b.type !== 'roda' && b.type !== 'lago') lotesComProfundidade.push({ ord: lot.y + lot.h - 1 + 0.6, f: desenhar });
+    const novo = VISUAL_NOVO && pronto32() && b?.done && b.type !== 'roda' && b.type !== 'lago';
+    if (novo && b.type in MIOLO_ABERTO) {
+      // dá para andar por dentro do lote (fonte, poço, coreto, jardim, campinho): o desenho vai no chão, por baixo de
+      // quem anda, e só a parte do meio (a que é sólida) é desenhada de novo na ordem de profundidade, cobrindo quem está atrás
+      desenhar();
+      const n = MIOLO_ABERTO[b.type], s32 = n && predio32(b.type, SHIRTS[b.shirt]);
+      if (s32) lotesComProfundidade.push({
+        ord: lot.y + n[1] + n[3] - 1 + 0.6,
+        f: () => {
+          ctx.save(); ctx.beginPath();
+          ctx.rect((lot.x + n[0]) * TILE, (lot.y + n[1] - 0.25) * TILE, n[2] * TILE, (n[3] + 0.25) * TILE); ctx.clip();
+          ctx.drawImage(s32, lot.x * TILE + 32 - s32.width / 4, lot.y * TILE - 32, s32.width / 2, s32.height / 2);
+          ctx.restore();
+        },
+      });
+    } else if (novo) lotesComProfundidade.push({ ord: lot.y + lot.h - 1 + 0.6, f: desenhar });
     else desenhar();
   }
 
