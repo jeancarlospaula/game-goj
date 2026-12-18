@@ -3,12 +3,13 @@ import { TILE, W, H, MAP, AREAS, INTERACT, GARDEN_SLOTS, LOTS, tileAt, isWalkabl
 import { renderMap, charSheet, npcSheet, drawGardenFlower, drawLot, SHIRTS, cabineRoda } from './art.js';
 import { missaNoMomento, roteiro, atoresNoMomento, faseAtual, momentosDaMissa } from './missa.js';
 import { tempoLiturgico } from './calendario.js';
-import { lotLiberado } from './map.js';
+import { lotLiberado, portaEm, ZONA_PRACA_Y, FACHADAS, ENFEITES } from './map.js';
 import { drawPresepio, drawCoroaAdvento, drawCirio, drawVeuRoxo, drawFloresMaria, drawBandeirinhas, drawBarraca, drawLuzesNatal, drawArvoreNatal } from './art.js';
 import { BUILDINGS, DECORACOES, ACESSORIOS, RODA_VOLTA_MS, RODA_CABINES, cabineDeBaixo, PEIXES } from './city.js';
 import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
 import { renderInterior, VISUAL_NOVO } from './art.js';
-import { exterior, PREDIOS } from './exteriores.js';
+import { PREDIOS } from './exteriores.js';
+import { carregarTileset, tilesetPronto, desenharPeca } from './tileset.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
 import { sugerirInstalar } from './instalar.js';
@@ -75,7 +76,14 @@ let saindo = false;
 
 const canvas = $('#game');
 const ctx = canvas.getContext('2d');
-const mapCanvas = renderMap();
+let mapCanvas = renderMap();
+// Tileset (peças recortadas da arte): os prédios da praça usam sempre; no visual Novo, o mapa e os interiores também
+carregarTileset().then(ok => {
+  if (!ok || !VISUAL_NOVO) return;
+  mapCanvas = renderMap();
+  cenasInteriores.clear();
+  if (C !== CIDADE) C = cenaDe(C.id);
+});
 
 const candles = [];
 const lamps = [];
@@ -341,6 +349,9 @@ function onMessage(m) {
       break;
     }
     case 'leave': players.delete(m.id); updateOnline(); break;
+    case 'porta': // o servidor confirmou a passagem pela porta
+      if (local && (local.x !== m.x || local.y !== m.y) && !path.length) Object.assign(local, { x: m.x, y: m.y, rx: m.x, ry: m.y, fx: m.x, fy: m.y, d: m.d, moving: false });
+      break;
     case 'move': {
       const e = players.get(m.id); if (!e) break;
       if (Math.abs(m.x - e.x) + Math.abs(m.y - e.y) > 3) { e.rx = e.fx = m.x; e.ry = e.fy = m.y; }
@@ -595,7 +606,7 @@ const COR_MINI = {
   f: '#efe7d6', m: '#f4f1ea', e: '#d6cdb9', c: '#b8322e', p: '#8a5a36', A: '#f4f1ea', L: '#c9a46a', S: '#e0b84a', k: '#efe7d6', C: '#8a5a36',
   U: '#9fc7e0', P: '#5f9e45', h: '#c9955e', T: '#a8784e', o: '#a8784e', K: '#a8784e', B: '#7a5236', M: '#7a5236', q: '#cfe3ef', N: '#9fc7e0',
   b: '#7a5236', s: '#b85c5c', r: '#b8322e', Q: '#2e4a3a', d: '#7d6a4f', l: '#cbbd99', I: '#c9a46a', V: '#efe7d6', Z: '#efe7d6', F: '#6d3f8f', R: '#8a5530',
-  y: '#3d8fd1', j: '#a8784e',
+  y: '#3d8fd1', j: '#a8784e', u: '#b9543a', z: '#cbbd99', x: '#120c08',
 };
 const mini = { el: $('#minimapa'), cv: $('#minimapa-cv'), base: null, px: 2, y0: 0, linhas: 0, ultimo: 0 };
 let miniAberto = localStorage.getItem('minimapa') ? localStorage.getItem('minimapa') === '1' : innerWidth > 700;
@@ -606,7 +617,7 @@ function baseMinimapa() {
   return c;
 }
 function desenharMinimapa(now) {
-  const el = mini.el, naCidade = !!local && C === CIDADE && !local.at;
+  const el = mini.el, naCidade = !!local && C === CIDADE && !local.at && local.y >= ZONA_PRACA_Y; // dentro dos prédios da praça, fecha
   el.hidden = !local;
   el.classList.toggle('fechado', !miniAberto || !naCidade);
   el.classList.toggle('pendente', missoesPendentes().length > 0);
@@ -618,8 +629,8 @@ function desenharMinimapa(now) {
   const fases = app.state?.completedCount ?? 0;
   const liberados = LOTS.filter(l => lotLiberado(l, fases, predios()).ok || predios()[l.id]);
   const fim = Math.min(H, Math.max(46, local.y + 12, ...liberados.map(l => l.y + 12))); // nunca deixa o jogador fora do mapa
-  const linhas = Math.min(fim, Math.round((innerWidth > 700 ? 170 : 130) / px));
-  const y0 = Math.max(0, Math.min(fim - linhas, Math.round(local.y - linhas / 2)));
+  const linhas = Math.min(fim - ZONA_PRACA_Y, Math.round((innerWidth > 700 ? 170 : 130) / px));
+  const y0 = Math.max(ZONA_PRACA_Y, Math.min(fim - linhas, Math.round(local.y - linhas / 2)));
   Object.assign(mini, { px, y0, linhas });
   const cv = mini.cv, w = Math.round(W * px), h = Math.round(linhas * px), r = devicePixelRatio || 1;
   if (cv.width !== w * r || cv.height !== h * r) { cv.width = w * r; cv.height = h * r; cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
@@ -782,6 +793,13 @@ function findPath(sx, sy, tx, ty) {
     if (cur === goal) break;
     if (c > dist[cur]) continue;
     const cx = cur % W, cy = (cur / W) | 0;
+    // porta de prédio da praça: passagem direta para o outro lado (dentro/fora)
+    const porta = C === CIDADE && portaEm(cx, cy);
+    if (porta) {
+      const n = porta.y * W + porta.x, nc = c + 1;
+      if (nc < dist[n]) { dist[n] = nc; prev[n] = cur; push(nc, n); }
+      continue; // quem pisa na porta é levado: não anda para os lados dela
+    }
     for (const [dx, dy] of DIRS8) {
       const nx = cx + dx, ny = cy + dy;
       if (nx < 0 || ny < 0 || nx >= W || ny >= H || !canStep(cx, cy, dx, dy)) continue;
@@ -1026,9 +1044,19 @@ function finishStepIfDone(now) {
   local.chainAt = undefined;
   if (local.moving && now - local.t0 >= (local.dur || STEP_MS)) {
     local.moving = false;
+    atravessarPorta();
     const end = local.t0 + local.dur;
     if (now - end < 60) local.chainAt = end; // emenda o próximo passo exatamente no fim do anterior
   }
+}
+
+// Terminou o passo em cima da porta de um prédio: aparece do outro lado (o servidor faz o mesmo)
+function atravessarPorta() {
+  const porta = C === CIDADE && !local.sit && portaEm(local.x, local.y);
+  if (!porta) return;
+  Object.assign(local, { x: porta.x, y: porta.y, rx: porta.x, ry: porta.y, fx: porta.x, fy: porta.y, d: porta.d, moving: false });
+  local.chainAt = undefined;
+  if (path.length && path[0][0] === porta.x && path[0][1] === porta.y) path.shift(); // a rota já contava com o outro lado
 }
 
 function updateLocal(now) {
@@ -1171,17 +1199,23 @@ function draw(now) {
   if (!local) {
     // fundo bonito atrás do login
     camX = (Math.sin(now / 9000) * 0.5 + 0.5) * Math.max(0, W * TILE - viewW);
-    camY = Math.max(0, Math.min(H * TILE - viewH, 6 * TILE));
+    camY = Math.max(0, Math.min(H * TILE - viewH, (ZONA_PRACA_Y + 2) * TILE));
   } else {
     zoomDoPasseio();
     // música sacra dentro da Matriz, da Capela de Adoração e do Santuário
     musicaDoLugar((C === CIDADE ? areaAt(local.x, local.y).id === 'igreja' : ['capela', 'santuario'].includes(C.type)) ? 'igreja' : 'bairro');
     const tx = (local.rx + 0.5) * TILE - viewW / 2, ty = (local.ry + 0.5) * TILE - viewH / 2;
-    const cw = C.w * TILE, ch = C.h * TILE;
-    camX = Math.max(0, Math.min(cw - viewW, tx));
-    camY = Math.max(0, Math.min(ch - viewH, ty));
-    if (viewW > cw) camX = (cw - viewW) / 2;   // interior menor que a tela: centralizado
-    if (viewH > ch) camY = (ch - viewH) / 2;
+    // limites da câmera: a cena inteira; na cidade, ou a sala em que a pessoa está (faixa dos interiores) ou a cidade (sem a faixa)
+    let x0 = 0, y0 = 0, x1 = C.w * TILE, y1 = C.h * TILE;
+    if (C === CIDADE) {
+      const sala = local.ry < ZONA_PRACA_Y ? AREAS[areaAt(Math.round(local.rx), Math.round(local.ry)).id] : null;
+      if (sala && PREDIOS.includes(areaAt(Math.round(local.rx), Math.round(local.ry)).id)) { x0 = (sala.x - 1) * TILE; y0 = (sala.y - 1) * TILE; x1 = (sala.x + sala.w + 1) * TILE; y1 = (sala.y + sala.h + 1) * TILE; }
+      else y0 = ZONA_PRACA_Y * TILE;
+    }
+    camX = Math.max(x0, Math.min(x1 - viewW, tx));
+    camY = Math.max(y0, Math.min(y1 - viewH, ty));
+    if (viewW > x1 - x0) camX = x0 - (viewW - (x1 - x0)) / 2;   // sala menor que a tela: centralizada
+    if (viewH > y1 - y0) camY = y0 - (viewH - (y1 - y0)) / 2;
   }
   if (C !== CIDADE) { ctx.fillStyle = '#1e140c'; ctx.fillRect(0, 0, W2, H2); }
   camX = Math.round(camX * scale) / scale; camY = Math.round(camY * scale) / scale;
@@ -1214,8 +1248,8 @@ function draw(now) {
     drawArvoreNatal(ctx, ARVORE_NATAL.x, ARVORE_NATAL.y, now);
   }
   if (app.state?.festa) {
-    drawBandeirinhas(ctx, 2, 56, 22.6, now);
-    [[5, 25, '#e85d5d', 'pipoca'], [19, 25, '#3f7fd6', 'doces'], [38, 25, '#3fae5a', 'pipoca'], [52, 25, '#f2a03c', 'doces']].forEach(([x, y, c, r]) => drawBarraca(ctx, x, y, c, r));
+    drawBandeirinhas(ctx, 2, 56, 30.6, now);
+    [[14, 31, '#e85d5d', 'pipoca'], [18, 31, '#3f7fd6', 'doces'], [40, 31, '#3fae5a', 'pipoca'], [46, 31, '#f2a03c', 'doces']].forEach(([x, y, c, r]) => drawBarraca(ctx, x, y, c, r));
   }
 
   const extrasPascoa = tl.id === 'pascoa' ? 30 : 0;
@@ -1261,7 +1295,13 @@ function draw(now) {
   const ents = [...[...players.values()].filter(mesmaCena), ...(C === CIDADE ? npcs : [])]
     .filter(e => C !== CIDADE || !VISUAL_NOVO || predioDe(e.rx, e.ry) === meu)
     .sort((a, b) => a.ry - b.ry);
-  for (const e of ents) if (e.at?.tipo !== 'roda') drawEntity(e, now);
+  // prédios e enfeites da praça entram na mesma ordem de profundidade (quem passa atrás fica escondido)
+  const fundo = C === CIDADE && tilesetPronto() ? [
+    ...FACHADAS.map(f => ({ ord: f.y1 + 0.6, f: () => desenharPeca(ctx, f.sprite, f.px, f.py) })),
+    ...ENFEITES.map(d => ({ ord: d.base + 0.6, f: () => desenharPeca(ctx, d.sprite, d.px, d.py) })),
+  ] : [];
+  const camada = [...ents.map(e => ({ ord: e.ry, e })), ...fundo].sort((a, b) => a.ord - b.ord);
+  for (const it of camada) { if (it.e) { if (it.e.at?.tipo !== 'roda') drawEntity(it.e, now); } else it.f(); }
   if (C === CIDADE) desenharPassageiros(ents);
   if (C === CIDADE && VISUAL_NOVO) desenharPredios(meu);
 
@@ -1275,7 +1315,9 @@ function draw(now) {
   // Nomes dos lugares
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `700 ${Math.round(13 * dpr)}px system-ui, sans-serif`;
-  for (const a of C === CIDADE ? Object.values(AREAS) : []) {
+  const placas = C !== CIDADE ? [] : meu ? [{ ...AREAS[meu], y: AREAS[meu].y + 0.2 }]
+    : FACHADAS.map(f => ({ name: f.nome, x: f.x0, w: f.x1 - f.x0 + 1, y: f.py / TILE + 0.2 })).concat([{ name: AREAS.bairro.name, x: AREAS.bairro.x, w: AREAS.bairro.w, y: AREAS.bairro.y + 1 }]);
+  for (const a of placas) {
     const [sx, sy] = toScreen(a.x + a.w / 2, a.y - 0.45);
     const tw = ctx.measureText(a.name).width + 16 * dpr;
     ctx.fillStyle = 'rgba(40,25,15,0.72)';
@@ -1346,21 +1388,10 @@ function draw(now) {
 
 // ------------------------------------------------------------------ prédios por fora (visual Novo)
 // Fora: telhado e fachada cobrem a sala. Dentro: o telhado some aos poucos, o lado de fora escurece e a sala ganha luz quente.
-const opacidadeTelhado = { igreja: 1, salao: 1, pastoral: 1 };
 let escuroFora = 0;
 function predioDe(x, y) { const id = areaAt(Math.round(x), Math.round(y)).id; return PREDIOS.includes(id) ? id : null; }
 function meuPredio() { return C === CIDADE && local && VISUAL_NOVO ? predioDe(local.rx, local.ry) : null; }
 function desenharPredios(meu) {
-  for (const id of PREDIOS) {
-    const alvo = id === meu ? 0 : 1;
-    opacidadeTelhado[id] += (alvo - opacidadeTelhado[id]) * 0.18;
-    if (Math.abs(alvo - opacidadeTelhado[id]) < 0.01) opacidadeTelhado[id] = alvo;
-    if (opacidadeTelhado[id] <= 0) continue;
-    const s = exterior(id);
-    ctx.globalAlpha = opacidadeTelhado[id];
-    ctx.drawImage(s.cv, s.x, s.y);
-    ctx.globalAlpha = 1;
-  }
   escuroFora += ((meu ? 1 : 0) - escuroFora) * 0.15;
   if (escuroFora < 0.01) { escuroFora = 0; return; }
   const a = AREAS[meu || ultimoPredio];
@@ -1506,7 +1537,7 @@ const lightCv = document.createElement('canvas');
 const lctx = lightCv.getContext('2d');
 const FIREFLIES = Array.from({ length: 22 }, (_, i) => {
   const left = i % 2 === 0;
-  return { x: (left ? 3 : 43) + ((i * 7.31) % 13), y: 27 + ((i * 5.17) % 12), p: i * 1.7 }; // no parque
+  return { x: (left ? 3 : 43) + ((i * 7.31) % 13), y: 32 + ((i * 5.17) % 8), p: i * 1.7 }; // no parque
 });
 
 function drawLighting(now, ents) {
@@ -1690,8 +1721,8 @@ function celebrate(info) {
 
 // ------------------------------------------------------------------ tempo litúrgico do dia
 // Enfeites de Natal: luzinhas na igreja, no salão e no centro de pastoral, nas ruas do bairro já abertas e a árvore da praça
-const LUZES_NATAL = [[17, 42, 20], [2, 16, 20], [43, 58, 20]];
-const ARVORE_NATAL = { x: 42, y: 22 };
+const LUZES_NATAL = [[4, 12, 27.4], [25, 35, 28.6], [46, 56, 27.4]];
+const ARVORE_NATAL = { x: 37, y: 32 };
 function ruasComLuzes() {
   const fases = app.state?.completedCount ?? 0;
   const ruas = [...new Set(LOTS.filter(l => CIDADE_COMPLETA || lotLiberado(l, fases, predios()).ok).map(l => l.y + 4))];

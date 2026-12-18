@@ -2,6 +2,8 @@
 // Não muda o mapa nem as regras: só como cada tile é desenhado. O visual clássico continua em art.js.
 // Escolhido por cada jogador em Ajustes (localStorage 'visual' = 'novo').
 
+import { tilesetPronto, desenharTextura, desenharPeca, encaixarPeca, peca } from './tileset.js';
+
 export const VISUAL_NOVO = typeof localStorage !== 'undefined' && localStorage.getItem('visual') === 'novo';
 
 // ------------------------------------------------------------------ ruído e cores
@@ -39,7 +41,7 @@ function pintar(h, fn) {
 const escolhe = (lista, v) => lista[Math.max(0, Math.min(lista.length - 1, Math.floor(v * lista.length)))];
 
 // ------------------------------------------------------------------ paletas
-const GRAMA = ['#3c7a2c', '#4a8c34', '#58a03d', '#69b147'];
+const GRAMA = ['#43701f', '#527f27', '#64952d', '#77a938']; // tons quentes da arte de referência
 const TERRA = ['#8a6440', '#9c7349', '#ad8254'];
 const AGUA = { fundo: '#2c74b8', meio: '#3586c9', claro: '#4b9bd8', brilho: '#b5e2f7', sombra: '#215f9c' };
 const MADEIRA = ['#9a6538', '#a8703f', '#b67c47', '#c48a52'];
@@ -74,11 +76,11 @@ function caminho(h) {
   pintar(h, (X, Y) => {
     const fila = Math.floor(Y / 5), off = (fila % 2) * 3;
     const col = Math.floor((X + off) / 6), lx = (X + off) % 6, ly = Y % 5;
-    if (lx === 5 || ly === 4) return '#8f7b5f';
-    if ((lx === 0 || lx === 4) && (ly === 0 || ly === 3)) return '#9c876a';
-    const base = escolhe(['#c9b48f', '#d4c09b', '#dccaa6', '#cdb995'], hash(col, fila, 7));
-    if (ly === 0 || (lx === 0 && ly < 3)) return '#e9dcc0';
-    if (ly === 3) return '#b39f7c';
+    if (lx === 5 || ly === 4) return '#8a5734';
+    if ((lx === 0 || lx === 4) && (ly === 0 || ly === 3)) return '#98633c';
+    const base = escolhe(['#af7a52', '#ba855e', '#c8936c', '#c18c65'], hash(col, fila, 7)); // calçamento da arte
+    if (ly === 0 || (lx === 0 && ly < 3)) return '#d39e77';
+    if (ly === 3) return '#a06c45';
     return base;
   });
 }
@@ -390,13 +392,88 @@ function porta(h) {
 
 // ------------------------------------------------------------------ despacho
 const NOVOS = {
-  '.': grama, ',': caminho, y: rio, j: ponte, t: arvore, v: canteiro, l: poste, n: banco, d: lote, Z: grama,
+  '.': grama, u: grama, ',': caminho, z: caminho, y: rio, j: ponte, t: arvore, v: canteiro, l: poste, n: banco, d: lote, Z: grama,
   W: tijolo, w: pedra, h: madeiraPiso, q: carpete, f: pisoIgreja, m: marmore, c: tapeteVermelho, G: vitral,
   p: bancoIgreja, P: planta, b: estante, T: mesa, o: cadeira, Y: cama, r: tapete, D: porta,
 };
 
+// ------------------------------------------------------------------ com o tileset (peças recortadas da arte)
+const TEXTURA = { h: 'piso_madeira', q: 'piso_madeira', f: 'piso_pedra_igreja', c: 'tapete_vermelho' }; // grama e pedras: desenho emendável com as cores da arte
+function comTileset(ch, h) {
+  if (!tilesetPronto()) return false;
+  const { ctx, ox, oy, tx, ty, p, tile } = h;
+  if (ch === 'x') { p(0, 0, 16, 16, '#120c08'); return true; }
+  const t = TEXTURA[ch];
+  if (t) {
+    desenharTextura(ctx, t, tx, ty, ox, oy);
+    if (ch === 'c') { if (tile(-1, 0) !== 'c') { p(0, 0, 2, 16, '#e0b548'); p(2, 0, 1, 16, '#8c6a1e'); } if (tile(1, 0) !== 'c') { p(14, 0, 2, 16, '#e0b548'); p(13, 0, 1, 16, '#8c6a1e'); } }
+    return true;
+  }
+  if (ch === 'y') { // água com margem onde encosta na terra
+    desenharTextura(ctx, 'agua', tx, ty, ox, oy);
+    const agua = (dx, dy) => { const c = tile(dx, dy); return c === 'y' || c === 'j'; };
+    if (!agua(0, -1)) { p(0, 0, 16, 3, '#6e5236'); p(0, 0, 16, 1, '#4a8c34'); p(0, 3, 16, 2, 'rgba(0,0,0,0.25)'); }
+    if (!agua(0, 1)) { p(0, 13, 16, 3, '#6e5236'); p(0, 15, 16, 1, '#4a8c34'); }
+    return true;
+  }
+  if (ch === 't') { // árvore da arte; nas fileiras de borda, uma a cada três (senão vira um muro de copas)
+    grama(h);
+    if (tile(0, -1) === 'x') { // borda de cima da praça: cerca viva baixa (copas altas apareceriam dentro das salas)
+      p(0, 3, 16, 13, '#2c5a1f'); p(0, 3, 16, 3, '#3f7a2a'); for (let i = 0; i < 16; i += 3) p(i, 2 + (i % 2), 3, 2, '#4f8c31');
+      p(0, 14, 16, 2, 'rgba(0,0,0,0.25)');
+      return true;
+    }
+    const fileira = (tile(-1, 0) === 't' && tile(1, 0) === 't' && tx % 3) || (tile(0, -1) === 't' && tile(0, 1) === 't' && ty % 3);
+    if (fileira) return true;
+    const v = hash(tx, ty, 77);
+    const nome = v > 0.78 ? 'arvore_rosa' : v > 0.7 ? 'arvore_rosa_grande' : 'arvore_verde';
+    const a = peca(nome);
+    desenharPeca(ctx, nome, ox + 8 - a.w / 2, oy + 16 - a.h);
+    return true;
+  }
+  if (ch === 'l') { if (h.base === '.') grama(h); else h.draw(h.base); desenharPeca(ctx, 'poste', ox + 1, oy + 16 - 38); return true; }
+  if (ch === 'n') {
+    grama(h);
+    if (tile(1, 0) === 'n' && tile(-1, 0) !== 'n') desenharPeca(ctx, 'banco', ox, oy + 16 - 30);
+    return true;
+  }
+  return false;
+}
+
+// Móveis e objetos dos interiores com as peças da arte, encaixados sobre os blocos de tiles do mapa.
+// tile(x, y): letra; onde(x, y): id da área (igreja, salao, pastoral) ou null; w, h: tamanho em tiles.
+export function decorarComTileset(ctx, tile, onde, w, h) {
+  if (!VISUAL_NOVO || !tilesetPronto()) return;
+  const T = 16;
+  const bloco = (x, y, ch) => { let bw = 0, bh = 0; while (tile(x + bw, y) === ch) bw++; while (tile(x, y + bh) === ch) bh++; return [bw, bh]; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = tile(x, y);
+    if (!'ApbTYOPrR'.includes(ch) || tile(x - 1, y) === ch || tile(x, y - 1) === ch) continue;
+    const [bw, bh] = bloco(x, y, ch), bx = x * T, by = y * T, area = onde(x, y);
+    if (ch === 'A') encaixarPeca(ctx, 'altar', bx - 10, by - 22, bw * T + 20, bh * T + 22);
+    else if (ch === 'p') for (let i = 0; i < bw * T; i += 64) desenharPeca(ctx, 'banco_igreja', bx + i, by, Math.min(64, bw * T - i), 15);
+    else if (ch === 'b') { if (bw >= 3) encaixarPeca(ctx, 'estante', bx, by - T, bw * T, 2 * T); else encaixarPeca(ctx, 'estante_casa', bx, by, bw * T, bh * T); }
+    else if (ch === 'T') {
+      const cima = tile(x, y - 1) === 'o', baixo = tile(x, y + bh) === 'o';
+      const nome = bw >= 4 ? 'mesa_reuniao' : area === 'salao' ? 'mesinha_salao' : 'mesa_casa';
+      const y0 = by - (cima ? T : 0), y1 = by + bh * T + (baixo ? T : 0);
+      desenharPeca(ctx, nome, bx - 2, y0, bw * T + 4, y1 - y0);
+    }
+    else if (ch === 'Y') encaixarPeca(ctx, 'cama', bx, by - 4, bw * T, 2 * T + 4);
+    else if (ch === 'O') encaixarPeca(ctx, 'fogao', bx, by - T, T, 2 * T);
+    else if (ch === 'P') encaixarPeca(ctx, area === 'igreja' ? (x < 29 ? 'imagem_maria' : 'imagem_santo') : 'planta', bx - 2, by - 10, T + 4, T + 10);
+    else if (ch === 'r') desenharPeca(ctx, 'tapete_casa', bx, by, bw * T, bh * T);
+    else if (ch === 'R') { // cortinas do palco nas pontas
+      const a = peca('cortina_palco'), k = (bh * T) / a.h;
+      desenharPeca(ctx, 'cortina_palco', bx, by, a.w * k * 0.8, bh * T);
+      ctx.save(); ctx.translate(bx + bw * T, by); ctx.scale(-1, 1); desenharPeca(ctx, 'cortina_palco', 0, 0, a.w * k * 0.8, bh * T); ctx.restore();
+    }
+  }
+}
+
 // h: { ctx, p, same, r, tx, ty, ox, oy, tile(dx, dy), base, wall, draw(ch) }. Devolve true se desenhou.
 export function desenharNovo(ch, h) {
+  if (comTileset(ch, h)) return true;
   const f = NOVOS[ch];
   if (!f) return false;
   f(h);

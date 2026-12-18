@@ -1,7 +1,8 @@
 // Pixel art gerada por código: tiles do mapa e personagens.
 import { TILE, W, H, MAP, tileAt, areaAt } from './map.js';
 import { anguloRoda, RODA_CABINES } from './city.js';
-import { VISUAL_NOVO, desenharNovo, casaNova } from './art-novo.js';
+import { VISUAL_NOVO, desenharNovo, casaNova, decorarComTileset } from './art-novo.js';
+import { tilesetPronto, encaixarPeca } from './tileset.js';
 export { VISUAL_NOVO };
 export { cabineDeBaixo } from './city.js';
 
@@ -714,6 +715,7 @@ export function renderInterior(pl) {
   M = { tile: pl.tile, base: (x, y) => (pl.tile(x, y - 1) === 'A' || pl.tile(x, y + 1) === 'A' || y <= 2 && paredePedra ? 'm' : pl.piso), wall: () => (paredePedra ? 'w' : 'W'), h: pl.h };
   try {
     for (let y = 0; y < pl.h; y++) for (let x = 0; x < pl.w; x++) drawTile(ctx, pl.grid[y][x], x, y);
+    decorarComTileset(ctx, pl.tile, () => null, pl.w, pl.h);
   } finally { M = anterior; }
   return cv;
 }
@@ -733,6 +735,7 @@ export function renderMap() {
     const ch = MAP[y][x];
     if (tall.has(ch)) drawTile(ctx, ch, x, y);
   }
+  decorarComTileset(ctx, tileAt, (x, y) => areaAt(x, y).id, W, H);
   return cv;
 }
 
@@ -756,7 +759,7 @@ function shade(hex, amt) {
 const spriteCache = new Map();
 // Sprite 64x80: as 3 linhas de baixo (48px) cobrem o lote; o resto "sobe" sobre a calçada de cima.
 export function buildingSprite(type, roofColor) {
-  const key = type + (roofColor || '');
+  const key = type + (roofColor || '') + (tilesetPronto() ? ':ts' : '');
   if (spriteCache.has(key)) return spriteCache.get(key);
   const cv = document.createElement('canvas');
   cv.width = 64; cv.height = 80;
@@ -768,6 +771,12 @@ export function buildingSprite(type, roofColor) {
   const grama = () => { P(3, 35, 58, 42, '#5b9e48'); for (let i = 0; i < 40; i++) P(4 + ((i * 37) % 55), 36 + ((i * 23) % 40), 1, 2, i % 2 ? '#4c8a3c' : '#74b85c'); };
 
   const casa = ({ wall, roof, windows = 2, door = '#7a4b2a', top = 24, chimney = false }) => {
+    if (VISUAL_NOVO && tilesetPronto() && type === 'casa') { // casa recortada da arte, com o telhado mais parecido com a cor escolhida
+      const n = parseInt((roofColor || '#b5523b').slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+      const nome = Math.max(r, g, b) < 80 ? 'casa_preta' : b > r + 30 && b > g ? 'casa_azul' : 'casa_branca';
+      P(4, 77, 56, 2, 'rgba(0,0,0,0.25)');
+      return encaixarPeca(ctx, nome, -3, 14, 70, 66);
+    }
     if (VISUAL_NOVO) return casaNova(P, shade, { wall, roof, windows, door, top, chimney });
     P(4, 77, 56, 2, 'rgba(0,0,0,0.25)');
     if (chimney) { P(46, top - 10, 7, 14, '#8a5a3c'); P(45, top - 11, 9, 2, '#6b4426'); }

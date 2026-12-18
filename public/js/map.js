@@ -40,7 +40,34 @@ export function lotAt(x, y) {
   return LOTS.find(l => x >= l.x && x < l.x + l.w && y >= l.y && y < l.y + l.h) || null;
 }
 
-export const SPAWN = { x: 29, y: 22 };
+export const SPAWN = { x: 29, y: 30 };
+
+// Linha onde começa a cidade: acima ficam os interiores (fechados); daqui para baixo, a praça e o bairro
+export const ZONA_PRACA_Y = 22;
+// Prédios vistos de fora (desenhados com o tileset): sprite, canto do desenho em pixels, área sólida em tiles e porta
+export const FACHADAS = [
+  { id: 'pastoral', nome: 'Centro de Pastoral', sprite: 'centro_pastoral', px: 56, py: 369, x0: 3, y0: 23, x1: 12, y1: 28, porta: [[7, 28], [8, 28]], entra: { x: 49, y: 19 } },
+  { id: 'igreja', nome: 'Igreja Matriz', sprite: 'igreja', px: 396, py: 352, x0: 24, y0: 22, x1: 35, y1: 29, porta: [[29, 29], [30, 29]], entra: { x: 29, y: 19 } },
+  { id: 'salao', nome: 'Salão Paroquial', sprite: 'salao_paroquial', px: 724, py: 352, x0: 45, y0: 22, x1: 56, y1: 28, porta: [[50, 28], [51, 28]], entra: { x: 8, y: 19 } },
+];
+// Enfeites grandes da praça (sprite do tileset, canto em pixels, linha de profundidade e parte sólida [x, y, w, h])
+export const ENFEITES = [
+  { sprite: 'maria_praca', px: 441, py: 532, base: 36, solido: [28, 34, 4, 3] },
+  { sprite: 'quadro_avisos', px: 360, py: 534, base: 35, solido: [23, 35, 2, 1] },
+  { sprite: 'gruta', px: 96, py: 528, base: 37, solido: [6, 35, 3, 3] },
+  { sprite: 'horta', px: 704, py: 540, base: 35, solido: [44, 34, 3, 1] },
+];
+// Portas: pisar leva para o outro lado. De fora para dentro (porta da fachada) e de dentro para fora (porta da sala).
+export const PORTAS = (() => {
+  const m = {};
+  const saidas = { igreja: [[28, 20], [29, 20], [30, 20]], salao: [[8, 20], [9, 20]], pastoral: [[49, 20], [50, 20]] };
+  for (const f of FACHADAS) {
+    for (const [x, y] of f.porta) m[x + ',' + y] = { ...f.entra, d: 3 };
+    for (const [x, y] of saidas[f.id]) m[x + ',' + y] = { x: f.porta[0][0], y: f.porta[0][1] + 1, d: 0 };
+  }
+  return m;
+})();
+export const portaEm = (x, y) => PORTAS[x + ',' + y] || null;
 
 // Rio: linha de cima da água em cada coluna (41 ou 42) e as pontes [x inicial, x final]
 export const RIO_TOPO = x => (x <= 6 || (x >= 34 && x <= 42) || x >= 53 ? 41 : 42); // curvas suaves, pontes nos trechos retos
@@ -59,7 +86,8 @@ export const PONTES = [[28, 31], [12, 13]];
 //  q  piso da pastoral N  imagem de Nossa Senhora  b  estante  s  sofá  r  tapete
 //  Q  lousa do quiz    d  lote do bairro (cercado)  l  poste de luz  F  confessionário (na parede)  R  palco do salão
 //  y  água do rio       j  ponte de madeira (minúsculas: Y e J maiúsculos são a cama e a lousa dos interiores)
-export const SOLID = new Set('twWGXpALSkCUPTKBMNbsnQdlIVFy'.split(''));
+//  x  vazio (fora das salas, na faixa dos interiores)   u  chão sob um prédio ou enfeite (sólido)   z  porta de um prédio (leva para dentro)
+export const SOLID = new Set('twWGXpALSkCUPTKBMNbsnQdlIVFyux'.split(''));
 
 export const INTERACT = {
   L: { id: 'lectio',   label: 'Fazer a Lectio Divina' },
@@ -85,11 +113,10 @@ function build() {
   for (let x = 0; x < W; x++) { set(x, 0, 't'); set(x, H - 1, 't'); }
   for (let y = 0; y < H; y++) { set(0, y, 't'); set(W - 1, y, 't'); }
 
-  // Caminhos
-  rect(2, 23, 56, 2, ',');
-  rect(28, 21, 3, 2, ',');
-  rect(8, 21, 2, 2, ',');         // saída do Salão
-  rect(49, 21, 2, 2, ',');        // saída do Centro de Pastoral
+  // ================= FAIXA DOS INTERIORES (linhas 0..21): fechada, nunca aparece de fora =================
+  // Os interiores da Igreja (no mesmo lugar de sempre: a missa usa estas coordenadas), do Salão e do
+  // Centro de Pastoral ficam aqui. Entra-se pelas portas dos prédios na praça (PORTAS) e sai-se pela porta de dentro.
+  rect(0, 0, W, ZONA_PRACA_Y, 'x');
 
   // ---------- Igreja Matriz ----------
   const ig = AREAS.igreja;
@@ -147,23 +174,29 @@ function build() {
   rect(53, 19, 3, 1, 's');
   set(44, 19, 'P'); set(56, 19, 'P');
 
-  // ---------- Praça ----------
-  set(22, 21, 'n'); set(23, 21, 'n'); set(35, 21, 'n'); set(36, 21, 'n');
-  rect(25, 21, 2, 1, 'v'); rect(32, 21, 2, 1, 'v');
-  rect(18, 21, 3, 1, 'v'); rect(38, 21, 3, 1, 'v');
-  for (const [x, y] of [[5, 4], [11, 2], [13, 4], [48, 4], [54, 2], [44, 3], [25, 41], [34, 41]]) set(x, y, 't');
-
-  // ---------- Parque (onde ficavam o Salão e o Centro de Pastoral) ----------
-  for (const [x, y] of [[4, 28], [9, 31], [5, 36], [14, 34], [20, 29], [22, 37], [11, 39], [17, 40],
-    [37, 28], [41, 33], [46, 29], [52, 31], [56, 36], [48, 38], [39, 39], [54, 27], [26, 37], [33, 35], [2, 33], [57, 33]]) set(x, y, 't');
-  rect(6, 32, 3, 1, 'v'); rect(16, 30, 2, 1, 'v'); rect(18, 36, 3, 1, 'v'); rect(32, 31, 2, 1, 'v');
-  rect(43, 31, 3, 1, 'v'); rect(50, 35, 3, 1, 'v'); rect(44, 38, 2, 1, 'v');
-  rect(4, 33, 25, 1, ','); rect(31, 33, 25, 1, ',');   // trilhas do parque
-  set(10, 26, 'n'); set(16, 26, 'n'); set(44, 26, 'n'); set(50, 26, 'n');
-  set(12, 32, 'n'); set(13, 32, 'n'); set(46, 32, 'n'); set(47, 32, 'n');
+  // ================= PRAÇA (linhas 22..40), no tamanho das artes =================
+  for (let x = 0; x < W; x++) set(x, ZONA_PRACA_Y, 't');   // borda de mata atrás dos prédios
+  rect(1, ZONA_PRACA_Y + 1, W - 2, 41 - ZONA_PRACA_Y - 1, '.');
+  // prédios vistos de fora: a área do desenho é sólida, menos a porta (que leva para dentro)
+  for (const f of FACHADAS) {
+    rect(f.x0, f.y0, f.x1 - f.x0 + 1, f.y1 - f.y0 + 1, 'u');
+    for (const [x, y] of f.porta) set(x, y, 'z');
+  }
+  rect(2, 29, W - 4, 2, ',');                       // rua da frente dos prédios
+  for (const f of FACHADAS) for (let x = f.x0; x <= f.x1; x++) if (tileAt0(x, 29) === ',' && x >= f.x0 && f.y1 >= 29) set(x, 29, 'u');
+  for (const f of FACHADAS) for (const [x, y] of f.porta) { set(x, y, 'z'); for (let yy = y + 1; yy <= 30; yy++) set(x, yy, ','); }
+  rect(22, 31, 16, 7, ',');                         // praça de pedra em volta da imagem de Nossa Senhora
+  rect(9, 36, 13, 1, ','); rect(38, 36, 12, 1, ',');  // trilhas para a gruta e para a horta
+  rect(12, 37, 2, 4, ',');                          // descida para a ponte da esquerda
+  for (const d of ENFEITES) if (d.solido) rect(d.solido[0], d.solido[1], d.solido[2], d.solido[3], 'u');
+  for (const [x, y] of [[3, 32], [8, 31], [15, 33], [4, 38], [17, 38], [19, 34], [42, 32], [48, 31], [54, 33], [52, 38], [56, 36], [40, 38],
+    [2, 35], [57, 39], [10, 39], [24, 39], [35, 39], [45, 40]]) if (tileAt0(x, y) === '.') set(x, y, 't');
+  rect(18, 32, 3, 1, 'v'); rect(39, 32, 3, 1, 'v'); rect(14, 35, 3, 1, 'v'); rect(43, 35, 3, 1, 'v'); rect(26, 38, 2, 1, 'v'); rect(32, 38, 2, 1, 'v');
+  for (const [x, y] of [[10, 37], [17, 33], [40, 33], [47, 38]]) { set(x, y, 'n'); set(x + 1, y, 'n'); }
+  set(35, 35, 'Z');                                 // manjedoura: o presépio é desenhado conforme o tempo litúrgico
 
   // ---------- Bairro da Paróquia ----------
-  rect(29, 25, 2, H - 27, ',');               // avenida que desce da praça
+  rect(29, 38, 2, H - 40, ',');               // avenida que desce da praça para a ponte e o bairro
   for (const r of LOT_ROWS) rect(2, r.y + 4, W - 4, 2, ',');      // ruas
   for (const l of LOTS) rect(l.x, l.y, l.w, l.h, 'd');
   for (const [x, y] of [[27, 46], [32, 54], [27, 62], [32, 70], [27, 70], [32, 46], [57, 47], [2, 55], [57, 63], [2, 71]]) set(x, y, 't');
@@ -184,14 +217,12 @@ function build() {
   for (const [x0, x1] of PONTES) for (let x = x0; x <= x1; x++) for (let y = 40; y <= 45; y++) if (tileAt0(x, y) === 'y') set(x, y, 'j');
 
   // ---------- Postes de luz (acendem à noite) ----------
-  for (const [x, y] of [[6, 22], [22, 22], [36, 22], [52, 22], [24, 26], [34, 26],
-    [28, 30], [31, 36], [28, 42],
+  for (const [x, y] of [[6, 31], [16, 31], [21, 31], [38, 31], [43, 31], [53, 31], [21, 37], [38, 37], [28, 39], [31, 39],
     [28, 48], [31, 48], [28, 56], [31, 56], [28, 64], [31, 64], [28, 72], [31, 72],
     [14, 52], [45, 52], [14, 60], [45, 60], [14, 68], [45, 68],
     ...LOT_ROWS.slice(4).flatMap(r => [[28, r.y + 2], [31, r.y + 2], [14, r.y + 6], [45, r.y + 6]])]) if (tileAt0(x, y) === '.') set(x, y, 'l');
 
-  // ---------- Presépio (praça, ao lado da igreja) e Via Sacra (parede da igreja)
-  set(40, 27, 'Z');               // manjedoura: o presépio é desenhado conforme o tempo litúrgico
+  // ---------- Via Sacra (parede da igreja)
   set(17, 13, 'V');               // quadro da Via Sacra na parede esquerda da igreja
 
   return g.map(r => r.join(''));
@@ -234,7 +265,7 @@ export function areaAt(x, y) {
 export const GARDEN_SLOTS = (() => {
   const slots = [];
   const order = [];
-  for (let x = 2; x < W - 2; x++) { order.push([x, 22]); order.push([x, 25]); order.push([x, 26]); }
+  for (let x = 2; x < W - 2; x++) { order.push([x, 32]); order.push([x, 39]); order.push([x, 40]); }
   // ordem que começa perto da igreja e se espalha
   order.sort((a, b) => Math.abs(a[0] - 29) - Math.abs(b[0] - 29) || a[1] - b[1]);
   for (const [x, y] of order) {

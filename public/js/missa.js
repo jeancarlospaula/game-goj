@@ -64,19 +64,19 @@ function construir(lit) {
   const segura = (id, t, v) => A[id].obj.push({ t, v });
   const fase = (t, id, titulo) => fases.push({ t, id, titulo });
 
-  // Ministros saem do Centro de Pastoral (como uma sacristia)
-  ator('C1', 'Coroinha', 'coroinha', 46, 29);
-  ator('A2', 'Acólito', 'acolito', 46, 29);
-  ator('A1', 'Acólito', 'acolito', 46, 29);
-  ator('C2', 'Coroinha', 'coroinha', 46, 29);
-  ator('D', 'Diácono', 'diacono', 46, 29);
-  ator('P', 'Padre', 'padre', 46, 29);
+  // Ministros se preparam num canto do presbitério (a sacristia fica atrás dele)
+  ator('C1', 'Coroinha', 'coroinha', 40, 7);
+  ator('A2', 'Acólito', 'acolito', 40, 7);
+  ator('A1', 'Acólito', 'acolito', 40, 7);
+  ator('C2', 'Coroinha', 'coroinha', 40, 7);
+  ator('D', 'Diácono', 'diacono', 40, 7);
+  ator('P', 'Padre', 'padre', 40, 7);
 
   // ---------- preparação (antes da hora): formam a procissão na porta da igreja
-  const formacao = { C1: [29, 21], A2: [28, 22], A1: [29, 22], C2: [30, 22], D: [29, 23], P: [29, 24] };
+  const formacao = { C1: [29, 15], A2: [28, 16], A1: [29, 16], C2: [30, 16], D: [29, 17], P: [29, 18] }; // no fundo do corredor central
   Object.keys(formacao).forEach((id, i) => {
     const [fx, fy] = formacao[id];
-    const t = andar(id, -PREPARO + 8 + i * 5, [[46, 27], [46, 24], [fx + 2, 24], [fx, fy]], 0.6);
+    const t = andar(id, -PREPARO + 8 + i * 5, [[40, 9], [40, 17 + (fy > 17 ? 2 : 0)], [fx, 17 + (fy > 17 ? 2 : 0)], [fx, fy]], 0.6);
     parar(id, t, 3);
   });
   segura('C1', -60, 'turibulo'); segura('A1', -60, 'cruz'); segura('A2', -60, 'vela'); segura('C2', -60, 'vela'); segura('D', -60, 'livro');
@@ -274,7 +274,7 @@ function construir(lit) {
   const tSai = 1490;
   for (const id of Object.keys(linha)) {
     const [lx, ly] = linha[id];
-    const tt = andar(id, tSai, [[lx, ly + 12], [lx, 24], [44, 24], [46, 26], [46, 28]], 0.8);
+    const tt = andar(id, tSai, [[lx, 17], [40, 17], [40, 9], [40, 7]], 0.8); // descem o corredor e voltam para a sacristia
     parar(id, tt, 0);
   }
 

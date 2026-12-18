@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import webpush from 'web-push';
-import { SPAWN, isWalkable, isSeat, seatFacing, lotById, lotLiberado, areaAt, tileAt } from './public/js/map.js';
+import { SPAWN, isWalkable, isSeat, seatFacing, lotById, lotLiberado, areaAt, tileAt, portaEm } from './public/js/map.js';
 import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './public/js/interiores.js';
 import {
   BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MIN, DESCANSOS_POR_MES, pessoasParaFase, porcentagemDaFase, DIAS_SUMIDO,
@@ -871,7 +871,13 @@ const handlers = {
     const levantou = c.sit, estavaNoSalao = noSalao(c);
     if (c.atividade) definirAtividade(ws, c, null); // andou: desce da roda / larga a vara
     c.x = x; c.y = y; c.d = (m.d | 0) & 3; c.sit = false;
-    broadcast({ t: 'move', id: c.uid, x, y, d: c.d, s: 0 }, ws);
+    // porta de um prédio da praça (ou a de dentro, para sair): vai para o outro lado
+    const porta = (c.cena || 'cidade') === 'cidade' && portaEm(x, y);
+    if (porta) {
+      c.x = porta.x; c.y = porta.y; c.d = porta.d;
+      send(ws, { t: 'porta', x: c.x, y: c.y, d: c.d });
+    }
+    broadcast({ t: 'move', id: c.uid, x: c.x, y: c.y, d: c.d, s: 0, tp: !!porta }, ws);
     if (levantou || estavaNoSalao !== noSalao(c)) atualizarVoz(); // levantou, entrou ou saiu do Salão
   },
 

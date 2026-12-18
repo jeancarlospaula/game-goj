@@ -37,14 +37,14 @@ PECAS = [
     ('casa_preta', 'A', (1180, 278, 1320, 412), 'predios', {'fundo': True, 'escuro': True}),
     ('casa_branca', 'A', (1365, 278, 1505, 412), 'predios', {'fundo': True}),
     # natureza
-    ('arvore_rosa', 'A', (50, 0, 170, 110), 'natureza', {}),
-    ('arvore_rosa_grande', 'A', (880, 800, 1000, 945), 'natureza', {}),
-    ('arvore_verde', 'A', (95, 135, 210, 250), 'natureza', {}),
+    ('arvore_rosa', 'A', (50, 0, 170, 110), 'natureza', {'fundo': True}),
+    ('arvore_rosa_grande', 'A', (880, 800, 1000, 945), 'natureza', {'fundo': True}),
+    ('arvore_verde', 'A', (95, 135, 210, 250), 'natureza', {'copa': True}),
     # praça e bairro
-    ('poste', 'A', (448, 335, 478, 410), 'praca', {'fundo': True}),
+    ('poste', 'A', (448, 335, 478, 410), 'praca', {'fundo': True, 'escuro': True}),
     ('banco', 'A', (1290, 885, 1355, 945), 'praca', {}),
     ('maria_praca', 'A', (685, 330, 840, 450), 'praca', {}),
-    ('quadro_avisos', 'A', (548, 340, 640, 420), 'praca', {}),
+    ('quadro_avisos', 'A', (548, 340, 640, 420), 'praca', {'fundo': True}),
     ('gruta', 'A', (1370, 805, 1460, 960), 'praca', {'fundo': True}),
     ('cerca', 'A', (1125, 395, 1265, 435), 'praca', {}),
     ('ponte', 'A', (1130, 80, 1180, 185), 'praca', {}),
@@ -161,6 +161,18 @@ def sem_fundo(img, manter_escuro=False):
     return im
 
 
+def mascara_copa(im):
+    """Árvore verde sobre grama verde: recorta pela forma (copa redonda em cima, tronco embaixo)."""
+    im = im.convert('RGBA')
+    w, h = im.size
+    m = Image.new('L', (w, h), 0)
+    d = ImageDraw.Draw(m)
+    d.ellipse([w * 0.11, h * 0.04, w * 0.89, h * 0.72], fill=255)
+    d.rectangle([w * 0.40, h * 0.55, w * 0.60, h * 0.97], fill=255)
+    im.putalpha(m)
+    return im
+
+
 def gerar():
     pecas = []
     for nome, fonte, caixa, grupo, op in PECAS:
@@ -169,7 +181,7 @@ def gerar():
             im = emendavel(pixel_art(bruto, 32)).convert('RGBA')
         else:
             im = pixel_art(bruto)
-            im = sem_fundo(im, op.get('escuro', False)) if op.get('fundo') else im.convert('RGBA')
+            im = sem_fundo(im, op.get('escuro', False)) if op.get('fundo') else mascara_copa(im) if op.get('copa') else im.convert('RGBA')
         pecas.append((nome, grupo, im))
 
     # empacota em fileiras por grupo, alinhado a 16 px
