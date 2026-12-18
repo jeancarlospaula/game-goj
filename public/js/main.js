@@ -10,7 +10,7 @@ import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
 import { renderInterior, VISUAL_NOVO } from './art.js';
 import { PREDIOS } from './exteriores.js';
 import { carregarTileset, tilesetPronto, desenharPeca } from './tileset.js';
-import { carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32 } from './render32.js';
+import { carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32, altos32, desenharAlto } from './render32.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
 import { sugerirInstalar } from './instalar.js';
@@ -1309,6 +1309,9 @@ function draw(now) {
   const fundo = C === CIDADE && tilesetPronto() ? [
     ...FACHADAS.map(f => ({ ord: f.y1 + 0.6, f: () => (VISUAL_NOVO && pronto32() ? desenharNaPraca(ctx, f.s32, f.cx, f.by) : desenharPeca(ctx, f.sprite, f.px, f.py)) })),
     ...ENFEITES.map(d => ({ ord: d.base + 0.6, f: () => (VISUAL_NOVO && pronto32() ? desenharNaPraca(ctx, d.s32, d.cx, d.by) : desenharPeca(ctx, d.sprite, d.px, d.py)) })),
+    // árvores e postes (só os que estão perto da tela)
+    ...(VISUAL_NOVO && pronto32() ? altos32().filter(a => a.x + a.w > camX - 8 && a.x < camX + viewW + 8 && a.y + a.h > camY - 8 && a.y < camY + viewH + 8)
+      .map(a => ({ ord: a.ord, f: () => desenharAlto(ctx, a) })) : []),
   ] : [];
   const camada = [...ents.map(e => ({ ord: e.ry, e })), ...fundo].sort((a, b) => a.ord - b.ord);
   for (const it of camada) { if (it.e) { if (it.e.at?.tipo !== 'roda') drawEntity(it.e, now); } else it.f(); }

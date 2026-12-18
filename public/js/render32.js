@@ -99,17 +99,12 @@ function objeto(ctx, ch, t, x, y, dx, dy, onde, interior) {
   const corrida = () => { let n = 0; while (t(n, 0) === ch) n++; return n; };
   const coluna = () => { let n = 0; while (t(0, n) === ch) n++; return n; };
   switch (ch) {
-    case 't': { // árvore da arte; na borda de cima da praça, cerca viva; nas fileiras de borda, uma a cada três
+    case 't': // árvore: no chão, só a cerca viva da borda de cima; as árvores vão para a camada com profundidade (altos32)
       if (t(0, -1) === 'x') return cel(ctx, 'cerca_viva', x % 4, 0, dx, dy);
-      if ((t(-1, 0) === 't' && t(1, 0) === 't' && x % 3) || (t(0, -1) === 't' && t(0, 1) === 't' && y % 3)) return;
-      const v = hash(x, y, 77);
-      const nome = v > 0.72 ? 'arvore_florida' : v > 0.6 ? 'arvore_pequena' : 'arvore_verde';
-      const p = atlas[nome];
-      return peca32(ctx, nome, dx + R / 2 - p.w / 2, dy + R - p.h + 4);
-    }
+      return;
     case 'v': return cel(ctx, 'canteiro_flores', Math.floor(hash(x, y, 2) * 4), 0, dx, dy);
     case 'n': if (t(1, 0) === 'n' && t(-1, 0) !== 'n') peca32(ctx, 'banco_praca', dx, dy); return;
-    case 'l': return peca32(ctx, 'poste', dx, dy - R);
+    case 'l': return; // poste: na camada com profundidade (altos32)
     case 'p': return cel(ctx, 'banco_igreja', t(-1, 0) !== 'p' ? 0 : t(1, 0) !== 'p' ? 2 : 1, 0, dx, dy);
     case 'A': if (primeiro()) peca32(ctx, 'altar', dx, dy - R, corrida() * R, 2 * R); return;
     case 'S': return peca32(ctx, 'sacrario', dx, dy);
@@ -284,4 +279,31 @@ export function barraca32(ctx, tx, ty) {
   if (!pronto32()) return false;
   meia(ctx, 'barraca_festa', tx * TILE - 16, ty * TILE - 32);
   return true;
+}
+
+// ------------------------------------------------------------------ árvores e postes com profundidade
+// Desenhados junto com os personagens, na ordem da linha do chão: quem passa atrás da copa fica escondido.
+let cacheAltos = null;
+export function altos32() {
+  if (!pronto32()) return [];
+  if (cacheAltos) return cacheAltos;
+  const lista = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const ch = tileAt(x, y), t = (ax, ay) => tileAt(x + ax, y + ay);
+    if (ch === 't') {
+      if (t(0, -1) === 'x') continue;                                              // cerca viva (está no chão)
+      if ((t(-1, 0) === 't' && t(1, 0) === 't' && x % 3) || (t(0, -1) === 't' && t(0, 1) === 't' && y % 3)) continue;
+      const v = hash(x, y, 77);
+      const nome = v > 0.72 ? 'arvore_florida' : v > 0.6 ? 'arvore_pequena' : 'arvore_verde';
+      const p = atlas[nome];
+      lista.push({ ord: y + 0.55, nome, x: x * TILE + TILE / 2 - p.w / 4, y: y * TILE + TILE - p.h / 2 + 2, w: p.w / 2, h: p.h / 2 });
+    } else if (ch === 'l') {
+      lista.push({ ord: y + 0.5, nome: 'poste', x: x * TILE, y: y * TILE - TILE, w: TILE, h: 2 * TILE });
+    }
+  }
+  return (cacheAltos = lista);
+}
+export function desenharAlto(ctx, a) {
+  const p = atlas[a.nome];
+  ctx.drawImage(img, p.x, p.y, p.w, p.h, Math.round(a.x), Math.round(a.y), a.w, a.h);
 }

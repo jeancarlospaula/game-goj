@@ -606,21 +606,46 @@ def abrir(im, raio=2):
     return im
 
 
+def contorno(im, cor=OUT):
+    """Silhueta limpa de sprite: fecha buracos, tira sobras soltas da borda e põe uma linha escura em volta."""
+    a = im.getchannel('A').point(lambda v: 255 if v > 0 else 0)
+    a = a.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))      # fecha buraquinhos
+    a = a.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))      # tira fiapos de 1-2 px
+    dentro = a
+    fora = a.filter(ImageFilter.MaxFilter(3))
+    out = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    linha = Image.new('RGBA', im.size, cor)
+    out.paste(linha, (0, 0), fora)                                                # linha de contorno (1 px para fora)
+    # dentro: a cor original; onde o buraco foi fechado, a cor do vizinho (média borrada)
+    cheio = im.copy()
+    borrado = im.filter(ImageFilter.BoxBlur(2))
+    px, pb, pa = cheio.load(), borrado.load(), im.getchannel('A').load()
+    for y in range(im.height):
+        for x in range(im.width):
+            if not pa[x, y]:
+                q = pb[x, y]
+                px[x, y] = (q[0], q[1], q[2], 255) if q[3] else (*cor[:3], 255)
+    out.paste(cheio, (0, 0), dentro)
+    return out
+
+
 def arte(caixa, w, h, fonte=ARTE, fundo=False, escuro=False, copa=False, cores=64, esticar=False, borda=False, fiapos=0):
     """Recorte da arte encaixado numa caixa w x h tiles (proporção mantida, apoiado embaixo)."""
     bruto = fonte.crop(caixa)
     W, H = w * T, h * T
     k = (W / bruto.width, H / bruto.height) if esticar else (min(W / bruto.width, H / bruto.height),) * 2
     nw, nh = max(1, round(bruto.width * k[0])), max(1, round(bruto.height * k[1]))
-    im = bruto.filter(ImageFilter.MedianFilter(3)).resize((nw, nh), Image.LANCZOS)
-    im = im.filter(ImageFilter.UnsharpMask(radius=1.2, percent=70, threshold=2))
-    im = im.quantize(colors=cores, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGBA')
+    im = bruto.resize((nw, nh), Image.LANCZOS)
+    im = im.filter(ImageFilter.UnsharpMask(radius=1.0, percent=90, threshold=1))
+    im = im.quantize(colors=max(cores, 128), method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGBA')
     if fundo:
         im = limpar_fundo(im, escuro)
     if borda:
         im = limpar_por_borda(im, borda if isinstance(borda, (int, float)) and borda is not True else 46)
     if fiapos:
         im = limpar_fundo(abrir(im, fiapos), escuro)  # abre e fica só com o pedaço principal
+    if fundo or copa:
+        im = contorno(im)
     if copa:
         m = Image.new('L', im.size, 0)
         d = ImageDraw.Draw(m)
@@ -2061,14 +2086,24 @@ def gerar():
     colocar('barraca_festa', barraca(c('#e85d5d')))
     colocar_lista('flor_jardim', [flor_jardim(i) for i in range(4)])
     # --- prédios da praça (resolução natural da arte)
-    ig = arte((600, 30, 936, 286), 11, 9, fundo=True, cores=96, fiapos=3)
+    ig = arte((600, 30, 936, 286), 11, 9, cores=96)  # sem tirar o verde: as moitas da frente fazem parte da igreja
     # máscara com o contorno da igreja (telhado, torre e paredes): some com os galhos das árvores de trás
     m = Image.new('L', ig.im.size, 0)
-    ImageDraw.Draw(m).polygon([(0, 152), (176, 28), (243, 80), (243, 12), (310, 12), (310, 130), (352, 166), (352, 288), (0, 288)], fill=255)
+    ImageDraw.Draw(m).polygon([(2, 152), (176, 28), (243, 80), (243, 12), (310, 12), (310, 130), (350, 166), (348, 286), (4, 286)], fill=255)
     ig.im.putalpha(Image.composite(ig.im.getchannel('A'), Image.new('L', ig.im.size, 0), m))
+    ig.im = contorno(ig.im)
     colocar('igreja_fachada', ig)
-    colocar('centro_pastoral_fachada', arte((470, 50, 760, 240), 9, 6, fonte=PAINEIS, fundo=True, cores=96, fiapos=3))
-    colocar('salao_fachada', arte((820, 25, 1190, 250), 12, 7, fonte=PAINEIS, fundo=True, cores=96, fiapos=3))
+    def com_mascara(tela, pontos):
+        m = Image.new('L', tela.im.size, 0)
+        ImageDraw.Draw(m).polygon(pontos, fill=255)
+        tela.im.putalpha(Image.composite(tela.im.getchannel('A'), Image.new('L', tela.im.size, 0), m))
+        tela.im = contorno(tela.im)
+        return tela
+    # contornos medidos sobre os recortes (telhado + paredes + o que está na frente delas)
+    colocar('centro_pastoral_fachada', com_mascara(arte((470, 50, 760, 240), 9, 6, fonte=PAINEIS, cores=96),
+            [(6, 90), (8, 14), (274, 14), (280, 90), (276, 94), (276, 186), (8, 186), (8, 94)]))
+    colocar('salao_fachada', com_mascara(arte((820, 25, 1190, 250), 12, 7, fonte=PAINEIS, cores=96),
+            [(12, 128), (104, 22), (176, 4), (296, 34), (350, 128), (346, 134), (346, 200), (14, 200), (14, 134)]))
     # --- bairro
     for nome in ('casa_telhado_vermelho', 'casa_telhado_azul', 'casa_telhado_preto', 'casa_telhado_branco', 'padaria', 'catequese',
                  'biblioteca', 'acolhida', 'saude', 'capela', 'torre_sino', 'santuario', 'coreto', 'fonte', 'poco', 'horta_comunitaria',
