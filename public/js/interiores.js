@@ -23,7 +23,7 @@ const PLANTAS = {
   ],
   padaria: [
     'WWWGWWWWGWWW',
-    'WFFhhKKKKhbW',
+    'WOOhhKKKKhbW',  // OO: fornos da padaria
     'WhhhhhhhhhhW',
     'WhhhhhhhhhhW',
     'WhToohhhTohW',
@@ -56,7 +56,7 @@ const PLANTAS = {
     'WYYhYYhYYhPW',
     'WhhhhhhhhhhW',
     'WhhTTTThhhhW',
-    'WhhoooohKFhW',
+    'WhhoooohKOhW',  // KO: balcão e fogão
     'WsshhhhhhhhW',
     'WhhhhhhhhhiW',
     'WWWWWEWWWWWW',
