@@ -31,7 +31,7 @@ const sameArea = (ax, ay, bx, by) => C.area(ax, ay) === C.area(bx, by);
 const canStep = (x, y, dx, dy) => C.walk(x + dx, y + dy) && (!dx || !dy || (C.walk(x + dx, y) && C.walk(x, y + dy)));
 
 // ------------------------------------------------------------------ cenas: a cidade e os interiores das construções
-const CIDADE = { id: 'cidade', w: W, h: H, tile: tileAt, walk: (x, y) => caminhavelCidade(x, y, predios()), seat: isSeat, seatFacing, area: (x, y) => areaAt(x, y).id };
+const CIDADE = { id: 'cidade', w: W, h: H, tile: tileAt, walk: (x, y) => caminhavelCidade(x, y, predios(), app.state?.presepio), seat: isSeat, seatFacing, area: (x, y) => areaAt(x, y).id };
 let C = CIDADE;                       // cena onde o jogador local está
 const cenasInteriores = new Map();
 function cenaDe(id) {

@@ -218,7 +218,10 @@ function plantaDaCena(cena) {
   const b = db.buildings[lotId];
   return b?.done ? planta(b.type, b.moveis) : null;
 }
-const caminhavelEm = (cena, x, y) => (cena === 'cidade' ? caminhavelCidade(x, y, db.buildings) : !!plantaDaCena(cena)?.walk(x, y));
+// presépio montado na praça (recalculado a cada 10 s: conta as rezas da novena)
+let presepioCache = { em: 0, v: null };
+const presepioAgora = () => { const t = Date.now(); if (t - presepioCache.em > 10000) presepioCache = { em: t, v: presepio(today()) }; return presepioCache.v; };
+const caminhavelEm = (cena, x, y) => (cena === 'cidade' ? caminhavelCidade(x, y, db.buildings, presepioAgora()) : !!plantaDaCena(cena)?.walk(x, y));
 const assentoEm = (cena, x, y) => (cena === 'cidade' ? isSeat(x, y) : !!plantaDaCena(cena)?.seat(x, y));
 const direcaoAssentoEm = (cena, x, y) => (cena === 'cidade' ? seatFacing(x, y) : plantaDaCena(cena)?.seatFacing(x, y) ?? 0);
 // ---------------------------------------------------------------- voz: quem senta no mesmo banco, sofá ou mesa conversa pelo microfone

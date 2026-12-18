@@ -98,6 +98,7 @@ export const SPAWN = { x: 29, y: 30 };
 
 // Linha onde começa a cidade: acima ficam os interiores (fechados); daqui para baixo, a praça e o bairro
 export const ZONA_PRACA_Y = 22;
+export const LUGAR_Z = { x: 35, y: 35 };   // manjedoura do presépio na praça
 // Prédios vistos de fora (desenhados com o tileset): sprite, canto do desenho em pixels, área sólida em tiles e porta
 export const FACHADAS = [
   { id: 'pastoral', nome: 'Centro de Pastoral', sprite: 'centro_pastoral', s32: 'centro_pastoral_fachada', cx: 128, by: 464, px: 56, py: 369, x0: 3, y0: 23, x1: 12, y1: 28, porta: [[7, 28], [8, 28]], entra: { x: 49, y: 19 } },
@@ -253,7 +254,7 @@ function build() {
   for (const [x, y] of [[10, 37], [17, 33], [40, 33], [47, 38]]) { set(x, y, 'n'); set(x + 1, y, 'n'); }
   // laguinho do lado direito da praça, de margem irregular
   for (const [y, x0, x1] of [[32, 50, 53], [33, 49, 54], [34, 49, 54], [35, 50, 53]]) for (let x = x0; x <= x1; x++) set(x, y, 'y');
-  set(35, 35, 'Z');                                 // manjedoura: o presépio é desenhado conforme o tempo litúrgico
+  set(LUGAR_Z.x, LUGAR_Z.y, 'Z');                   // manjedoura: o presépio é desenhado conforme o tempo litúrgico
   for (const o of OBJETOS_PRACA) if (tileAt0(o.x, o.y) === '.') set(o.x, o.y, 'u');
   // por último: a área de cada enfeite grande fica sólida (nada colocado antes pode deixá-la livre)
   for (const d of ENFEITES) if (d.solido) rect(d.solido[0], d.solido[1], d.solido[2], d.solido[3], 'u');
@@ -362,8 +363,19 @@ export function isWalkable(x, y) {
 // e a faixa de grama ao lado que o desenho ocupa (o desenho é mais largo que o lote). Lote vazio e obra: cercados.
 export const MIOLO_ABERTO = { fonte: [1, 1, 2, 2], poco: [1, 1, 2, 2], coreto: [0, 1, 4, 2], jardim: [1, 0, 2, 2], campinho: null };
 const ocupaAoLado = b => b?.done && !(b.type in MIOLO_ABERTO) && b.type !== 'horta' && b.type !== 'lago' && b.type !== 'roda';
-export function caminhavelCidade(x, y, predios) {
+// Presépio da praça (montado do Advento até Santos Reis): o estábulo ocupa 3x2 tiles em volta da manjedoura (Z);
+// o pastor fica à esquerda e os reis magos à direita quando aparecem. Enquanto está montado, não dá para pisar.
+export function presepioSolido(x, y, info) {
+  if (!info) return false;
+  const dx = x - LUGAR_Z.x, dy = y - LUGAR_Z.y;
+  if (dx >= -1 && dx <= 1 && (dy === -1 || dy === 0)) return true;          // estábulo
+  if (dy === 0 && dx === -2 && (info.pecas || 0) >= 5) return true;         // pastor
+  if (dy === 0 && dx >= 2 && dx <= 4 && info.reis) return true;             // reis magos
+  return false;
+}
+export function caminhavelCidade(x, y, predios, presepio = null) {
   if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
+  if (presepioSolido(x, y, presepio)) return false;
   const ch = tileAt(x, y);
   if (ch === 'd') {
     const lot = lotAt(x, y), b = lot && predios?.[lot.id];
