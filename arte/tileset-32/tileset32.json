@@ -1,7 +1,7 @@
 {
  "tile": 32,
  "largura": 512,
- "altura": 3232,
+ "altura": 4000,
  "pecas": {
   "grama": {
    "x": 0,
@@ -710,190 +710,190 @@
   "casa_telhado_vermelho": {
    "x": 0,
    "y": 2272,
-   "w": 128,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "casa_telhado_azul": {
-   "x": 128,
+   "x": 192,
    "y": 2272,
-   "w": 128,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "casa_telhado_preto": {
-   "x": 256,
-   "y": 2272,
-   "w": 128,
+   "x": 0,
+   "y": 2432,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "casa_telhado_branco": {
-   "x": 384,
-   "y": 2272,
-   "w": 128,
+   "x": 192,
+   "y": 2432,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "padaria": {
    "x": 0,
-   "y": 2432,
-   "w": 128,
+   "y": 2592,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "catequese": {
-   "x": 128,
-   "y": 2432,
-   "w": 128,
+   "x": 192,
+   "y": 2592,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "biblioteca": {
-   "x": 256,
-   "y": 2432,
-   "w": 128,
+   "x": 0,
+   "y": 2752,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "acolhida": {
-   "x": 384,
-   "y": 2432,
-   "w": 128,
+   "x": 192,
+   "y": 2752,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "saude": {
    "x": 0,
-   "y": 2592,
-   "w": 128,
+   "y": 2912,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "capela": {
-   "x": 128,
-   "y": 2592,
-   "w": 128,
+   "x": 192,
+   "y": 2912,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "torre_sino": {
-   "x": 256,
-   "y": 2592,
-   "w": 128,
+   "x": 0,
+   "y": 3072,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "santuario": {
-   "x": 384,
-   "y": 2592,
-   "w": 128,
+   "x": 192,
+   "y": 3072,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "coreto": {
    "x": 0,
-   "y": 2752,
-   "w": 128,
+   "y": 3232,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "fonte": {
-   "x": 128,
-   "y": 2752,
-   "w": 128,
+   "x": 192,
+   "y": 3232,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "poco": {
-   "x": 256,
-   "y": 2752,
-   "w": 128,
+   "x": 0,
+   "y": 3392,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "horta_comunitaria": {
-   "x": 384,
-   "y": 2752,
-   "w": 128,
+   "x": 192,
+   "y": 3392,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "jardim_maria": {
    "x": 0,
-   "y": 2912,
-   "w": 128,
+   "y": 3552,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "campinho": {
-   "x": 128,
-   "y": 2912,
-   "w": 128,
+   "x": 192,
+   "y": 3552,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "lago_pesca": {
-   "x": 256,
-   "y": 2912,
-   "w": 128,
+   "x": 0,
+   "y": 3712,
+   "w": 192,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "roda_gigante_base": {
-   "x": 384,
-   "y": 2912,
+   "x": 192,
+   "y": 3712,
    "w": 128,
    "h": 160,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "roda_gigante_aro": {
-   "x": 0,
-   "y": 3072,
+   "x": 320,
+   "y": 3712,
    "w": 128,
    "h": 128,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "obra_1": {
-   "x": 128,
-   "y": 3072,
+   "x": 0,
+   "y": 3872,
    "w": 128,
    "h": 96,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "obra_2": {
-   "x": 256,
-   "y": 3072,
+   "x": 128,
+   "y": 3872,
    "w": 128,
    "h": 96,
    "tipo": "peca",
    "grupo": "bairro"
   },
   "obra_3": {
-   "x": 384,
-   "y": 3072,
+   "x": 256,
+   "y": 3872,
    "w": 128,
    "h": 96,
    "tipo": "peca",

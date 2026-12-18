@@ -1,6 +1,6 @@
 # Tileset 32x32 do Servos: especificação
 
-Uma folha única de **512 px de largura** (16 tiles de 32x32) e **3232 px de altura**, fundo **transparente**, com cada peça no lugar marcado em `guia.png`. O jogo recorta a folha usando `tileset32.json` (mesmas posições do guia). Se uma peça não ficar pronta, o jogo usa o desenho atual no lugar dela.
+Uma folha única de **512 px de largura** (16 tiles de 32x32) e **4000 px de altura**, fundo **transparente**, com cada peça no lugar marcado em `guia.png`. O jogo recorta a folha usando `tileset32.json` (mesmas posições do guia). Se uma peça não ficar pronta, o jogo usa o desenho atual no lugar dela.
 
 ![Guia](guia.png)
 
@@ -154,34 +154,34 @@ O centro e as 3 variações precisam emendar entre si em qualquer combinação. 
 | `centro_pastoral_fachada` | 9x6 | 0, 57 | Centro de Pastoral visto de fora: porta no meio embaixo, frontãozinho com cruz. |
 | `salao_fachada` | 12x7 | 0, 63 | Salão Paroquial visto de fora: janelões com luz quente, porta dupla no meio embaixo. |
 
-## Construções do bairro (lote de 4x3 tiles; o desenho sobe até 2 tiles acima)
+## Construções do bairro (lote de 4x3 tiles; o desenho tem 5,5 x 5 tiles, na escala da igreja, e ocupa a grama ao lado)
 
 | Peça | Tamanho (tiles) | Posição no guia (col, linha) | O que é |
 |---|---|---|---|
-| `casa_telhado_vermelho` | 4x5 | 0, 71 | Casa de morador (telhado vermelho). O telhado é recolorido pelo jogo para a cor escolhida. |
-| `casa_telhado_azul` | 4x5 | 4, 71 | Casa de morador (telhado azul). |
-| `casa_telhado_preto` | 4x5 | 8, 71 | Casa de morador (telhado preto). |
-| `casa_telhado_branco` | 4x5 | 12, 71 | Casa de morador (telhado branco). |
-| `padaria` | 4x5 | 0, 76 | Padaria (toldo listrado, placa de pão). |
-| `catequese` | 4x5 | 4, 76 | Sala de Catequese (placa com livro). |
-| `biblioteca` | 4x5 | 8, 76 | Biblioteca. |
-| `acolhida` | 4x5 | 12, 76 | Casa de Acolhida (placa com coração). |
-| `saude` | 4x5 | 0, 81 | Pastoral da Saúde (cruz verde). |
-| `capela` | 4x5 | 4, 81 | Capela de Adoração. |
-| `torre_sino` | 4x5 | 8, 81 | Torre do Sino. |
-| `santuario` | 4x5 | 12, 81 | Santuário (o maior e mais bonito). |
-| `coreto` | 4x5 | 0, 86 | Coreto. |
-| `fonte` | 4x5 | 4, 86 | Fonte de água. |
-| `poco` | 4x5 | 8, 86 | Poço com telhadinho. |
-| `horta_comunitaria` | 4x5 | 12, 86 | Horta Comunitária com espantalho. |
-| `jardim_maria` | 4x5 | 0, 91 | Jardim de Maria (canteiros e imagenzinha). |
-| `campinho` | 4x5 | 4, 91 | Campinho de futebol. |
-| `lago_pesca` | 4x5 | 8, 91 | Lago da Pesca com píer. |
-| `roda_gigante_base` | 4x5 | 12, 91 | Base e estrutura da roda-gigante (o aro gira; desenhar o aro numa peça separada). |
-| `roda_gigante_aro` | 4x4 | 0, 96 | Aro da roda-gigante (o jogo gira) e 1 cabine na célula de baixo à esquerda. |
-| `obra_1` | 4x3 | 4, 96 | Obra começando (fundação, andaime, tijolos). |
-| `obra_2` | 4x3 | 8, 96 | Obra no meio (paredes subindo). |
-| `obra_3` | 4x3 | 12, 96 | Obra quase pronta. |
+| `casa_telhado_vermelho` | 6x5 | 0, 71 | Casa de morador (telhado vermelho). O telhado é recolorido pelo jogo para a cor escolhida. |
+| `casa_telhado_azul` | 6x5 | 6, 71 | Casa de morador (telhado azul). |
+| `casa_telhado_preto` | 6x5 | 0, 76 | Casa de morador (telhado preto). |
+| `casa_telhado_branco` | 6x5 | 6, 76 | Casa de morador (telhado branco). |
+| `padaria` | 6x5 | 0, 81 | Padaria (toldo listrado, placa de pão). |
+| `catequese` | 6x5 | 6, 81 | Sala de Catequese (placa com livro). |
+| `biblioteca` | 6x5 | 0, 86 | Biblioteca. |
+| `acolhida` | 6x5 | 6, 86 | Casa de Acolhida (placa com coração). |
+| `saude` | 6x5 | 0, 91 | Pastoral da Saúde (cruz verde). |
+| `capela` | 6x5 | 6, 91 | Capela de Adoração. |
+| `torre_sino` | 6x5 | 0, 96 | Torre do Sino. |
+| `santuario` | 6x5 | 6, 96 | Santuário (o maior e mais bonito). |
+| `coreto` | 6x5 | 0, 101 | Coreto. |
+| `fonte` | 6x5 | 6, 101 | Fonte de água. |
+| `poco` | 6x5 | 0, 106 | Poço com telhadinho. |
+| `horta_comunitaria` | 6x5 | 6, 106 | Horta Comunitária com espantalho. |
+| `jardim_maria` | 6x5 | 0, 111 | Jardim de Maria (canteiros e imagenzinha). |
+| `campinho` | 6x5 | 6, 111 | Campinho de futebol. |
+| `lago_pesca` | 6x5 | 0, 116 | Lago da Pesca com píer. |
+| `roda_gigante_base` | 4x5 | 6, 116 | Base e estrutura da roda-gigante (o aro gira; desenhar o aro numa peça separada). |
+| `roda_gigante_aro` | 4x4 | 10, 116 | Aro da roda-gigante (o jogo gira) e 1 cabine na célula de baixo à esquerda. |
+| `obra_1` | 4x3 | 0, 121 | Obra começando (fundação, andaime, tijolos). |
+| `obra_2` | 4x3 | 4, 121 | Obra no meio (paredes subindo). |
+| `obra_3` | 4x3 | 8, 121 | Obra quase pronta. |
 
 ## Como pedir a folha
 

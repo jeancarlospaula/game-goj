@@ -1630,12 +1630,10 @@ def flor_jardim(var):
 
 # ---------------------------------------------------------------- construções do bairro (128x160)
 def chao_lote(t, caminho=True):
-    for y in range(64, 160):
-        for x in range(0, 128):
-            t.p(x, y, mat_grama(x, y))
+    # o gramado do lote é desenhado pelo jogo (a mesma grama do mapa); aqui só o caminho de pedra até a porta
     if caminho:
         for y in range(140, 160):
-            for x in range(52, 76):
+            for x in range(t.w // 2 - 14, t.w // 2 + 14):
                 t.p(x, y, mat_pedras(x, y))
 
 
@@ -1694,6 +1692,17 @@ def ic_cruz_verde(t, cx, cy):
 
 
 def predio(tipo):
+    """Construção do bairro em 176x160 (5,5 x 5 tiles), na mesma escala dos prédios da praça."""
+    r = predio_base(tipo)
+    if r is None or r.h != 160 or r.w == LB:
+        return r
+    largo = Tela(LB, 160)
+    chao_lote(largo, caminho=False)
+    largo.colar(r.im, (LB - r.w) // 2, 0)
+    return largo
+
+
+def predio_base(tipo):
     placa = lambda icone: (lambda t, cx, y: placa_icone(t, cx, y - 14, icone))
     if tipo.startswith('casa_telhado'):
         return casa_desenhada({'vermelho': 'vermelho', 'azul': 'azul', 'preto': 'preto', 'branco': 'branco'}[tipo.split('_')[-1]])
@@ -1707,18 +1716,23 @@ def predio(tipo):
         return casa_desenhada('azul', letreiro=placa(ic_livro), chamine=False)
     if tipo == 'biblioteca':
         return casa_desenhada('roxo', letreiro=placa(ic_livro), janelas=4, chamine=False)
-    t = Tela(128, 160)
+    if tipo in ('capela', 'santuario', 'torre_sino'):
+        t = Tela(LB, 160)
+    else:
+        t = Tela(128, 160)
     if tipo in ('capela', 'santuario'):
         chao_lote(t)
-        ig = igreja_desenhada(W=124, H=124) if tipo == 'capela' else igreja_desenhada(W=128, H=150, ouro=True, telha=[c('#5a2a2a'), c('#7a3434'), c('#9a3a2a'), c('#b84a3a'), c('#cc6448')])
-        t.sombra_chao(64, 156, 60, 4)
-        t.colar(ig.im, (128 - ig.w) // 2, 158 - ig.h)
+        ig = igreja_desenhada(W=LB - 4, H=156, torre=False, parede=104) if tipo == 'capela' else \
+            igreja_desenhada(W=LB - 4, H=156, ouro=True, parede=104, telha=[c('#5a2a2a'), c('#7a3434'), c('#9a3a2a'), c('#b84a3a'), c('#cc6448')])
+        t.sombra_chao(t.w // 2, 156, t.w // 2 - 6, 4)
+        t.colar(ig.im, (t.w - ig.w) // 2, 158 - ig.h)
         return t
     if tipo == 'torre_sino':
         chao_lote(t)
         t.sombra_chao(64, 156, 34, 4)
-        torre_desenhada(t, 34, 60, 6, 156)
-        t.caixa(52, 128, 24, 28, MAD[2], luz=MAD[3]); t.r(63, 130, 2, 26, MAD[0]); t.r(68, 142, 3, 3, OURO[2])
+        tx = (LB - 60) // 2
+        torre_desenhada(t, tx, 60, 6, 156)
+        t.caixa(tx + 12, 112, 36, 44, MAD[2], luz=MAD[3]); t.r(tx + 29, 114, 2, 42, MAD[0]); t.r(tx + 34, 134, 3, 3, OURO[2])
         t.im = contorno(t.im); t.px = t.im.load()
         return t
     if tipo == 'horta_comunitaria':
@@ -2070,79 +2084,87 @@ def degraus(t, cx, base, w, n=3):
         t.caixa(cx - ww // 2, base - (i + 1) * 5, ww, 6, PEDRA_CL[2], contorno=PEDRA_CL[0], luz=PEDRA_CL[3])
 
 
-def igreja_desenhada(W=352, H=288, telha=None, torre=True, ouro=False):
-    """Igreja com frontão: as duas águas do telhado aparecem atrás do frontão, torre do sino à direita."""
+def igreja_desenhada(W=352, H=288, telha=None, torre=True, ouro=False, parede=132):
+    """Igreja com frontão: as duas águas do telhado aparecem atrás do frontão, torre do sino à direita.
+    A geometria acompanha o tamanho (W, H); portas, vitrais, lampiões e pilastras têm sempre o tamanho real,
+    para a capela e o santuário do bairro ficarem na mesma escala da Matriz."""
     t = Tela(W, H)
     k = W / 352
-    S = lambda v: int(v * k)
-    beiral = S(156)
-    A, B = (W // 2, S(46)), (W // 2, S(6))
-    esq, dir_ = S(8), W - S(8)
+    G = lambda v: int(v * k)                       # geometria
+    pequena = W < 260
+    cx = W // 2
+    beiral = H - parede
+    A, B = (cx, max(G(46), beiral - 110)), (cx, max(2, G(6)))
+    esq, dir_ = max(4, G(8)), W - max(4, G(8))
+    tw = 60 if not pequena else 40
+    tx = dir_ - tw - (G(18) if not pequena else 2)
     # águas do telhado (a esquerda mais clara)
-    plano_telhado(t, [B, A, (esq, beiral), (esq, beiral - S(40))], lambda x: A[1] + (beiral - A[1]) * (A[0] - x) / (A[0] - esq), lado=-1, cor=telha)
-    plano_telhado(t, [B, A, (dir_, beiral), (dir_, beiral - S(40))], lambda x: A[1] + (beiral - A[1]) * (x - A[0]) / (dir_ - A[0]), lado=1, cor=telha)
-    linha_grossa(t, B, A, max(3, S(6)), c('#8e3b28'), c('#d77a5c'))                                   # cumeeira
+    plano_telhado(t, [B, A, (esq, beiral), (esq, beiral - G(40))], lambda x: A[1] + (beiral - A[1]) * (A[0] - x) / (A[0] - esq), lado=-1, cor=telha)
+    plano_telhado(t, [B, A, (dir_, beiral), (dir_, beiral - G(40))], lambda x: A[1] + (beiral - A[1]) * (x - A[0]) / (dir_ - A[0]), lado=1, cor=telha)
+    linha_grossa(t, B, A, 6, c('#8e3b28'), c('#d77a5c'))                                               # cumeeira
     # parede da frente e frontão
-    reboco(t, esq + S(4), beiral, dir_ - esq - S(8), H - beiral - S(8), sombra_topo=False)
-    fr = mascara(W, H, [A, (esq + S(4), beiral + 1), (dir_ - S(4), beiral + 1)])
+    reboco(t, esq + 4, beiral, dir_ - esq - 8, H - beiral - 8, sombra_topo=False)
+    fr = mascara(W, H, [A, (esq + 4, beiral + 1), (dir_ - 4, beiral + 1)])
     for y in range(A[1], beiral + 1):
         for x in range(esq, dir_):
             if fr[x, y]:
                 t.p(x, y, escolhe(REBOCO, ruido(x, y, 64, 8, 91) * 0.5 + 0.4))
-    linha_grossa(t, A, (esq, beiral + S(2)), max(4, S(7)), c('#7e3424'), c('#d06a4c'))                # beira do frontão
-    linha_grossa(t, A, (dir_, beiral + S(2)), max(4, S(7)), c('#6e2c1e'), c('#b9543a'))
-    cornija(t, esq + S(2), dir_ - S(2), beiral + S(1), max(5, S(8)))
-    cornija(t, esq + S(4), dir_ - S(4), H - S(70), max(4, S(5)))
-    for x in (esq + S(10), W // 2 - S(52), W // 2 + S(44), dir_ - S(18)):
-        pilastra(t, x, beiral + S(6), H - S(16), max(5, S(8)))
-    base_pedra(t, esq + S(4), H - S(22), dir_ - esq - S(8), S(14))
-    # rosácea / janela do frontão
-    janela_vitral(t, W // 2, beiral - S(10), max(10, S(18)), max(18, S(34)))
-    cruz_dourada(t, W // 2, max(0, B[1] - S(4)), max(10, S(16)))
-    # porta e janelas
-    porta_dupla(t, W // 2, H - S(18), max(18, S(48)), max(26, S(70)))
-    degraus(t, W // 2, H, max(40, S(90)), 3)
-    for x in (W // 2 - S(92), W // 2 + S(92)):
-        janela_vitral(t, x, H - S(52), max(10, S(22)), max(18, S(48)))
-    lampiao_parede(t, W // 2 - S(42), H - S(84)); lampiao_parede(t, W // 2 + S(36), H - S(84))
+    linha_grossa(t, A, (esq, beiral + 2), 7, c('#7e3424'), c('#d06a4c'))                              # beira do frontão
+    linha_grossa(t, A, (dir_, beiral + 2), 7, c('#6e2c1e'), c('#b9543a'))
+    cornija(t, esq + 2, dir_ - 2, beiral + 1, 8)
+    if not pequena:
+        cornija(t, esq + 4, dir_ - 4, H - 70, 5)
+    pil = (esq + 6, dir_ - 16) if pequena else (esq + 10, cx - 52, cx + 44, dir_ - 18)
+    for x in pil:
+        pilastra(t, x, beiral + 6, H - 16, 8)
+    base_pedra(t, esq + 4, H - 22, dir_ - esq - 8, 14)
+    # vitral do frontão e cruz
+    if A[1] + 40 < beiral:
+        janela_vitral(t, cx, beiral - 10, 18, min(34, beiral - A[1] - 20))
+    cruz_dourada(t, cx, max(0, A[1] - 18 if pequena else B[1] - 4), 16)
+    # porta (sempre 48x70), escada, vitrais e lampiões
+    porta_dupla(t, cx, H - 18, 48, 70)
+    degraus(t, cx, H, 90, 3)
+    jx = (cx - 92, cx + 92) if not pequena else (esq + 26, (tx - 14) if torre else dir_ - 26)
+    for x in jx:
+        janela_vitral(t, x, H - 52, 22 if not pequena else 16, 48 if not pequena else 40)
+    if not pequena:
+        lampiao_parede(t, cx - 42, H - 84); lampiao_parede(t, cx + 36, H - 84)
     # torre do sino
     if torre:
-        tx, tw = dir_ - S(78), S(60)
-        ttop = S(18)
-        reboco(t, tx, ttop + S(36), tw, H - ttop - S(36) - S(10), pal=[c('#d8b888'), c('#e6c99a'), c('#f0d7a8'), c('#f6e2bd')])
-        t.r(tx, ttop + S(36), 2, H - ttop - S(46), OUT); t.r(tx + tw - 2, ttop + S(36), 2, H - ttop - S(46), OUT)
-        t.r(tx + tw - S(8), ttop + S(36), S(6), H - ttop - S(46), (60, 30, 10, 60))
-        for yy in (ttop + S(36), ttop + S(100)):
-            t.r(tx - 2, yy, tw + 4, max(3, S(5)), c('#c9a77a')); t.r(tx - 2, yy, tw + 4, 1, c('#f6e2bd'))
-        # abertura do sino
-        def oco(x, y, lx, ly):
-            return c('#2b1c14')
-        arco(t, tx + tw // 2, ttop + S(96), max(12, S(26)), max(18, S(40)), oco, moldura=c('#c9b48f'), esp=max(2, S(3)))
-        t.elipse(tx + tw // 2, ttop + S(80), max(5, S(10)), max(6, S(11)), OURO[2] if not ouro else OURO[3], OURO[0])
-        t.r(tx + tw // 2 - max(6, S(11)), ttop + S(88), max(12, S(22)), max(2, S(4)), OURO[1])
-        janela_vitral(t, tx + tw // 2, ttop + S(160), max(8, S(16)), max(14, S(28)))
-        # telhado da torre (pirâmide)
-        for y in range(ttop, ttop + S(38)):
-            hw = int(((y - ttop) / S(38)) * (tw / 2 + S(6))) + 1
+        ttop = 4 if pequena else G(18)
+        reboco(t, tx, ttop + 36, tw, H - ttop - 36 - 10, pal=[c('#d8b888'), c('#e6c99a'), c('#f0d7a8'), c('#f6e2bd')])
+        t.r(tx, ttop + 36, 2, H - ttop - 46, OUT); t.r(tx + tw - 2, ttop + 36, 2, H - ttop - 46, OUT)
+        t.r(tx + tw - 8, ttop + 36, 6, H - ttop - 46, (60, 30, 10, 60))
+        cornija(t, tx - 2, tx + tw + 2, ttop + 36, 5)
+        cornija(t, tx - 2, tx + tw + 2, ttop + 96, 5)
+        arco(t, tx + tw // 2, ttop + 92, 26 if not pequena else 20, 40, lambda x, y, lx, ly: c('#2b1c14'), moldura=c('#c9b48f'), esp=3)
+        t.elipse(tx + tw // 2, ttop + 76, 10 if not pequena else 8, 11, OURO[3] if ouro else OURO[2], OURO[0])
+        t.r(tx + tw // 2 - 11, ttop + 84, 22, 4, OURO[1])
+        if H - ttop > 190:
+            janela_vitral(t, tx + tw // 2, ttop + 160, 16, 28)
+        for y in range(ttop, ttop + 38):
+            hw = int(((y - ttop) / 38) * (tw / 2 + 6)) + 1
             for x in range(tx + tw // 2 - hw, tx + tw // 2 + hw):
                 lado = -1 if x < tx + tw // 2 else 1
                 v = (y - ttop) % 5
-                t.p(x, y, tom(TELHA[2], (14 if lado < 0 else -16) - (30 if v == 4 else 0)) if not ouro else tom(OURO[1], (20 if lado < 0 else -20) - (30 if v == 4 else 0)))
-        cruz_dourada(t, tx + tw // 2, max(0, ttop - S(14)), max(10, S(16)))
+                base_c = OURO[1] if ouro else TELHA[2]
+                t.p(x, y, tom(base_c, (14 if lado < 0 else -16) - (30 if v == 4 else 0)))
+        cruz_dourada(t, tx + tw // 2, max(0, ttop - 14), 16)
     # moitas e vasos ao longo da base
-    for i, x in enumerate(range(esq, W // 2 - S(70), max(14, S(30)))):
-        moita_flor(t, x, H - S(24), max(12, S(34)), [c('#ffffff'), c('#f4a9cb'), None, c('#f4c430')][i % 4])
-    for i, x in enumerate(range(W // 2 + S(56), dir_ - S(10), max(14, S(30)))):
-        moita_flor(t, x, H - S(24), max(12, S(34)), [c('#e8476a'), None, c('#ffffff')][i % 3])
-    vaso_planta(t, W // 2 - S(60), H - S(20)); vaso_planta(t, W // 2 + S(50), H - S(20))
+    for i, x in enumerate(range(esq, cx - 70, 30)):
+        moita_flor(t, x, H - 24, 34, [c('#ffffff'), c('#f4a9cb'), None, c('#f4c430')][i % 4])
+    for i, x in enumerate(range(cx + 56, dir_ - 10, 30)):
+        moita_flor(t, x, H - 24, 34, [c('#e8476a'), None, c('#ffffff')][i % 3])
+    vaso_planta(t, cx - 60, H - 20); vaso_planta(t, cx + 50, H - 20)
     t.im = contorno(t.im); t.px = t.im.load()
     return t
 
 
-def predio_quatro_aguas(W, H, frontao=True, emblema=None, tijolo=False, janelas=2, hera=False, banco=False, telha=None, letreiro=None):
+def predio_quatro_aguas(W, H, frontao=True, emblema=None, tijolo=False, janelas=2, hera=False, banco=False, telha=None, letreiro=None, parede=90, porta=(34, 62)):
     """Prédio de telhado de quatro águas (Centro de Pastoral, Salão, casas grandes) com frontão no meio."""
     t = Tela(W, H)
-    beiral = int(H * 0.47)
+    beiral = H - parede - int(H * 0.06)          # a parede tem sempre a mesma altura (escala igual em todos)
     m = int(W * 0.03)
     topo = int(H * 0.05)
     recuo = int(W * 0.22)
@@ -2171,7 +2193,7 @@ def predio_quatro_aguas(W, H, frontao=True, emblema=None, tijolo=False, janelas=
     # frontão do meio com seu telhadinho
     cx = W // 2
     if frontao:
-        fw = int(W * 0.17)
+        fw = min(48, int(W * 0.17))
         fa = int((beiral - topo) * 0.55)
         ap = (cx, beiral - fa)
         fr = mascara(W, H, [ap, (cx - fw, beiral + 2), (cx + fw, beiral + 2)])
@@ -2192,13 +2214,14 @@ def predio_quatro_aguas(W, H, frontao=True, emblema=None, tijolo=False, janelas=
                         if not (math.hypot(x + 4, y + 2) <= 2.5 or math.hypot(x - 4, y + 2) <= 2.5 or (y >= 1 and abs(x) <= 5 - y)):
                             t.p(cx + x, hy + y, c('#b8323c'))
     # porta e janelas
-    altp = int((py1 - py0) * 0.72)
-    porta_dupla(t, cx, py1, int(W * 0.12), altp, arqueada=emblema == 'cruz')
-    t.caixa(cx - int(W * 0.1), py1, int(W * 0.2), H - py1, PEDRA_CL[2], contorno=PEDRA_CL[0], luz=PEDRA_CL[3])
-    lampiao_parede(t, cx - int(W * 0.1) - 8, py0 + 10); lampiao_parede(t, cx + int(W * 0.1) + 1, py0 + 10)
-    jw = int(W * (0.12 if janelas == 2 else 0.27))
-    jh = int((py1 - py0) * 0.36)
-    for jx in (int(W * 0.12), W - int(W * 0.12) - jw):
+    pw, ph = porta
+    porta_dupla(t, cx, py1, pw, ph, arqueada=emblema == 'cruz')
+    t.caixa(cx - pw // 2 - 10, py1, pw + 20, H - py1, PEDRA_CL[2], contorno=PEDRA_CL[0], luz=PEDRA_CL[3])
+    lampiao_parede(t, cx - pw // 2 - 14, py0 + 10); lampiao_parede(t, cx + pw // 2 + 7, py0 + 10)
+    jw = 34 if janelas == 2 else min(104, (W - pw) // 2 - 50)
+    jh = 30
+    vao = (W - 2 * m - pw) // 2                                        # espaço de cada lado da porta
+    for jx in (m + max(14, (vao - jw) // 2), W - m - max(14, (vao - jw) // 2) - jw):
         janela_quente(t, jx, py0 + int((py1 - py0) * 0.24), jw, jh, panos=2 if janelas == 2 else 5)
     if letreiro:
         letreiro(t, cx, py0 + 2)
@@ -2209,11 +2232,11 @@ def predio_quatro_aguas(W, H, frontao=True, emblema=None, tijolo=False, janelas=
                 t.r(x, y, 3, 3, c('#3d8634') if i % 2 else c('#2f6e2b')); t.p(x, y, c('#5cb24e'))
     if banco:
         t.caixa(m + 12, py1 - 12, 34, 7, MAD[3], luz=MAD[4]); t.r(m + 14, py1 - 5, 3, 6, OUT); t.r(m + 40, py1 - 5, 3, 6, OUT)
-    for i, x in enumerate(range(m, cx - int(W * 0.12) - 20, 26)):
+    for i, x in enumerate(range(m, cx - pw // 2 - 34, 26)):
         moita_flor(t, x, H - 16, 30, [c('#ffffff'), c('#f4a9cb'), None][i % 3])
-    for i, x in enumerate(range(cx + int(W * 0.12) + 18, W - m - 24, 26)):
+    for i, x in enumerate(range(cx + pw // 2 + 30, W - m - 24, 26)):
         moita_flor(t, x, H - 16, 30, [c('#e8476a'), None, c('#f4c430')][i % 3])
-    vaso_planta(t, cx - int(W * 0.1) - 16, H - 18); vaso_planta(t, cx + int(W * 0.1) + 6, H - 18)
+    vaso_planta(t, cx - pw // 2 - 26, H - 18); vaso_planta(t, cx + pw // 2 + 16, H - 18)
     t.im = contorno(t.im); t.px = t.im.load()
     return t
 
@@ -2229,23 +2252,27 @@ TELHAS = {
 }
 
 
+LB = 176  # largura do desenho das construções do bairro (5,5 tiles): mesma escala da igreja e dos salões
+
+
 def casa_desenhada(telha='vermelho', letreiro=None, toldo=False, janelas=2, chamine=True):
     """Construção do bairro (128x160): gramado do lote + casa de quatro águas com água-furtada no meio."""
-    t = Tela(128, 160)
+    t = Tela(LB, 160)
     chao_lote(t)
-    corpo = predio_quatro_aguas(120, 118, frontao=True, emblema=None, janelas=janelas, telha=TELHAS[telha], letreiro=letreiro)
+    corpo = predio_quatro_aguas(LB - 8, 150, frontao=True, emblema=None, janelas=janelas, telha=TELHAS[telha], letreiro=letreiro)
     if chamine:
-        corpo.caixa(84, 6, 12, 24, c('#9c5a3c'), luz=c('#c07a56'))
-        corpo.r(82, 4, 16, 5, OUT); corpo.r(83, 5, 14, 3, c('#5a3620'))
-        for yy in range(10, 28, 4):
-            corpo.r(85, yy, 10, 1, c('#7e4630'))
+        corpo.caixa(LB - 56, 4, 14, 28, c('#9c5a3c'), luz=c('#c07a56'))
+        corpo.r(LB - 58, 2, 18, 5, OUT); corpo.r(LB - 57, 3, 16, 3, c('#5a3620'))
+        for yy in range(9, 30, 4):
+            corpo.r(LB - 55, yy, 12, 1, c('#7e4630'))
     if toldo:
-        for i in range(0, 72, 8):
+        x0, larg = 26, LB - 8 - 52
+        for i in range(0, larg, 8):
             cor_ = c('#c0392b') if (i // 8) % 2 == 0 else c('#f4efe4')
-            corpo.r(24 + i, 66, 8, 8, cor_); corpo.r(26 + i, 74, 4, 2, cor_)
-        corpo.r(24, 66, 72, 2, OUT)
-    t.sombra_chao(64, 156, 60, 4)
-    t.colar(corpo.im, 4, 40)
+            corpo.r(x0 + i, 54, 8, 9, cor_); corpo.r(x0 + 2 + i, 63, 4, 2, cor_)
+        corpo.r(x0, 54, larg, 2, OUT)
+    t.sombra_chao(LB // 2, 156, LB // 2 - 6, 4)
+    t.colar(corpo.im, 4, 8)
     return t
 
 
@@ -2539,7 +2566,8 @@ def gerar():
 
     def colocar(nome, tela):
         x, y, w, h = pos[nome]
-        folha.colar(tela.im.crop((0, 0, w * T, h * T)), x * T, y * T)
+        dx = max(0, (w * T - tela.w) // 2)              # desenho mais estreito que a célula: centralizado
+        folha.colar(tela.im.crop((0, 0, min(tela.w, w * T), min(tela.h, h * T))), x * T + dx, y * T)
 
     def colocar_lista(nome, telas):
         x, y, w, h = pos[nome]
@@ -2646,7 +2674,7 @@ def gerar():
     # --- prédios da praça (resolução natural da arte)
     colocar('igreja_fachada', igreja_desenhada())
     colocar('centro_pastoral_fachada', predio_quatro_aguas(288, 192, emblema='cruz', hera=True, banco=True))
-    colocar('salao_fachada', predio_quatro_aguas(384, 224, emblema='coracao', tijolo=True, janelas=4))
+    colocar('salao_fachada', predio_quatro_aguas(384, 224, emblema='coracao', tijolo=True, janelas=4, parede=104, porta=(46, 72)))
     # --- bairro
     for nome in ('casa_telhado_vermelho', 'casa_telhado_azul', 'casa_telhado_preto', 'casa_telhado_branco', 'padaria', 'catequese',
                  'biblioteca', 'acolhida', 'saude', 'capela', 'torre_sino', 'santuario', 'coreto', 'fonte', 'poco', 'horta_comunitaria',

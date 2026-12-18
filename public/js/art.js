@@ -4,7 +4,7 @@ import { anguloRoda, RODA_CABINES } from './city.js';
 import { VISUAL_NOVO, desenharNovo, casaNova, decorarComTileset } from './art-novo.js';
 import { tilesetPronto, encaixarPeca } from './tileset.js';
 import { desenharPredioArte, desenharLoteArte } from './predios-arte.js';
-import { predio32, lote32 } from './render32.js';
+import { predio32, lote32, gramaLote32 } from './render32.js';
 export { VISUAL_NOVO };
 export { cabineDeBaixo } from './city.js';
 
@@ -930,7 +930,8 @@ export function drawLot(ctx, lot, b, locked, roofColor, now) {
   if (b?.done && b.type === 'lago') return drawLago(ctx, lot, now);
   if (b?.done) {
     const s32 = VISUAL_NOVO && predio32(b.type, roofColor);
-    ctx.drawImage(s32 || buildingSprite(b.type, roofColor), x, y - 32, 64, 80);
+    if (s32) { gramaLote32(ctx, x, y); ctx.drawImage(s32, x + 32 - s32.width / 4, y - 32, s32.width / 2, s32.height / 2); } // na escala da igreja: mais largo que o lote
+    else ctx.drawImage(buildingSprite(b.type, roofColor), x, y - 32, 64, 80);
     for (const d of b.decor || []) desenharDecoracao(ctx, x, y, d, now);
     return;
   }

@@ -196,7 +196,7 @@ export function renderInterior32(pl) {
   return desenharGrade(pl.tile, pl.w, pl.h, { base, interior: !paredePedra, onde: () => (paredePedra ? 'igreja' : null) });
 }
 
-// ------------------------------------------------------------------ construções do bairro (128x160 de desenho = 64x80 do mundo)
+// ------------------------------------------------------------------ construções do bairro (192x160 de desenho = 96x80 do mundo, centradas no lote)
 const PECA_PREDIO = {
   padaria: 'padaria', catequese: 'catequese', biblioteca: 'biblioteca', acolhida: 'acolhida', saude: 'saude', capela: 'capela',
   torre: 'torre_sino', santuario: 'santuario', coreto: 'coreto', fonte: 'fonte', poco: 'poco', horta: 'horta_comunitaria',
@@ -213,7 +213,8 @@ export function predio32(type, corTelhado) {
   if (!nome || !atlas[nome]) return null;
   const chave = nome;
   if (cachePredio.has(chave)) return cachePredio.get(chave);
-  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 160;
+  const p = atlas[nome];
+  const cv = document.createElement('canvas'); cv.width = p.w; cv.height = p.h;   // 192x160: 6x5 tiles de desenho
   peca32(cv.getContext('2d'), nome, 0, 0);
   cachePredio.set(chave, cv);
   return cv;
@@ -306,4 +307,16 @@ export function altos32() {
 export function desenharAlto(ctx, a) {
   const p = atlas[a.nome];
   ctx.drawImage(img, p.x, p.y, p.w, p.h, Math.round(a.x), Math.round(a.y), a.w, a.h);
+}
+
+// grama da cidade por cima da terra de um lote construído (4x3 tiles; x, y: canto do lote no mundo)
+export function gramaLote32(ctx, x, y) {
+  if (!pronto32()) return false;
+  const tx = Math.round(x / TILE), ty = Math.round(y / TILE);
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) {
+    const v = hash(tx + i, ty + j, 3), n = v < 0.62 ? 0 : 1 + Math.floor(hash(tx + i, ty + j, 4) * 15);
+    const p = atlas.grama;
+    ctx.drawImage(img, p.x + (n % 4) * R, p.y + Math.floor(n / 4) * R, R, R, x + i * TILE, y + j * TILE, TILE, TILE);
+  }
+  return true;
 }
