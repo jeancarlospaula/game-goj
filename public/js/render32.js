@@ -1,0 +1,241 @@
+// Visual Novo em 32x32: desenha a cidade, os interiores, as construções e os enfeites com o tileset 32x32
+// (public/img/tileset32/, gerado por scripts/tileset32.py). A lógica do jogo continua em tiles de 16; aqui cada
+// tile vira 32 pixels de desenho, e o canvas é desenhado na metade do tamanho (o dobro de detalhe na tela).
+import { TILE, W, H, tileAt, areaAt, seatFacing } from './map.js';
+
+export const R = 32;               // pixels de desenho por tile
+let img = null, atlas = null;
+export const pronto32 = () => !!(img && atlas);
+
+export async function carregarTileset32() {
+  if (pronto32()) return true;
+  try {
+    const [a, i] = await Promise.all([
+      fetch('/img/tileset32/tileset.json').then(r => r.json()),
+      new Promise((ok, erro) => { const im = new Image(); im.onload = () => ok(im); im.onerror = erro; im.src = '/img/tileset32/tileset.png'; }),
+    ]);
+    atlas = a.pecas; img = i;
+    return true;
+  } catch (e) { console.warn('Tileset 32 não carregou.', e); return false; }
+}
+
+const hash = (x, y, s = 0) => {
+  let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+// uma célula (cx, cy em tiles dentro da peça) desenhada em (dx, dy) do canvas de desenho
+function cel(ctx, nome, cx, cy, dx, dy, w = 1, h = 1) {
+  const p = atlas[nome]; if (!p) return;
+  ctx.drawImage(img, p.x + cx * R, p.y + cy * R, w * R, h * R, dx, dy, w * R, h * R);
+}
+// a peça inteira com o canto em (dx, dy), no tamanho dela ou esticada
+export function peca32(ctx, nome, dx, dy, dw, dh) {
+  const p = atlas?.[nome]; if (!p) return false;
+  ctx.drawImage(img, p.x, p.y, p.w, p.h, Math.round(dx), Math.round(dy), Math.round(dw ?? p.w), Math.round(dh ?? p.h));
+  return true;
+}
+export const tamanho32 = nome => atlas?.[nome] || null;
+
+// bloco 4x4 de autotile: escolhe a célula pelos vizinhos (bordas, cantos de fora e de dentro, variações)
+function autotile(ctx, nome, igual, x, y, dx, dy) {
+  const c = !igual(0, -1), d = !igual(1, 0), b = !igual(0, 1), e = !igual(-1, 0);
+  let cx = 1, cy = 1;
+  if (c || b || e || d) {
+    cy = c ? 0 : b ? 2 : 1;
+    cx = e ? 0 : d ? 2 : 1;
+  } else if (!igual(-1, -1)) { cx = 0; cy = 3; }
+  else if (!igual(1, -1)) { cx = 1; cy = 3; }
+  else if (!igual(-1, 1)) { cx = 2; cy = 3; }
+  else if (!igual(1, 1)) { cx = 3; cy = 3; }
+  else { const v = hash(x, y, 9); if (v > 0.82) { cx = 3; cy = v > 0.94 ? 2 : v > 0.88 ? 1 : 0; } }
+  cel(ctx, nome, cx, cy, dx, dy);
+}
+
+function grama(ctx, x, y, dx, dy) {
+  const v = hash(x, y, 3);
+  const i = v < 0.62 ? 0 : 1 + Math.floor(hash(x, y, 4) * 15);
+  cel(ctx, 'grama', i % 4, Math.floor(i / 4), dx, dy);
+}
+
+// ------------------------------------------------------------------ chão e paredes de um tile
+// t(dx, dy): letra do vizinho; base: piso por baixo de objetos; interior: dentro de uma construção do bairro
+function chao(ctx, ch, t, x, y, dx, dy, base, interior) {
+  const em = set => (ax, ay) => set.includes(t(ax, ay));
+  switch (ch) {
+    case '.': case 'Z': case 'u': case 'v': case 'n': case 'l': case 't': grama(ctx, x, y, dx, dy); return;
+    case ',': case 'z': autotile(ctx, 'caminho_pedra', em(',zZ'), x, y, dx, dy); return;
+    case 'y': autotile(ctx, 'agua_rio', em('yj'), x, y, dx, dy); return;
+    case 'j': autotile(ctx, 'agua_rio', em('yj'), x, y, dx, dy); cel(ctx, 'ponte_madeira', t(-1, 0) !== 'j' ? 0 : t(1, 0) !== 'j' ? 2 : 1, 0, dx, dy); return;
+    case 'd': autotile(ctx, 'terra_lote', em('d'), x, y, dx, dy); return;
+    case 'x': // vazio; a fileira logo acima da praça vira mata fechada (aparece atrás dos prédios)
+      if (t(0, 1) === 't' || t(0, 1) === 'u') {
+        for (let i = 0; i < R; i += 2) for (let j = 0; j < R; j += 2) { ctx.fillStyle = hash(x * 16 + i, y * 16 + j, 5) > 0.5 ? '#1f3d18' : '#28501f'; ctx.fillRect(dx + i, dy + j, 2, 2); }
+        return;
+      }
+      ctx.fillStyle = '#120c08'; ctx.fillRect(dx, dy, R, R); return;
+    case 'f': cel(ctx, 'piso_pedra_igreja', Math.floor(hash(x, y, 5) * 4), 0, dx, dy); return;
+    case 'm': case 'A': cel(ctx, 'marmore_presbiterio', Math.floor(hash(x, y, 6) * 4), 0, dx, dy); return;
+    case 'e': cel(ctx, 'degrau_presbiterio', t(-1, 0) !== 'e' ? 0 : t(1, 0) !== 'e' ? 3 : 1 + (x % 2), 0, dx, dy); return;
+    case 'c': autotile(ctx, 'tapete_vermelho', em('cD'), x, y, dx, dy); return;
+    case 'h': case 'q': cel(ctx, 'madeira_salao', Math.floor(hash(x, y, 7) * 4), 0, dx, dy); return;
+    case 'r': chao(ctx, base, t, x, y, dx, dy, base, interior); autotile(ctx, 'tapete_sala', em('r'), x, y, dx, dy); return;
+    case 'R': cel(ctx, 'madeira_palco', t(0, 1) !== 'R' ? 3 : Math.floor(hash(x, y, 8) * 3), 0, dx, dy); return;
+    case 'w': autotile(ctx, 'parede_pedra_igreja', em('wGXVFD'), x, y, dx, dy); return;
+    case 'W': autotile(ctx, interior ? 'parede_reboco' : 'parede_tijolo', em('WGXBMQJDiE'), x, y, dx, dy); return;
+  }
+  // objetos: primeiro o chão de baixo
+  chao(ctx, base, t, x, y, dx, dy, base, interior);
+}
+
+// paredes por trás dos objetos de parede
+const DE_PAREDE = 'GXBMQJVFD';
+
+// ------------------------------------------------------------------ objetos (desenhados por cima, de cima para baixo)
+function objeto(ctx, ch, t, x, y, dx, dy, onde, interior) {
+  const area = onde(x, y);
+  const primeiro = (ch2 = ch) => t(-1, 0) !== ch2 && t(0, -1) !== ch2;
+  const corrida = () => { let n = 0; while (t(n, 0) === ch) n++; return n; };
+  const coluna = () => { let n = 0; while (t(0, n) === ch) n++; return n; };
+  switch (ch) {
+    case 't': { // árvore da arte; na borda de cima da praça, cerca viva; nas fileiras de borda, uma a cada três
+      if (t(0, -1) === 'x') return cel(ctx, 'cerca_viva', x % 4, 0, dx, dy);
+      if ((t(-1, 0) === 't' && t(1, 0) === 't' && x % 3) || (t(0, -1) === 't' && t(0, 1) === 't' && y % 3)) return;
+      const v = hash(x, y, 77);
+      const nome = v > 0.72 ? 'arvore_florida' : v > 0.6 ? 'arvore_pequena' : 'arvore_verde';
+      const p = atlas[nome];
+      return peca32(ctx, nome, dx + R / 2 - p.w / 2, dy + R - p.h + 4);
+    }
+    case 'v': return cel(ctx, 'canteiro_flores', Math.floor(hash(x, y, 2) * 4), 0, dx, dy);
+    case 'n': if (t(1, 0) === 'n' && t(-1, 0) !== 'n') peca32(ctx, 'banco_praca', dx, dy); return;
+    case 'l': return peca32(ctx, 'poste', dx, dy - R);
+    case 'p': return cel(ctx, 'banco_igreja', t(-1, 0) !== 'p' ? 0 : t(1, 0) !== 'p' ? 2 : 1, 0, dx, dy);
+    case 'A': if (primeiro()) peca32(ctx, 'altar', dx, dy - R, corrida() * R, 2 * R); return;
+    case 'S': return peca32(ctx, 'sacrario', dx, dy);
+    case 'L': return peca32(ctx, 'ambao', dx, dy);
+    case 'k': return peca32(ctx, 'castical', dx, dy);
+    case 'C': return peca32(ctx, 'cadeira_presidencial', dx, dy);
+    case 'o': { const f = seatFacing0(x, y, t, area); return cel(ctx, 'cadeira', f === 3 ? 1 : 0, 0, dx, dy); }
+    case 'U': return peca32(ctx, 'pia_batismal', dx, dy);
+    case 'P': {
+      if (area === 'igreja') return peca32(ctx, x < 29 ? 'imagem_nossa_senhora' : 'imagem_santo', dx, dy - R);
+      return peca32(ctx, hash(x, y, 1) > 0.5 ? 'planta' : 'planta_2', dx, dy);
+    }
+    case 'N': return peca32(ctx, 'imagem_nossa_senhora', dx, dy - R);
+    case 'I': return peca32(ctx, 'livro_intencoes', dx, dy);
+    case 'T': { // mesa de qualquer tamanho
+      const cx = t(-1, 0) !== 'T' ? 0 : t(1, 0) !== 'T' ? 2 : 1;
+      const cy = t(0, -1) !== 'T' ? 0 : t(0, 1) !== 'T' ? 2 : 1;
+      return cel(ctx, 'mesa', cx, cy, dx, dy);
+    }
+    case 'b': if (primeiro()) { const n = corrida(), m = coluna(); if (n >= 3) peca32(ctx, 'estante_larga', dx, dy - R, n * R, 2 * R); else for (let i = 0; i < Math.max(n, 1); i++) peca32(ctx, 'estante', dx + i * R, dy + (m - 2) * R, R, Math.max(m, 2) * R); } return;
+    case 's': return cel(ctx, 'sofa', t(-1, 0) !== 's' ? 0 : t(1, 0) !== 's' ? 2 : 1, 0, dx, dy);
+    case 'K': return cel(ctx, 'balcao_cozinha', t(-1, 0) !== 'K' ? 0 : t(1, 0) !== 'K' ? 2 : 1, 0, dx, dy);
+    case 'O': return peca32(ctx, 'fogao', dx, dy - R);
+    case 'Y': if (primeiro()) peca32(ctx, 'cama', dx, dy - R / 2, 2 * R, 2 * R); return;
+    case 'R': if (t(-1, 0) !== 'R' && t(0, -1) !== 'R') { // cortinas nas pontas do palco
+      const n = corrida(), m = coluna();
+      peca32(ctx, 'palco_cortina', dx, dy, 2 * R * 0.8, m * R);
+      ctx.save(); ctx.translate(dx + n * R, dy); ctx.scale(-1, 1); peca32(ctx, 'palco_cortina', 0, 0, 2 * R * 0.8, m * R); ctx.restore();
+    } return;
+    // de parede
+    case 'G': { // vitral/janela na parede de cima (sobe 1 tile); nas paredes dos lados, vitral de lado
+      const parede = q => 'wW'.includes(q) || DE_PAREDE.includes(q);
+      if (parede(t(0, -1)) && parede(t(0, 1))) return peca32(ctx, 'vitral_lateral', dx, dy);
+      return peca32(ctx, area === 'igreja' && !interior ? 'vitral' : 'janela', dx, dy - R);
+    }
+    case 'X': return area === 'igreja' ? peca32(ctx, 'crucifixo_grande', dx, dy - R) : peca32(ctx, 'crucifixo_parede', dx, dy);
+    case 'V': return peca32(ctx, 'via_sacra', dx, dy);
+    case 'F': if (t(0, -1) !== 'F') peca32(ctx, 'confessionario', dx, dy); return;
+    case 'B': if (primeiro()) peca32(ctx, 'quadro_avisos', dx, dy, corrida() * R, R); return;
+    case 'M': if (primeiro()) peca32(ctx, 'mural_palavra', dx, dy, corrida() * R, R); return;
+    case 'Q': case 'J': if (primeiro()) { const n = corrida(), m = coluna(); if (m > 1) peca32(ctx, 'lousa_lateral', dx, dy, R, m * R); else peca32(ctx, 'lousa', dx, dy, n * R, R); } return;
+    case 'D': if (t(-1, 0) !== 'D') { const n = corrida(); peca32(ctx, n >= 3 ? 'porta_igreja' : 'porta_simples', dx, dy, n * R, R); } return;
+    case 'E': return peca32(ctx, 'tapete_saida', dx, dy);
+    case 'i': return peca32(ctx, 'placa_construcao', dx, dy);
+  }
+}
+// direção da cadeira (0 de frente para baixo, 3 de costas): mesa embaixo/em cima, ou o palco do Salão
+function seatFacing0(x, y, t, area) {
+  if (t(0, 1) === 'T') return 0;
+  if (t(0, -1) === 'T') return 3;
+  return area === 'salao' ? 3 : 0;
+}
+
+// ------------------------------------------------------------------ mapa e interiores
+// Desenha uma grade (cidade ou interior) num canvas de 32 px por tile
+function desenharGrade(tile, w, h, { base, interior = false, onde = () => null }) {
+  const cv = document.createElement('canvas');
+  cv.width = w * R; cv.height = h * R;
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = tile(x, y), t = (ax, ay) => tile(x + ax, y + ay);
+    const b = DE_PAREDE.includes(ch) ? (interior || areaAtSafe(onde, x, y) !== 'igreja' ? 'W' : 'w') : base(x, y);
+    chao(ctx, ch, t, x, y, x * R, y * R, b, interior);
+  }
+  // objetos, linha por linha (os de baixo cobrem os de cima)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = tile(x, y);
+    objeto(ctx, ch, (ax, ay) => tile(x + ax, y + ay), x, y, x * R, y * R, onde, interior);
+  }
+  return cv;
+}
+const areaAtSafe = (onde, x, y) => onde(x, y);
+
+export function renderMap32() {
+  const baseCidade = (x, y) => {
+    const id = areaAt(x, y).id;
+    if (id === 'igreja') return y <= 7 ? 'm' : y === 8 ? 'e' : 'f';
+    if (id === 'salao') return 'h';
+    if (id === 'pastoral') return 'q';
+    return '.';
+  };
+  return desenharGrade(tileAt, W, H, { base: baseCidade, onde: (x, y) => { const id = areaAt(x, y).id; return ['igreja', 'salao', 'pastoral'].includes(id) ? id : null; } });
+}
+
+export function renderInterior32(pl) {
+  const paredePedra = pl.grid[0].includes('w');
+  const base = (x, y) => (pl.tile(x, y - 1) === 'A' || pl.tile(x, y + 1) === 'A' || (y <= 2 && paredePedra) ? 'm' : pl.piso);
+  return desenharGrade(pl.tile, pl.w, pl.h, { base, interior: !paredePedra, onde: () => (paredePedra ? 'igreja' : null) });
+}
+
+// ------------------------------------------------------------------ construções do bairro (128x160 de desenho = 64x80 do mundo)
+const PECA_PREDIO = {
+  padaria: 'padaria', catequese: 'catequese', biblioteca: 'biblioteca', acolhida: 'acolhida', saude: 'saude', capela: 'capela',
+  torre: 'torre_sino', santuario: 'santuario', coreto: 'coreto', fonte: 'fonte', poco: 'poco', horta: 'horta_comunitaria',
+  jardim: 'jardim_maria', campinho: 'campinho',
+};
+const cachePredio = new Map();
+export function predio32(type, corTelhado) {
+  if (!pronto32()) return null;
+  let nome = PECA_PREDIO[type];
+  if (type === 'casa') {
+    const n = parseInt((corTelhado || '#b5523b').slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    nome = Math.max(r, g, b) < 80 ? 'casa_telhado_preto' : Math.min(r, g, b) > 200 ? 'casa_telhado_branco' : b > r + 30 && b > g ? 'casa_telhado_azul' : 'casa_telhado_vermelho';
+  }
+  if (!nome || !atlas[nome]) return null;
+  const chave = nome;
+  if (cachePredio.has(chave)) return cachePredio.get(chave);
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 160;
+  peca32(cv.getContext('2d'), nome, 0, 0);
+  cachePredio.set(chave, cv);
+  return cv;
+}
+// lote vazio, travado ou em obra (x, y: canto do lote no mundo; ctx já na escala do mundo)
+export function lote32(ctx, x, y, estado, prog) {
+  if (!pronto32()) return false;
+  if (estado === 'obra') { peca32(ctx, `obra_${prog < 0.34 ? 1 : prog < 0.67 ? 2 : 3}`, x, y, 64, 48); return true; }
+  if (estado === 'travado') { ctx.fillStyle = 'rgba(30,18,10,0.3)'; ctx.fillRect(x, y, 64, 48); peca32(ctx, 'cadeado_lote', x + 24, y + 14, 16, 16); return true; }
+  peca32(ctx, 'placa_lote', x + 24, y + 12, 16, 16);
+  return true;
+}
+
+// ------------------------------------------------------------------ prédios e enfeites da praça (no mundo: metade do tamanho)
+export function desenharNaPraca(ctx, s32, cx, by) {
+  const p = atlas?.[s32]; if (!p) return false;
+  const w = p.w / 2, h = p.h / 2;
+  ctx.drawImage(img, p.x, p.y, p.w, p.h, Math.round(cx - w / 2), Math.round(by - h), w, h);
+  return true;
+}

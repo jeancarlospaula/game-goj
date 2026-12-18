@@ -4,6 +4,7 @@ import { anguloRoda, RODA_CABINES } from './city.js';
 import { VISUAL_NOVO, desenharNovo, casaNova, decorarComTileset } from './art-novo.js';
 import { tilesetPronto, encaixarPeca } from './tileset.js';
 import { desenharPredioArte, desenharLoteArte } from './predios-arte.js';
+import { predio32, lote32 } from './render32.js';
 export { VISUAL_NOVO };
 export { cabineDeBaixo } from './city.js';
 
@@ -928,11 +929,13 @@ export function drawLot(ctx, lot, b, locked, roofColor, now) {
   if (b?.done && b.type === 'roda') return drawRoda(ctx, lot, now);
   if (b?.done && b.type === 'lago') return drawLago(ctx, lot, now);
   if (b?.done) {
-    ctx.drawImage(buildingSprite(b.type, roofColor), x, y - 32);
+    const s32 = VISUAL_NOVO && predio32(b.type, roofColor);
+    ctx.drawImage(s32 || buildingSprite(b.type, roofColor), x, y - 32, 64, 80);
     for (const d of b.decor || []) desenharDecoracao(ctx, x, y, d, now);
     return;
   }
-  if (VISUAL_NOVO && desenharLoteArte(ctx, x, y, b ? 'obra' : locked ? 'travado' : 'livre', b ? b.progress / b.cost : 0, now)) return;
+  const estadoLote = b ? 'obra' : locked ? 'travado' : 'livre', progLote = b ? b.progress / b.cost : 0;
+  if (VISUAL_NOVO && (lote32(ctx, x, y, estadoLote, progLote) || desenharLoteArte(ctx, x, y, estadoLote, progLote, now))) return;
   if (b) { // canteiro de obras
     const prog = Math.min(1, b.progress / b.cost);
     const h = 4 + Math.round(prog * 26);

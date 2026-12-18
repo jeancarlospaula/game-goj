@@ -1,0 +1,1896 @@
+#!/usr/bin/env python3
+"""Desenha o tileset 32x32 do Servos (public/img/tileset32/tileset.png) seguindo o guia de scripts/tileset32_guia.py.
+
+- Chão, pisos e paredes: desenhados aqui, pixel a pixel, emendáveis (bordas, cantos e variações).
+- Peças que existem nas artes de referência: recortadas na resolução natural da arte (sem reduzir),
+  com paleta limpa e fundo transparente.
+- O resto (cadeiras de 4 lados, mesas, festas, construções do bairro...): desenhado aqui no mesmo estilo.
+
+Uso: python3 scripts/tileset32.py
+"""
+import colorsys
+import json
+import math
+import os
+import sys
+from collections import deque
+from PIL import Image, ImageDraw, ImageFilter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tileset32_guia import PECAS, empacotar, T, COLS, AUTOTILE  # noqa: E402
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REF = os.path.join(RAIZ, 'arte', 'referencia')
+ARTE = Image.open(os.path.join(REF, 'cidade-e-interiores.webp')).convert('RGB')
+PAINEIS = Image.open(os.path.join(REF, 'paineis.jpg')).convert('RGB')
+
+OUT = (43, 28, 20, 255)
+
+
+def c(h, a=255):
+    h = h.lstrip('#')
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
+
+
+def hashf(x, y, s=0):
+    h = (x * 374761393 + y * 668265263 + s * 2147483647) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFFFFFF) / 4294967296
+
+
+def ruido(x, y, periodo, celula, s=0):
+    """Ruído suave periódico (emenda a cada `periodo` pixels)."""
+    n = periodo // celula
+    gx, gy = x / celula, y / celula
+    x0, y0 = math.floor(gx), math.floor(gy)
+    fx, fy = gx - x0, gy - y0
+    sx, sy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    v = lambda i, j: hashf(i % n, j % n, s)
+    a, b, cc, d = v(x0, y0), v(x0 + 1, y0), v(x0, y0 + 1), v(x0 + 1, y0 + 1)
+    return a + (b - a) * sx + (cc - a) * sy + (a - b - cc + d) * sx * sy
+
+
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+
+
+def escolhe(lista, v):
+    return lista[max(0, min(len(lista) - 1, int(v * len(lista))))]
+
+
+def tom(cor, k):
+    return tuple(max(0, min(255, int(v + k))) for v in cor[:3]) + (cor[3] if len(cor) > 3 else 255,)
+
+
+class Tela:
+    """Desenho de pixel art num Image RGBA."""
+    def __init__(self, w, h):
+        self.im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        self.px = self.im.load()
+        self.w, self.h = w, h
+
+    def p(self, x, y, cor):
+        x, y = int(x), int(y)
+        if 0 <= x < self.w and 0 <= y < self.h:
+            if len(cor) == 4 and cor[3] < 255:
+                b = self.px[x, y]
+                a = cor[3] / 255
+                if b[3] == 0:
+                    self.px[x, y] = cor
+                else:
+                    self.px[x, y] = tuple(int(cor[i] * a + b[i] * (1 - a)) for i in range(3)) + (255,)
+            else:
+                self.px[x, y] = cor if len(cor) == 4 else cor + (255,)
+
+    def r(self, x, y, w, h, cor):
+        for j in range(int(y), int(y + h)):
+            for i in range(int(x), int(x + w)):
+                self.p(i, j, cor)
+
+    def caixa(self, x, y, w, h, cor, contorno=OUT, luz=None, sombra=None):
+        """Retângulo com contorno escuro, luz em cima/esquerda e sombra embaixo/direita."""
+        self.r(x, y, w, h, contorno)
+        self.r(x + 1, y + 1, w - 2, h - 2, cor)
+        if luz:
+            self.r(x + 1, y + 1, w - 2, 1, luz)
+            self.r(x + 1, y + 1, 1, h - 2, luz)
+        if sombra:
+            self.r(x + 1, y + h - 2, w - 2, 1, sombra)
+            self.r(x + w - 2, y + 1, 1, h - 2, sombra)
+
+    def elipse(self, cx, cy, rx, ry, cor, borda=None):
+        for j in range(int(cy - ry - 1), int(cy + ry + 2)):
+            for i in range(int(cx - rx - 1), int(cx + rx + 2)):
+                d = ((i - cx) / rx) ** 2 + ((j - cy) / ry) ** 2 if rx and ry else 9
+                if d <= 1:
+                    self.p(i, j, borda if borda and d > 1 - 2.2 / max(rx, ry) else cor)
+
+    def sombra_chao(self, cx, cy, rx, ry, a=70):
+        for j in range(int(cy - ry), int(cy + ry + 1)):
+            for i in range(int(cx - rx), int(cx + rx + 1)):
+                if ((i - cx) / rx) ** 2 + ((j - cy) / ry) ** 2 <= 1:
+                    self.p(i, j, (20, 12, 6, a))
+
+    def colar(self, im, x, y):
+        self.im.alpha_composite(im, (int(x), int(y)))
+        self.px = self.im.load()
+
+
+# ============================================================ materiais emendáveis (período 32)
+GRAMA = [c('#36641a'), c('#41721d'), c('#4c8122'), c('#5a9029'), c('#6aa031'), c('#7cb13a')]
+
+
+def mat_grama(x, y):
+    v = ruido(x, y, 32, 8, 1) * 0.5 + ruido(x + 3, y + 5, 32, 4, 2) * 0.32 + ruido(x, y, 32, 2, 3) * 0.18
+    v += (BAYER[y & 3][x & 3] / 16 - 0.5) * 0.12
+    cor = escolhe(GRAMA, v)
+    h = hashf(x % 32, y % 32, 7)
+    if h > 0.94:
+        cor = tom(cor, 26)          # ponta de folha clara
+    elif hashf(x % 32, (y - 1) % 32, 7) > 0.94:
+        cor = tom(cor, -18)         # sombra embaixo dela
+    return cor
+
+
+PEDRAS = [c('#a87450'), c('#af7a52'), c('#ba855e'), c('#c18c65'), c('#c8936c')]
+REJUNTE = c('#7a4e30')
+
+
+def mat_pedras(x, y):
+    fila = (y // 8) % 4
+    off = (fila % 2) * 4
+    col = ((x + off) // 8) % 4
+    lx, ly = (x + off) % 8, y % 8
+    if lx == 7 or ly == 7:
+        return REJUNTE
+    canto = (lx in (0, 6)) and (ly in (0, 6))
+    if canto:
+        return tom(REJUNTE, 14)
+    base = escolhe(PEDRAS, hashf(col, fila, 11))
+    if ly == 0 or lx == 0:
+        return tom(base, 24)
+    if ly == 6 or lx == 6:
+        return tom(base, -22)
+    if hashf(x % 32, y % 32, 12) > 0.9:
+        return tom(base, -10)
+    return base
+
+
+AGUA = [c('#215f9c'), c('#2869ab'), c('#2c74b8'), c('#3586c9'), c('#4b9bd8')]
+
+
+def mat_agua(x, y):
+    v = ruido(x, y * 2, 32, 16, 21) * 0.6 + ruido(x, y, 32, 8, 22) * 0.4
+    cor = escolhe(AGUA, v)
+    if ruido(x * 2, y * 3, 32, 8, 23) > 0.8 and (x + y) % 2 == 0:
+        cor = c('#7cc4ec')
+    return cor
+
+
+TERRA = [c('#6e4a2c'), c('#7a5434'), c('#8a6440'), c('#9c7349')]
+
+
+def mat_terra(x, y):
+    ly = y % 8
+    if ly == 7:
+        return c('#5a3a22')
+    if ly == 0:
+        return c('#a8805a')
+    v = ruido(x, y, 32, 8, 31) + (BAYER[y & 3][x & 3] / 16 - 0.5) * 0.25
+    return escolhe(TERRA, v * 0.9 + 0.1)
+
+
+def mat_tapete_vermelho(x, y):
+    a, b = (x + y) % 8, (x - y) % 8
+    return c('#8c1c26') if a == 0 or b == 0 else c('#a8252f') if (x // 4 + y // 4) % 2 else c('#b02c36')
+
+
+def mat_carpete(x, y):
+    a, b = (x + y) % 16, (x - y) % 16
+    if a == 0 or b == 0:
+        return c('#4f7f86')
+    if a == 8 and b == 8:
+        return c('#9ccaca')
+    return c('#5e9198') if ((x // 8) + (y // 8)) % 2 else c('#6599a0')
+
+
+def mat_tapete_sala(x, y):
+    a, b = (x + y) % 12, (x - y) % 12
+    if a == 6 and b == 6:
+        return c('#f0c27a')
+    if a == 0 or b == 0:
+        return c('#c96270')
+    return c('#9a3444') if (x // 6 + y // 6) % 2 else c('#a33a4a')
+
+
+def textura(mat, w=32, h=32, ox=0, oy=0):
+    t = Tela(w, h)
+    for y in range(h):
+        for x in range(w):
+            t.p(x, y, mat(x + ox, y + oy))
+    return t
+
+
+# ============================================================ autotiles
+# cada célula: (cima, direita, baixo, esquerda) = lado que dá para fora; ou ('dentro', canto)
+CELULAS = [
+    [(1, 0, 0, 1), (1, 0, 0, 0), (1, 1, 0, 0), 'v1'],
+    [(0, 0, 0, 1), (0, 0, 0, 0), (0, 1, 0, 0), 'v2'],
+    [(0, 0, 1, 1), (0, 0, 1, 0), (0, 1, 1, 0), 'v3'],
+    [('d', 'se'), ('d', 'sd'), ('d', 'ie'), ('d', 'id')],
+]
+
+
+def autotile(mat, fora=None, margem=7, jitter=2, contorno=c('#5a3a22'), faixa=None, detalhe=None, estilo='chao'):
+    """Bloco 4x4 (128x128). mat(x,y): material de dentro; fora(x,y): o que fica de fora (None = transparente).
+    faixa: (largura, cor, cor_linha) borda decorada por dentro (tapetes). estilo 'parede': borda vira contorno/face."""
+    bloco = Tela(128, 128)
+    for cj, linha in enumerate(CELULAS):
+        for ci, cel in enumerate(linha):
+            ox, oy = ci * 32, cj * 32
+            var = 0
+            if cel in ('v1', 'v2', 'v3'):
+                var = int(cel[1])
+                lados, canto = (0, 0, 0, 0), None
+            elif cel[0] == 'd':
+                lados, canto = (0, 0, 0, 0), cel[1]
+            else:
+                lados, canto = cel, None
+            cima, dir_, baixo, esq = lados
+
+            def m_lado(t, s):  # margem irregular ao longo de um lado (só depende da posição no lado: emenda)
+                return margem + int(round((ruido(t, 0, 32, 8, s) - 0.5) * 2 * jitter))
+
+            def dentro(x, y):
+                if cima and y < m_lado(x, 41):
+                    return False
+                if baixo and 31 - y < m_lado(x, 42):
+                    return False
+                if esq and x < m_lado(y, 43):
+                    return False
+                if dir_ and 31 - x < m_lado(y, 44):
+                    return False
+                r = 5
+                for (a, b, cx, cy) in ((cima, esq, 0, 0), (cima, dir_, 31, 0), (baixo, esq, 0, 31), (baixo, dir_, 31, 31)):
+                    if a and b and margem > 0:
+                        px_ = margem + r if cx == 0 else 31 - margem - r
+                        py_ = margem + r if cy == 0 else 31 - margem - r
+                        if (x < px_ if cx == 0 else x > px_) and (y < py_ if cy == 0 else y > py_):
+                            if math.hypot(x - px_, y - py_) > r + 0.5:
+                                return False
+                if canto and margem > 0:
+                    cx = 0 if canto[1] == 'e' else 31
+                    cy = 0 if canto[0] == 's' else 31
+                    if math.hypot(x - cx, y - cy) < margem + 1:
+                        return False
+                return True
+
+            dmap = [[dentro(x, y) for x in range(32)] for y in range(32)]
+            for y in range(32):
+                for x in range(32):
+                    X, Y = x, y
+                    if dmap[y][x]:
+                        cor = mat(X, Y)
+                        viz_fora = any(not dmap[yy][xx] for xx, yy in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)) if 0 <= xx < 32 and 0 <= yy < 32)
+                        if viz_fora and estilo == 'chao':
+                            cor = contorno
+                        elif faixa:
+                            dist = min([y if cima else 99, 31 - y if baixo else 99, x if esq else 99, 31 - x if dir_ else 99] +
+                                       ([math.hypot(x - (0 if canto[1] == 'e' else 31), y - (0 if canto[0] == 's' else 31)) - 1] if canto else []))
+                            if dist < faixa[0]:
+                                cor = faixa[2] if dist >= faixa[0] - 1 else faixa[1]
+                        bloco.p(ox + x, oy + y, cor)
+                    elif fora:
+                        cor = fora(X, Y)
+                        # sombrinha do lado de fora encostado na borda
+                        if any(dmap[yy][xx] for xx, yy in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)) if 0 <= xx < 32 and 0 <= yy < 32):
+                            cor = tom(cor, -22)
+                        bloco.p(ox + x, oy + y, cor)
+            if detalhe:
+                detalhe(bloco, ox, oy, var, lados, canto, dmap)
+    return bloco
+
+
+def detalhe_pedras(t, ox, oy, var, lados, canto, dmap):
+    if var == 1:  # tufo de grama entre as pedras
+        for (x, y) in ((11, 15), (12, 14), (13, 15), (12, 15)):
+            t.p(ox + x, oy + y, c('#5a9029'))
+    elif var == 2:  # pedra rachada
+        for i in range(4):
+            t.p(ox + 18 + i, oy + 19 + (i % 2), REJUNTE)
+    elif var == 3:  # folhinha caída
+        t.p(ox + 8, oy + 22, c('#d8a040')); t.p(ox + 9, oy + 22, c('#c08030')); t.p(ox + 9, oy + 23, c('#a06020'))
+
+
+def detalhe_agua(t, ox, oy, var, lados, canto, dmap):
+    if var in (1, 3):  # vitória-régia
+        cx, cy = (12, 16) if var == 1 else (20, 12)
+        t.elipse(ox + cx, oy + cy, 5, 3, c('#3f8f3a'), c('#2c6e2a'))
+        t.p(ox + cx, oy + cy, c('#2c6e2a')); t.p(ox + cx - 2, oy + cy - 1, c('#5cb24e'))
+        if var == 1:
+            t.r(ox + cx + 1, oy + cy - 3, 3, 2, c('#f7b6d2')); t.p(ox + cx + 2, oy + cy - 3, c('#ffffff'))
+    if var == 2:
+        for i in range(5):
+            t.p(ox + 8 + i, oy + 20, c('#b5e2f7'))
+        t.p(ox + 10, oy + 19, c('#e4f5fd'))
+
+
+def margem_rio(mat_agua_, fora_):
+    """Água com barranco de terra entre a água e a grama."""
+    def mat(x, y):
+        return mat_agua_(x, y)
+    return mat
+
+
+def detalhe_grama(t, ox, oy, var):
+    """Variações da grama: tufos, flores, trevos e pedrinhas (longe das bordas para emendar)."""
+    h = lambda i, s: hashf(var, i, s)
+    if var % 4 == 1:
+        for i in range(3):
+            x, y = 5 + int(h(i, 1) * 20), 6 + int(h(i, 2) * 20)
+            t.p(ox + x, oy + y + 1, c('#2f5a17')); t.p(ox + x - 1, oy + y, c('#2f5a17')); t.p(ox + x + 1, oy + y, c('#2f5a17'))
+            t.p(ox + x, oy + y, c('#8cc046')); t.p(ox + x - 1, oy + y - 1, c('#9cd052')); t.p(ox + x + 1, oy + y - 1, c('#9cd052'))
+    if var % 4 == 2:
+        cores = [c('#ffffff'), c('#f7d84a'), c('#f49ac1'), c('#b9a0f5')]
+        for i in range(2 + int(h(9, 3) * 3)):
+            x, y = 5 + int(h(i, 4) * 21), 5 + int(h(i, 5) * 21)
+            cor = cores[int(h(i, 6) * 4)]
+            t.p(ox + x - 1, oy + y, cor); t.p(ox + x + 1, oy + y, cor); t.p(ox + x, oy + y - 1, cor); t.p(ox + x, oy + y + 1, cor)
+            t.p(ox + x, oy + y, c('#f3b33d'))
+    if var % 4 == 3:
+        for i in range(3):
+            x, y = 6 + int(h(i, 7) * 19), 6 + int(h(i, 8) * 19)
+            t.r(ox + x, oy + y, 2, 2, c('#9a8a70')); t.p(ox + x, oy + y, c('#c8b898')); t.p(ox + x + 1, oy + y + 1, c('#6a5a44'))
+    if var in (4, 8, 12):
+        for i in range(4):  # trevos
+            x, y = 6 + int(h(i, 10) * 18), 6 + int(h(i, 11) * 18)
+            t.p(ox + x, oy + y, c('#7cb13a')); t.p(ox + x + 1, oy + y, c('#6aa031')); t.p(ox + x, oy + y + 1, c('#6aa031'))
+
+
+# ============================================================ pisos e paredes
+def piso_pedra(var):
+    t = Tela(32, 32)
+    for y in range(32):
+        for x in range(32):
+            lx, ly = x % 16, y % 16
+            base = escolhe([c('#d8c9a8'), c('#e0d2b4'), c('#d2c19e'), c('#ddcfb0')], hashf(x // 16 + var * 3, y // 16, 17))
+            if lx == 15 or ly == 15:
+                cor = c('#a8977a')
+            elif lx == 0 or ly == 0:
+                cor = tom(base, 14)
+            elif lx == 14 or ly == 14:
+                cor = tom(base, -12)
+            else:
+                cor = tom(base, int((ruido(x, y, 32, 4, 18 + var) - 0.5) * 10))
+            t.p(x, y, cor)
+    return t
+
+
+def piso_marmore(var):
+    t = Tela(32, 32)
+    for y in range(32):
+        for x in range(32):
+            v = ruido(x + y * 0.6, y, 32, 8, 25 + var)
+            cor = c('#f4efe5') if v < 0.62 else c('#fbf8f1')
+            if 0.46 < v < 0.49:
+                cor = c('#cfc5b1')
+            if x % 32 == 31 or y % 32 == 31:
+                cor = c('#ddd4c2')
+            t.p(x, y, cor)
+    return t
+
+
+def piso_madeira(var, escura=False):
+    t = Tela(32, 32)
+    pal = [c('#8a5530'), c('#94603a'), c('#9c6640'), c('#875232')] if escura else [c('#c08b55'), c('#c6915b'), c('#cb9760'), c('#bb8650')]
+    junta = c('#5a3620') if escura else c('#8f5f37')
+    for y in range(32):
+        for x in range(32):
+            tab = y // 8
+            emenda_x = int(hashf(tab, var, 3) * 24) + 4
+            lx = (x - emenda_x) % 32
+            ly = y % 8
+            base = escolhe(pal, hashf(tab, (x - emenda_x) // 32 + var, 5))
+            if ly == 7:
+                cor = junta
+            elif lx == 0:
+                cor = tom(junta, 10)
+            elif ly == 0:
+                cor = tom(base, 18)
+            else:
+                g = ruido(x, y * 4, 32, 8, 6 + tab)
+                cor = tom(base, -10) if g > 0.72 else base
+            t.p(x, y, cor)
+    if escura and var == 3:  # beirada da frente do palco
+        t.r(0, 24, 32, 8, OUT); t.r(0, 24, 32, 4, c('#c48a52')); t.r(0, 24, 32, 1, c('#e0a868'))
+    return t
+
+
+def degrau(i):
+    t = Tela(32, 32)
+    for y in range(32):
+        for x in range(32):
+            if y < 2:
+                cor = c('#faf3e2')
+            elif y < 14:
+                cor = c('#e2d5b6')
+            elif y < 16:
+                cor = c('#a8977a')
+            elif y < 18:
+                cor = c('#f3e9d2')
+            elif y < 30:
+                cor = c('#d8c9a8')
+            else:
+                cor = c('#9a8a6c')
+            if (i == 0 and x < 2) or (i == 3 and x > 29):
+                cor = c('#bba98a')
+            t.p(x, y, cor)
+    return t
+
+
+def mat_parede_pedra(x, y):
+    fila = y // 8
+    off = (fila % 2) * 8
+    lx, ly = (x + off) % 16, y % 8
+    if ly == 7 or lx == 15:
+        return c('#bba98a')
+    base = escolhe([c('#e8dcc0'), c('#efe4ca'), c('#e2d5b6'), c('#f3e9d2')], hashf(((x + off) // 16) % 2, fila % 4, 13))
+    return tom(base, 12) if ly == 0 else base
+
+
+def mat_parede_tijolo(x, y):
+    fila = y // 6
+    off = (fila % 2) * 6
+    lx, ly = (x + off) % 12, y % 6
+    if ly == 5 or lx == 11:
+        return c('#6e3a26')
+    base = escolhe([c('#a9583a'), c('#b5603f'), c('#c06a46'), c('#9c5136')], hashf(((x + off) // 12) % 8, fila % 16, 4))
+    return tom(base, 22) if ly == 0 else base
+
+
+def mat_parede_reboco(x, y):
+    if x % 32 < 4:
+        return c('#4a2c18') if x % 32 == 0 else c('#7a4c2c') if x % 32 < 3 else c('#5a3620')
+    if y % 32 in (14, 15):
+        return c('#7a4c2c') if y % 32 == 14 else c('#5a3620')
+    return c('#e6cfa2') if hashf(x // 2 % 16, y // 2 % 16, 4) > 0.9 else c('#f0dcb2')
+
+
+def parede(mat, face):
+    """Parede vista de cima: o topo é o material; onde dá para fora, contorno; embaixo, a face da parede."""
+    bloco = Tela(128, 128)
+    for cj, linha in enumerate(CELULAS):
+        for ci, cel in enumerate(linha):
+            ox, oy = ci * 32, cj * 32
+            lados = (0, 0, 0, 0) if isinstance(cel, str) or cel[0] == 'd' else cel
+            canto = cel[1] if not isinstance(cel, str) and cel[0] == 'd' else None
+            cima, dir_, baixo, esq = lados
+            for y in range(32):
+                for x in range(32):
+                    cor = mat(x, y)
+                    if baixo and y >= 20:                     # face da parede (frente)
+                        cor = face(x, y - 20)
+                    if cima and y < 2 or esq and x < 2 or dir_ and x > 29:
+                        cor = OUT if (cima and y == 0) or (esq and x == 0) or (dir_ and x == 31) else tom(cor, -40)
+                    if baixo and y == 31:
+                        cor = OUT
+                    if canto:
+                        cx = 0 if canto[1] == 'e' else 31
+                        cy = 0 if canto[0] == 's' else 31
+                        if abs(x - cx) < 2 and abs(y - cy) < 2:
+                            cor = OUT
+                    bloco.p(ox + x, oy + y, cor)
+    return bloco
+
+
+# ============================================================ peças da arte (resolução natural)
+def eh_fundo(cor, manter_escuro=False):
+    r, g, b = (v / 255 for v in cor[:3])
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    return (0.14 < h < 0.56 and s > 0.22) or (v < 0.16 and not manter_escuro)
+
+
+def limpar_fundo(im, manter_escuro=False):
+    im = im.convert('RGBA')
+    w, h = im.size
+    px = im.load()
+    fila = deque([(x, 0) for x in range(w)] + [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)])
+    visto = set()
+    while fila:
+        x, y = fila.popleft()
+        if (x, y) in visto or not (0 <= x < w and 0 <= y < h):
+            continue
+        visto.add((x, y))
+        if not eh_fundo(px[x, y], manter_escuro):
+            continue
+        px[x, y] = (0, 0, 0, 0)
+        fila.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])
+    # só o maior pedaço
+    rot, pedacos = {}, []
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] == 0 or (x, y) in rot:
+                continue
+            atual, fl = [], deque([(x, y)])
+            rot[(x, y)] = len(pedacos)
+            while fl:
+                cx, cy = fl.popleft()
+                atual.append((cx, cy))
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        nx, ny = cx + dx, cy + dy
+                        if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in rot and px[nx, ny][3]:
+                            rot[(nx, ny)] = len(pedacos)
+                            fl.append((nx, ny))
+            pedacos.append(atual)
+    if pedacos:
+        maior = max(range(len(pedacos)), key=lambda i: len(pedacos[i]))
+        for i, pts in enumerate(pedacos):
+            if i != maior:
+                for x, y in pts:
+                    px[x, y] = (0, 0, 0, 0)
+    return im
+
+
+def limpar_por_borda(im, tol=46):
+    """Tira o fundo liso (parede/piso da arte) ligado às bordas: cores parecidas com as da borda."""
+    im = im.convert('RGBA')
+    w, h = im.size
+    px = im.load()
+    borda = [px[x, 0] for x in range(w)] + [px[x, h - 1] for x in range(w)] + [px[0, y] for y in range(h)] + [px[w - 1, y] for y in range(h)]
+    ref = [sorted(v[i] for v in borda)[len(borda) // 2] for i in range(3)]
+    perto = lambda q: sum((q[i] - ref[i]) ** 2 for i in range(3)) ** 0.5 < tol
+    fila = deque([(x, 0) for x in range(w)] + [(x, h - 1) for x in range(w)] + [(0, y) for y in range(h)] + [(w - 1, y) for y in range(h)])
+    visto = set()
+    while fila:
+        x, y = fila.popleft()
+        if (x, y) in visto or not (0 <= x < w and 0 <= y < h):
+            continue
+        visto.add((x, y))
+        if not px[x, y][3] or not perto(px[x, y]):
+            continue
+        px[x, y] = (0, 0, 0, 0)
+        fila.extend([(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])
+    return im
+
+
+def abrir(im, raio=2):
+    """Tira galhos e fiapos finos presos no contorno (abertura morfológica da transparência)."""
+    a = im.getchannel('A').point(lambda v: 255 if v > 0 else 0)
+    tam = raio * 2 + 1
+    aberto = a.filter(ImageFilter.MinFilter(tam)).filter(ImageFilter.MaxFilter(tam))
+    im.putalpha(Image.composite(im.getchannel('A'), Image.new('L', im.size, 0), aberto))
+    return im
+
+
+def arte(caixa, w, h, fonte=ARTE, fundo=False, escuro=False, copa=False, cores=64, esticar=False, borda=False, fiapos=0):
+    """Recorte da arte encaixado numa caixa w x h tiles (proporção mantida, apoiado embaixo)."""
+    bruto = fonte.crop(caixa)
+    W, H = w * T, h * T
+    k = (W / bruto.width, H / bruto.height) if esticar else (min(W / bruto.width, H / bruto.height),) * 2
+    nw, nh = max(1, round(bruto.width * k[0])), max(1, round(bruto.height * k[1]))
+    im = bruto.filter(ImageFilter.MedianFilter(3)).resize((nw, nh), Image.LANCZOS)
+    im = im.filter(ImageFilter.UnsharpMask(radius=1.2, percent=70, threshold=2))
+    im = im.quantize(colors=cores, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGBA')
+    if fundo:
+        im = limpar_fundo(im, escuro)
+    if borda:
+        im = limpar_por_borda(im, borda if isinstance(borda, (int, float)) and borda is not True else 46)
+    if fiapos:
+        im = limpar_fundo(abrir(im, fiapos), escuro)  # abre e fica só com o pedaço principal
+    if copa:
+        m = Image.new('L', im.size, 0)
+        d = ImageDraw.Draw(m)
+        d.ellipse([nw * 0.11, nh * 0.04, nw * 0.89, nh * 0.72], fill=255)
+        d.rectangle([nw * 0.40, nh * 0.55, nw * 0.60, nh * 0.97], fill=255)
+        im.putalpha(Image.composite(im.getchannel('A'), Image.new('L', im.size, 0), m))
+    t = Tela(W, H)
+    t.colar(im, (W - nw) // 2, H - nh)
+    return t
+
+
+# ============================================================ objetos desenhados
+MAD = [c('#4a2c18'), c('#6e4626'), c('#8a5a32'), c('#a8703f'), c('#c48a52'), c('#e0a868')]
+OURO = [c('#8c6516'), c('#c8962e'), c('#e8c14d'), c('#fff0a8')]
+
+
+def castical():
+    t = Tela(32, 32)
+    t.sombra_chao(16, 29, 9, 2)
+    t.caixa(9, 24, 14, 5, OURO[1], luz=OURO[3], sombra=OURO[0])
+    t.caixa(14, 10, 5, 15, OURO[2], luz=OURO[3], sombra=OURO[0])
+    t.caixa(10, 9, 13, 3, OURO[2], luz=OURO[3])
+    t.caixa(12, 2, 9, 8, c('#fbf6e6'), luz=c('#ffffff'), sombra=c('#e0d8c4'))
+    t.r(16, 0, 1, 2, c('#ffb030'))
+    return t
+
+
+def sacrario():
+    t = Tela(32, 32)
+    t.elipse(16, 14, 15, 14, (255, 214, 120, 60))
+    t.caixa(6, 3, 20, 26, OURO[1], luz=OURO[2], sombra=OURO[0])
+    t.r(10, 0, 12, 4, OUT); t.r(11, 1, 10, 2, OURO[3])
+    t.caixa(10, 8, 12, 15, OURO[3], sombra=OURO[1])
+    t.r(15, 10, 2, 11, OURO[1]); t.r(12, 14, 8, 2, OURO[1])
+    t.caixa(4, 27, 24, 5, OURO[1], luz=OURO[2], sombra=OURO[0])
+    return t
+
+
+def ambao():
+    t = Tela(32, 32)
+    t.sombra_chao(16, 30, 10, 2)
+    t.caixa(9, 14, 14, 17, MAD[2], luz=MAD[3], sombra=MAD[1])
+    t.r(15, 17, 2, 9, OURO[2]); t.r(12, 20, 8, 2, OURO[2])
+    t.caixa(3, 6, 26, 10, MAD[3], luz=MAD[4], sombra=MAD[1])
+    t.caixa(5, 1, 22, 9, c('#fbf6e6'), luz=c('#ffffff'))
+    t.r(15, 2, 2, 7, c('#d9d0bd'))
+    for i in range(3):
+        t.r(7, 3 + i * 2, 6, 1, c('#9a8f7a')); t.r(19, 3 + i * 2, 6, 1, c('#9a8f7a'))
+    t.r(20, 6, 2, 8, c('#b8323c'))
+    return t
+
+
+def cadeira_presidencial():
+    t = Tela(32, 32)
+    t.sombra_chao(16, 30, 12, 2)
+    t.caixa(4, 0, 24, 18, MAD[1], luz=MAD[2])
+    t.caixa(7, 3, 18, 13, c('#a8252f'), luz=c('#c84a54'), sombra=c('#7a1a22'))
+    t.r(14, 0, 4, 3, OURO[2])
+    t.caixa(2, 16, 28, 12, c('#b8323c'), luz=c('#d8606a'), sombra=c('#8a2028'))
+    t.r(3, 27, 4, 5, OUT); t.r(25, 27, 4, 5, OUT)
+    t.r(2, 16, 2, 10, OURO[1]); t.r(28, 16, 2, 10, OURO[1])
+    return t
+
+
+def cadeira(lado):
+    t = Tela(32, 32)
+    t.sombra_chao(16, 30, 10, 2)
+    if lado in ('frente', 'costas'):
+        if lado == 'costas':
+            t.caixa(8, 14, 16, 12, MAD[3], luz=MAD[4], sombra=MAD[1])
+            t.caixa(8, 2, 16, 14, MAD[2], luz=MAD[3], sombra=MAD[1])
+            for i in range(3):
+                t.r(11 + i * 4, 5, 2, 8, MAD[1])
+        else:
+            t.caixa(8, 2, 16, 10, MAD[2], luz=MAD[3], sombra=MAD[1])
+            t.caixa(8, 12, 16, 12, MAD[3], luz=MAD[4], sombra=MAD[1])
+        t.r(9, 24, 3, 7, OUT); t.r(20, 24, 3, 7, OUT)
+    else:
+        esq = lado == 'esquerda'
+        t.caixa(6, 14, 20, 9, MAD[3], luz=MAD[4], sombra=MAD[1])
+        t.caixa(20 if esq else 6, 2, 6, 21, MAD[2], luz=MAD[3], sombra=MAD[1])
+        t.r(7, 23, 3, 8, OUT); t.r(22, 23, 3, 8, OUT)
+    return t
+
+
+def mesa3x3():
+    t = Tela(96, 96)
+    for cj in range(3):
+        for ci in range(3):
+            ox, oy = ci * 32, cj * 32
+            for y in range(32):
+                for x in range(32):
+                    X, Y = ox + x, oy + y
+                    cor = MAD[3] if (Y // 6) % 2 else tom(MAD[3], -8)
+                    if (Y % 6) == 0:
+                        cor = tom(MAD[3], 14)
+                    t.p(X, Y, cor)
+            if cj == 0:
+                t.r(ox, oy, 32, 2, OUT); t.r(ox, oy + 2, 32, 2, MAD[5])
+            if cj == 2:
+                t.r(ox, oy + 20, 32, 8, MAD[1]); t.r(ox, oy + 20, 32, 2, MAD[2]); t.r(ox, oy + 28, 32, 2, OUT)
+                t.r(ox, oy + 30, 32, 2, (20, 12, 6, 60))
+                if ci == 0:
+                    t.r(ox + 2, oy + 28, 4, 4, OUT)
+                if ci == 2:
+                    t.r(ox + 26, oy + 28, 4, 4, OUT)
+            if ci == 0:
+                t.r(ox, oy, 2, 30 if cj == 2 else 32, OUT)
+            if ci == 2:
+                t.r(ox + 30, oy, 2, 30 if cj == 2 else 32, OUT)
+    return t
+
+
+def mesa_toalha():
+    t = Tela(64, 32)
+    t.sombra_chao(32, 30, 28, 2)
+    t.caixa(2, 4, 60, 22, MAD[3], luz=MAD[4], sombra=MAD[1])
+    t.caixa(8, 2, 48, 22, c('#f6efe0'), luz=c('#ffffff'), sombra=c('#d8cdb4'))
+    for x in range(10, 54, 4):
+        t.r(x, 21, 2, 3, c('#c8404a'))
+    t.r(29, 6, 6, 8, c('#a8703f')); t.elipse(32, 6, 5, 4, c('#e8476a'), c('#b8323c')); t.p(30, 4, c('#ff8aa6'))
+    t.r(4, 26, 3, 6, OUT); t.r(57, 26, 3, 6, OUT)
+    return t
+
+
+def sofa():
+    t = Tela(96, 32)
+    for ci in range(3):
+        ox = ci * 32
+        t.r(ox, 30, 32, 2, (20, 12, 6, 60))
+        t.r(ox, 4, 32, 14, OUT); t.r(ox, 5, 32, 12, c('#8c3a2c')); t.r(ox, 5, 32, 2, c('#b85a44'))
+        t.r(ox, 15, 32, 14, OUT); t.r(ox, 16, 32, 12, c('#b85a44')); t.r(ox, 16, 32, 2, c('#d87a62'))
+        for x in (10, 21):
+            t.r(ox + x, 16, 1, 12, c('#8c3a2c'))
+        if ci == 0:
+            t.caixa(ox, 5, 7, 25, c('#9c4632'), luz=c('#c06a52'))
+        if ci == 2:
+            t.caixa(ox + 25, 5, 7, 25, c('#9c4632'), luz=c('#c06a52'))
+    return t
+
+
+def balcao():
+    t = Tela(96, 32)
+    t.r(0, 0, 96, 12, OUT); t.r(0, 1, 96, 10, c('#c9c4bc')); t.r(0, 1, 96, 2, c('#ece8e0'))
+    t.r(0, 12, 96, 20, OUT); t.r(0, 12, 96, 18, MAD[2])
+    for ci in range(3):
+        ox = ci * 32
+        t.caixa(ox + 2, 14, 13, 15, MAD[1], luz=MAD[3]); t.caixa(ox + 17, 14, 13, 15, MAD[1], luz=MAD[3])
+        t.r(ox + 13, 20, 1, 4, OURO[2]); t.r(ox + 18, 20, 1, 4, OURO[2])
+    t.caixa(40, 2, 18, 8, c('#7f8890'), luz=c('#a0a8b0')); t.r(44, 4, 10, 4, c('#5c666e'))
+    t.r(48, -1, 2, 4, c('#a0a8b0'))
+    return t
+
+
+def oratorio():
+    t = Tela(32, 64)
+    t.sombra_chao(16, 62, 12, 2)
+    t.caixa(4, 20, 24, 42, MAD[2], luz=MAD[3], sombra=MAD[1])
+    for y in range(0, 22):
+        hw = int(4 + y * 0.6)
+        t.r(16 - hw, y, hw * 2, 1, OUT if y == 0 else MAD[2])
+    t.r(15, 0, 2, 8, OURO[2]); t.r(12, 3, 8, 2, OURO[2])
+    t.caixa(8, 14, 16, 26, c('#f3e9d2'), sombra=c('#d8c9a8'))
+    t.r(13, 18, 6, 4, c('#f2d3b5')); t.r(11, 22, 10, 16, c('#3f6fb5')); t.r(14, 22, 4, 16, c('#f5f2ea'))
+    t.caixa(10, 44, 12, 6, OURO[1], luz=OURO[3]); t.r(14, 38, 4, 7, c('#fbf6e6')); t.r(15, 35, 2, 3, c('#ffb030'))
+    return t
+
+
+def livro_intencoes():
+    t = Tela(32, 32)
+    t.sombra_chao(16, 30, 9, 2)
+    t.caixa(12, 16, 8, 15, MAD[1], luz=MAD[2])
+    t.caixa(3, 8, 26, 10, MAD[3], luz=MAD[4], sombra=MAD[1])
+    t.caixa(5, 3, 22, 10, c('#fbf6e6'), luz=c('#ffffff'))
+    t.r(15, 4, 2, 8, c('#d9d0bd'))
+    for i in range(3):
+        t.r(7, 5 + i * 2, 6, 1, c('#9a8f7a')); t.r(19, 5 + i * 2, 6, 1, c('#9a8f7a'))
+    t.r(19, 10, 2, 8, c('#b8323c'))
+    return t
+
+
+def caixa_som():
+    t = Tela(32, 32)
+    t.sombra_chao(16, 30, 9, 2)
+    t.caixa(8, 2, 16, 28, c('#2a2a30'), luz=c('#44444c'))
+    t.elipse(16, 10, 4, 4, c('#16161a'), c('#55555e')); t.elipse(16, 21, 6, 6, c('#16161a'), c('#55555e'))
+    return t
+
+
+def placa_construcao():
+    t = Tela(32, 32)
+    t.r(15, 16, 3, 16, OUT); t.r(16, 16, 1, 16, MAD[3])
+    t.caixa(4, 4, 24, 14, MAD[3], luz=MAD[4], sombra=MAD[1])
+    t.r(15, 6, 3, 10, c('#3f6fb5')); t.r(11, 9, 11, 3, c('#3f6fb5'))
+    return t
+
+
+def palco_cortina():
+    t = Tela(64, 96)
+    for x in range(0, 44):
+        dobra = (x // 6) % 2
+        for y in range(0, 96 - (0 if x < 30 else (x - 30) * 2)):
+            cor = c('#a3262a') if dobra else c('#c03036')
+            if x % 6 == 5:
+                cor = c('#7d1b1f')
+            t.p(x, y, cor)
+    t.r(0, 0, 64, 6, c('#7d1b1f')); t.r(0, 0, 64, 2, OURO[2])
+    for x in range(0, 64, 8):
+        t.r(x + 2, 6, 4, 3, OURO[1])
+    t.r(30, 52, 12, 3, OURO[2])
+    return t
+
+
+def quadro_cortica():
+    t = Tela(96, 32)
+    t.caixa(1, 2, 94, 28, c('#c49058'), luz=MAD[4], sombra=MAD[1])
+    for i in range(14):
+        x, y = 6 + int(hashf(i, 1, 5) * 80), 5 + int(hashf(i, 2, 5) * 16)
+        cor = [c('#fff6a8'), c('#a8e0ff'), c('#ffb3c1'), c('#b8f0b0')][i % 4]
+        t.caixa(x, y, 9, 8, cor, contorno=tom(cor, -60))
+        t.p(x + 4, y + 1, c('#c0392b'))
+    return t
+
+
+def mural():
+    t = Tela(96, 32)
+    t.caixa(1, 2, 94, 28, c('#f4ecd6'), contorno=MAD[1], luz=c('#fffaf0'))
+    for i in range(6):
+        t.r(8 + i * 3, 8 + (i % 3) * 6, 22, 1, c('#c9bfa5')); t.r(66, 8 + (i % 3) * 6, 22, 1, c('#c9bfa5'))
+    cx, cy = 48, 16
+    for y in range(-6, 8):
+        for x in range(-9, 10):
+            d1 = math.hypot(x + 4, y + 2) <= 4.5
+            d2 = math.hypot(x - 4, y + 2) <= 4.5
+            tri = y >= 0 and abs(x) <= 8 - y
+            if d1 or d2 or tri:
+                t.p(cx + x, cy + y, c('#d64545'))
+    t.p(cx - 5, cy - 4, c('#ff8a8a'))
+    return t
+
+
+def lousa(lateral=False):
+    if lateral:
+        t = Tela(32, 64)
+        t.caixa(4, 2, 24, 60, c('#2f5a3a'), contorno=MAD[1], luz=c('#3c6e48'))
+        for (x, y) in ((12, 14), (14, 13), (16, 13), (18, 14), (18, 16), (16, 18), (15, 20), (15, 21), (15, 25)):
+            t.r(x, y, 2, 2, c('#f2f2e8'))
+        for y in (34, 40, 46):
+            t.r(9, y, 14, 1, c('#d8e0d8'))
+        t.r(6, 56, 20, 3, MAD[3])
+        return t
+    t = Tela(96, 32)
+    t.caixa(1, 1, 94, 28, c('#2f5a3a'), contorno=MAD[1], luz=c('#3c6e48'))
+    for (x, y) in ((44, 7), (46, 6), (48, 6), (50, 7), (50, 9), (48, 11), (47, 13), (47, 14), (47, 18)):
+        t.r(x, y, 2, 2, c('#f2f2e8'))
+    for y in (8, 14, 20):
+        t.r(8, y, 24, 1, c('#d8e0d8')); t.r(64, y, 22, 1, c('#d8e0d8'))
+    t.r(4, 26, 88, 3, MAD[3]); t.r(70, 25, 6, 2, c('#f2f2e8'))
+    return t
+
+
+def via_sacra():
+    t = Tela(32, 32)
+    t.caixa(6, 3, 20, 24, c('#f1e4c6'), contorno=MAD[1])
+    t.r(7, 4, 18, 2, MAD[3])
+    t.r(15, 8, 3, 15, MAD[1]); t.r(11, 12, 11, 3, MAD[1])
+    return t
+
+
+def porta(larg):
+    t = Tela(larg * 32, 32)
+    W = larg * 32
+    t.r(0, 0, W, 32, OUT)
+    for x in range(2, W - 2):
+        for y in range(2, 32):
+            tab = (x - 2) // 8
+            cor = escolhe([MAD[2], MAD[3], tom(MAD[3], -8)], hashf(tab, larg, 4))
+            if (x - 2) % 8 == 0:
+                cor = MAD[1]
+            t.p(x, y, cor)
+    t.r(W // 2 - 1, 2, 2, 30, OUT)
+    t.r(W // 2 - 6, 16, 3, 3, OURO[2]); t.r(W // 2 + 3, 16, 3, 3, OURO[2])
+    return t
+
+
+def tapete_saida():
+    t = Tela(32, 32)
+    t.caixa(2, 6, 28, 24, c('#a8252f'), luz=c('#c84a54'), sombra=c('#7a1a22'))
+    for y in range(10, 26, 3):
+        t.r(5, y, 22, 1, c('#8c1c26'))
+    for y in range(0, 8):
+        t.r(16 - (8 - y), 11 + y, (8 - y) * 2, 1, OURO[2]) if y > 3 else t.r(13, 8 + y, 6, 1, OURO[2])
+    return t
+
+
+def janela():
+    t = Tela(32, 64)
+    t.caixa(3, 6, 26, 40, c('#ffe39a'), contorno=OUT)
+    for y in range(7, 45):
+        for x in range(4, 28):
+            t.p(x, y, c('#ffe8a8') if y < 24 else c('#f2b752'))
+    t.r(15, 7, 2, 38, MAD[1]); t.r(4, 25, 24, 2, MAD[1])
+    t.r(5, 8, 3, 10, (255, 255, 255, 120))
+    t.caixa(1, 45, 30, 5, MAD[3], luz=MAD[4])
+    for i in range(0, 28, 3):
+        t.r(2 + i, 41, 3, 4, c('#3d8634')); t.p(3 + i, 41, [c('#e8476a'), c('#f4c430'), c('#ffffff'), c('#ff8aa6')][i // 3 % 4])
+    return t
+
+
+def vitral_lateral():
+    t = Tela(32, 32)
+    t.caixa(10, 1, 12, 30, c('#3f72d6'), contorno=OUT)
+    cores = [c('#3f72d6'), c('#d9474a'), c('#f3c84a'), c('#46b06a'), c('#9b5bd3')]
+    for y in range(2, 30):
+        for x in range(11, 21):
+            t.p(x, y, cores[((x - 11) // 3 + (y - 2) // 4) % 5])
+    t.r(15, 2, 2, 28, c('#2b2436'))
+    return t
+
+
+def crucifixo_casa():
+    t = Tela(32, 32)
+    t.r(14, 3, 5, 26, OUT); t.r(15, 4, 3, 24, MAD[3])
+    t.r(8, 9, 17, 5, OUT); t.r(9, 10, 15, 3, MAD[3])
+    t.r(15, 10, 3, 9, c('#f2d3b5')); t.r(11, 11, 11, 1, c('#f2d3b5'))
+    return t
+
+
+def confessionario():
+    t = Tela(32, 64)
+    t.caixa(2, 0, 28, 64, MAD[1], luz=MAD[2])
+    for y in range(4, 30):
+        for x in range(5, 27):
+            if y > 14 or math.hypot(x - 16, y - 14) < 11:
+                t.p(x, y, MAD[2])
+    t.r(15, 10, 3, 14, OURO[2]); t.r(10, 14, 13, 3, OURO[2])
+    t.r(5, 32, 22, 30, c('#6a3a8a'))
+    for x in range(7, 27, 4):
+        t.r(x, 32, 2, 30, c('#4e2a6a'))
+    t.r(5, 32, 22, 2, c('#8a5aaa'))
+    return t
+
+
+def pia_batismal():
+    t = Tela(32, 32)
+    t.sombra_chao(16, 30, 10, 2)
+    t.caixa(12, 16, 8, 14, c('#d8c7a4'), luz=c('#f1e4c6'))
+    t.elipse(16, 12, 14, 8, c('#e8dcc0'), OUT)
+    t.elipse(16, 11, 11, 5, c('#2c74b8'))
+    t.r(10, 9, 6, 1, c('#b5e2f7'))
+    t.caixa(9, 26, 14, 5, c('#cdbb96'))
+    return t
+
+
+# ---------------------------------------------------------------- objetos que antes vinham da arte (agora desenhados, com fundo limpo)
+PELE, PELE_S = c('#f2d3b5'), c('#d8a888')
+
+
+def altar():
+    t = Tela(160, 64)
+    t.sombra_chao(80, 60, 74, 4)
+    t.caixa(8, 22, 144, 38, c('#e8dcc0'), luz=c('#fff6e0'), sombra=c('#bba98a'))     # pedra do altar
+    for x in range(20, 140, 24):
+        t.caixa(x, 40, 16, 18, c('#d8c7a4'), luz=c('#f1e4c6'))
+        t.r(x + 6, 44, 4, 10, OURO[1]); t.r(x + 4, 47, 8, 3, OURO[1])
+    t.caixa(4, 14, 152, 14, c('#fbf8f1'), luz=c('#ffffff'), sombra=c('#e0d8c8'))     # toalha
+    for x in range(6, 154, 6):
+        t.r(x, 27, 3, 3, c('#fbf8f1')); t.p(x + 1, 29, c('#d8cdb4'))
+    t.r(4, 24, 152, 2, OURO[2])
+    for cx in (22, 138):                                                               # castiçais com vela
+        t.caixa(cx - 5, 8, 10, 7, OURO[1], luz=OURO[3])
+        t.caixa(cx - 3, -4 + 4, 6, 9, c('#fbf6e6'), luz=c('#ffffff'))
+        t.r(cx - 1, 0, 2, 2, c('#ffb030'))
+    t.caixa(72, 2, 16, 13, OURO[2], luz=OURO[3], sombra=OURO[0])                      # cálice e patena
+    t.r(77, 4, 6, 4, OURO[1])
+    t.elipse(100, 12, 7, 3, OURO[2], OURO[0]); t.elipse(100, 11, 4, 2, c('#fbf6e6'))
+    t.r(52, 8, 14, 8, c('#b8323c')); t.r(52, 8, 14, 2, c('#d8606a')); t.r(58, 9, 2, 6, OURO[2])  # missal
+    return t
+
+
+def crucifixo_grande():
+    t = Tela(32, 64)
+    t.r(13, 2, 7, 60, OUT); t.r(14, 3, 5, 58, MAD[2]); t.r(14, 3, 2, 58, MAD[3])
+    t.r(3, 14, 27, 7, OUT); t.r(4, 15, 25, 5, MAD[2]); t.r(4, 15, 25, 2, MAD[3])
+    t.caixa(11, 5, 11, 7, c('#f4efe4'), contorno=MAD[0]); t.r(13, 8, 7, 1, c('#9a8f7a'))  # INRI
+    t.r(14, 15, 5, 5, PELE); t.r(14, 13, 5, 3, c('#4a2e1a'))                            # cabeça e cabelo
+    t.r(6, 16, 21, 2, PELE); t.r(6, 18, 21, 1, PELE_S)                                  # braços
+    t.r(14, 20, 5, 14, PELE); t.r(17, 20, 2, 14, PELE_S)
+    t.r(13, 30, 7, 5, c('#f4efe4'))                                                     # pano
+    t.r(14, 35, 2, 12, PELE); t.r(17, 35, 2, 12, PELE_S)
+    t.r(12, 13, 9, 1, OURO[2])                                                          # auréola
+    return t
+
+
+def imagem(santo=False):
+    t = Tela(32, 64)
+    t.sombra_chao(16, 61, 12, 2)
+    t.caixa(6, 48, 20, 14, c('#e8dcc0'), luz=c('#fff6e0'), sombra=c('#bba98a'))       # pedestal
+    t.r(4, 46, 24, 4, OUT); t.r(5, 46, 22, 3, c('#f1e4c6'))
+    manto = c('#8a5a32') if santo else c('#3f6fb5')
+    for y in range(14, 47):                                                             # manto (alarga para baixo)
+        hw = 5 + (y - 14) // 4
+        for x in range(16 - hw, 16 + hw):
+            cor = manto if abs(x - 16) > 2 or santo else c('#f5f2ea')
+            if abs(x - 16) >= hw - 1:
+                cor = OUT
+            elif (x - 16) == -(hw - 2):
+                cor = tom(manto, 30)
+            t.p(x, y, cor)
+    if santo:
+        t.r(14, 16, 5, 30, c('#c8a070'))                                                # túnica
+        t.r(22, 10, 2, 34, MAD[1]); t.elipse(23, 9, 4, 4, c('#ffffff'), c('#d8d0c0'))   # cajado com lírios
+    else:
+        t.r(10, 14, 12, 4, manto)                                                       # véu
+    t.caixa(12, 6, 9, 10, PELE, luz=c('#ffe8d0'))
+    t.p(14, 10, OUT); t.p(18, 10, OUT)
+    if santo:
+        t.r(12, 13, 9, 4, c('#6a4a2a'))                                                 # barba
+    else:
+        t.r(11, 5, 11, 3, manto); t.r(11, 5, 2, 12, manto); t.r(20, 5, 2, 12, manto)
+        t.r(14, 24, 4, 4, PELE)                                                         # mãos postas
+    for i in range(-6, 7):                                                              # auréola
+        t.p(16 + i, 2 + abs(i) // 3, OURO[2])
+    return t
+
+
+def vaso_flores():
+    t = Tela(32, 32)
+    t.sombra_chao(16, 30, 8, 2)
+    t.caixa(10, 18, 12, 12, OURO[1], luz=OURO[3], sombra=OURO[0])
+    t.r(8, 17, 16, 3, OUT); t.r(9, 17, 14, 2, OURO[2])
+    for i in range(9):
+        x, y = 6 + int(hashf(i, 1, 4) * 18), 3 + int(hashf(i, 2, 4) * 12)
+        t.r(15, y + 3, 1, 17 - y, c('#3d7a32'))
+        cor = [c('#ffffff'), c('#e8476a'), c('#fff0f0')][i % 3]
+        t.elipse(x + 1, y + 1, 2, 2, cor, tom(cor, -50))
+    return t
+
+
+def estante(larg=3, alt=2):
+    W, H = larg * 32, alt * 32
+    t = Tela(W, H)
+    t.caixa(0, 0, W, H, MAD[1], luz=MAD[2])
+    livros = [c('#b8323c'), c('#2f6fb5'), c('#2f8f4e'), c('#e0a830'), c('#7d4bb5'), c('#d26a2a'), c('#efe6d0'), c('#3a8f8f')]
+    prateleiras = 4 if alt >= 2 else 2
+    ph = (H - 4) // prateleiras
+    for s_ in range(prateleiras):
+        y0 = 3 + s_ * ph
+        t.r(3, y0, W - 6, ph - 3, c('#2b1a10'))
+        x = 3
+        while x < W - 4:
+            w = 2 + int(hashf(x, s_ + larg, 2) * 3)
+            hh = ph - 5 - int(hashf(x, s_, 4) * 4)
+            cor = livros[int(hashf(x + s_, larg, 6) * len(livros))]
+            t.r(x, y0 + ph - 3 - hh, min(w, W - 4 - x), hh, cor)
+            t.r(x, y0 + ph - 3 - hh, 1, hh, tom(cor, 30))
+            x += w + (1 if hashf(x, s_, 9) > 0.8 else 0)
+        t.r(1, y0 + ph - 3, W - 2, 3, MAD[3]); t.r(1, y0 + ph - 3, W - 2, 1, MAD[4])
+    return t
+
+
+def planta(var=0):
+    t = Tela(32, 32)
+    t.sombra_chao(16, 30, 9, 2)
+    t.caixa(9, 19, 14, 12, c('#b55d36'), luz=c('#d0774a'), sombra=c('#8c4426'))
+    t.r(7, 18, 18, 4, OUT); t.r(8, 18, 16, 3, c('#e39a6c'))
+    folhas = [(16, 2, 4, 15), (8, 7, 9, 5), (16, 7, 9, 5), (4, 11, 8, 4), (21, 11, 8, 4), (11, 4, 5, 9), (17, 4, 5, 9)] if var == 0 else              [(14, 3, 4, 15), (6, 8, 10, 3), (17, 8, 10, 3), (4, 13, 10, 3), (19, 13, 10, 3), (9, 5, 6, 3), (18, 5, 6, 3)]
+    for (x, y, w, h) in folhas:
+        t.caixa(x, y, w, h, c('#2f7a32'), contorno=c('#1f4f20'), luz=c('#5cb34c'))
+    return t
+
+
+def cama():
+    t = Tela(64, 64)
+    t.sombra_chao(32, 61, 30, 3)
+    t.caixa(2, 2, 60, 58, MAD[2], luz=MAD[3], sombra=MAD[1])
+    t.caixa(2, 0, 60, 12, MAD[1], luz=MAD[3])                                           # cabeceira
+    t.caixa(6, 10, 52, 46, c('#f4efe4'), luz=c('#ffffff'))
+    t.caixa(9, 12, 21, 11, c('#ffffff'), contorno=c('#c8c0b0'), sombra=c('#e0d8c8'))   # travesseiros
+    t.caixa(34, 12, 21, 11, c('#ffffff'), contorno=c('#c8c0b0'), sombra=c('#e0d8c8'))
+    for y in range(26, 56):                                                             # colcha xadrez
+        for x in range(6, 58):
+            q = ((x // 4) + (y // 4)) % 2
+            t.p(x, y, c('#3f74c4') if q else c('#4f86d6'))
+    t.r(6, 26, 52, 2, c('#6aa0e6')); t.r(6, 54, 52, 2, c('#2f5a9c'))
+    t.r(4, 56, 4, 6, OUT); t.r(56, 56, 4, 6, OUT)
+    return t
+
+
+def fogao():
+    t = Tela(32, 64)
+    t.sombra_chao(16, 61, 13, 2)
+    t.r(12, 0, 7, 26, OUT); t.r(13, 0, 5, 26, c('#4a4a52')); t.r(13, 0, 1, 26, c('#6a6a74'))  # chaminé
+    t.caixa(2, 24, 28, 38, c('#3a3a42'), luz=c('#5c5f66'), sombra=c('#26262c'))
+    t.r(2, 24, 28, 4, c('#7a7e86'))
+    t.elipse(9, 26, 4, 2, c('#26262c')); t.elipse(22, 26, 4, 2, c('#26262c'))
+    t.caixa(6, 34, 20, 14, c('#1a1a1e'))
+    t.r(9, 40, 14, 6, c('#e8692c')); t.r(11, 38, 4, 4, c('#ffb030')); t.r(17, 39, 4, 3, c('#ffb030')); t.r(13, 41, 3, 3, c('#fff3b0'))
+    t.caixa(6, 51, 20, 8, c('#2a2a30'), luz=c('#44444c')); t.r(14, 54, 4, 2, OURO[2])
+    return t
+
+
+def bandeirinhas_parede():
+    t = Tela(64, 32)
+    for x in range(64):
+        y = 3 + int(5 * math.sin(x / 64 * math.pi))
+        t.p(x, y, c('#5a3620'))
+        if x % 8 == 2:
+            cor = [c('#e8476a'), c('#f4c430'), c('#4b9bd8'), c('#3fae5a'), c('#a06ad6')][(x // 8) % 5]
+            for j in range(9):
+                t.r(x, y + 1 + j, max(1, 6 - j * 6 // 9), 1, cor)
+        if x % 8 == 6:
+            t.r(x, y + 1, 2, 2, c('#fff0a8')); t.p(x, y + 3, (255, 230, 150, 120))
+    return t
+
+
+def maria_praca():
+    t = Tela(128, 96)
+    t.elipse(64, 76, 60, 18, c('#2f6e2b'), OUT)                                         # canteiro
+    t.elipse(64, 74, 54, 14, c('#3d8634'))
+    for i in range(46):
+        a = hashf(i, 1, 3) * math.pi * 2
+        r = 30 + hashf(i, 2, 3) * 22
+        x, y = 64 + math.cos(a) * r, 74 + math.sin(a) * r * 0.27
+        cor = [c('#e8476a'), c('#ffffff'), c('#f4c430'), c('#ff8aa6'), c('#a06ad6')][i % 5]
+        t.r(x - 1, y - 1, 3, 3, cor); t.p(x, y - 1, tom(cor, 30))
+    t.caixa(48, 60, 32, 18, c('#e8dcc0'), luz=c('#fff6e0'), sombra=c('#bba98a'))     # pedestal
+    t.caixa(44, 56, 40, 7, c('#f1e4c6'), luz=c('#fffaf0'), sombra=c('#cdbb96'))
+    estatua_branca(t, 64, 3)
+    return t
+
+
+def estatua_branca(t, cx, topo):
+    """Imagem de Nossa Senhora em pedra branca: véu, rosto, mãos postas, manto com dobras."""
+    B, B2, B3, L = c('#f4f1ea'), c('#e2ddd0'), c('#c8c1b0'), c('#ffffff')
+    CONT = c('#7a746a')
+    for y in range(topo + 12, topo + 54):                                               # manto: ombros e queda até a base
+        k = (y - topo - 12) / 42
+        hw = int(9 + k * 7)
+        for x in range(cx - hw, cx + hw + 1):
+            dx = x - cx
+            cor = B
+            if abs(dx) >= hw:
+                cor = CONT
+            elif dx <= -hw + 2:
+                cor = L
+            elif dx >= hw - 3:
+                cor = B3
+            elif (dx + 40 + int(y * 0.15)) % 7 == 0 and y > topo + 26:
+                cor = B2                                                                 # dobras do manto
+            t.p(x, y, cor)
+    for y in range(topo + 18, topo + 52):                                               # túnica de baixo (faixa do meio)
+        for x in range(cx - 3, cx + 4):
+            t.p(x, y, B2 if x == cx + 3 else L if x == cx - 3 else B)
+    t.r(cx - 6, topo + 30, 13, 2, c('#9cc0e8'))                                         # faixa azul clarinha
+    for y in range(topo, topo + 16):                                                    # véu em volta da cabeça
+        hw = 6 + min(4, (y - topo) // 2)
+        for x in range(cx - hw, cx + hw + 1):
+            t.p(x, y, CONT if abs(x - cx) >= hw or y == topo else (L if x < cx - hw + 3 else B2 if x > cx + hw - 3 else B))
+    t.caixa(cx - 4, topo + 4, 9, 9, c('#f8f4ec'), contorno=c('#b8b0a0'), luz=L)       # rosto
+    t.p(cx - 2, topo + 8, c('#8a8478')); t.p(cx + 2, topo + 8, c('#8a8478'))
+    for (x, y) in ((cx - 1, topo + 21), (cx, topo + 20), (cx + 1, topo + 21)):          # mãos postas
+        t.r(x - 1, y, 3, 5, L)
+    t.r(cx - 2, topo + 25, 5, 1, B3)
+    for i in range(-9, 10):                                                             # auréola dourada
+        t.p(cx + i, topo - 3 + abs(i) // 3, OURO[2])
+        t.p(cx + i, topo - 2 + abs(i) // 3, OURO[1])
+
+
+def verde_da_rosa(tela):
+    """Repinta a copa da cerejeira da arte de verde (mantém luz, sombra e o tronco)."""
+    VERDES = [c('#1e4a22'), c('#2c6a2c'), c('#3d8634'), c('#55a443'), c('#7cc25a'), c('#a0d870')]
+    for y in range(tela.h):
+        for x in range(tela.w):
+            px = tela.px[x, y]
+            if not px[3]:
+                continue
+            h, l, s_ = colorsys.rgb_to_hls(px[0] / 255, px[1] / 255, px[2] / 255)
+            if s_ > 0.12 and (h > 0.75 or h < 0.03) and l > 0.04:
+                tela.px[x, y] = escolhe(VERDES, min(0.999, max(0, (l - 0.1) / 0.8)))
+    return tela
+
+
+def banco_igreja():
+    """Banco comprido da nave: ponta esquerda, meio (repete), ponta direita."""
+    t = Tela(96, 32)
+    for ci in range(3):
+        ox = ci * 32
+        t.r(ox, 2, 32, 9, OUT); t.r(ox, 3, 32, 7, MAD[1]); t.r(ox, 3, 32, 2, MAD[3])   # encosto
+        t.r(ox, 6, 32, 1, MAD[0])
+        t.r(ox, 12, 32, 13, OUT); t.r(ox, 13, 32, 11, MAD[2]); t.r(ox, 13, 32, 2, MAD[4])  # assento
+        t.r(ox, 19, 32, 1, MAD[1])
+        t.r(ox, 25, 32, 3, MAD[0]); t.r(ox, 28, 32, 3, (20, 12, 6, 70))
+        for x in (6, 18):
+            t.p(ox + x, 15, MAD[3])
+        if ci == 0:
+            t.caixa(ox, 1, 6, 28, MAD[1], luz=MAD[3])
+        if ci == 2:
+            t.caixa(ox + 26, 1, 6, 28, MAD[1], luz=MAD[3])
+    return t
+
+
+def poste():
+    t = Tela(32, 64)
+    t.sombra_chao(16, 62, 8, 2)
+    t.caixa(10, 56, 12, 7, c('#2a2a33'), luz=c('#4a4a5a'))
+    t.caixa(14, 22, 5, 36, c('#2a2a33'), luz=c('#55556a'))
+    t.r(12, 30, 9, 2, c('#2a2a33'))
+    t.elipse(16, 12, 15, 13, (255, 214, 120, 40))                                       # brilho
+    t.r(9, 20, 15, 3, OUT); t.r(10, 20, 13, 2, c('#3a3a46'))
+    t.caixa(10, 6, 13, 15, c('#ffe39a'), contorno=OUT)
+    t.r(11, 7, 5, 6, c('#fff8dc')); t.r(16, 7, 1, 13, OUT); t.r(11, 13, 11, 1, OUT)
+    for y in range(0, 6):
+        t.r(16 - (y + 2), y + 1, (y + 2) * 2 + 1, 1, OUT if y in (0, 5) else c('#3a3a46'))
+    t.r(15, 0, 3, 2, OUT)
+    return t
+
+
+# ---------------------------------------------------------------- praça
+def moita(var):
+    t = Tela(32, 32)
+    t.sombra_chao(16, 28, 13, 3)
+    t.elipse(16, 18, 14, 10, c('#2f6e2b'), OUT)
+    t.elipse(14, 16, 10, 7, c('#3d8634'))
+    t.elipse(11, 13, 5, 4, c('#5cb24e'))
+    if var == 2:
+        for i in range(7):
+            t.r(6 + int(hashf(i, 3, 1) * 20), 10 + int(hashf(i, 4, 1) * 14), 2, 2, [c('#e8476a'), c('#ffffff'), c('#f4c430')][i % 3])
+    return t
+
+
+def banco_praca():
+    t = Tela(64, 32)
+    t.sombra_chao(32, 29, 30, 3)
+    t.caixa(2, 4, 60, 9, MAD[2], luz=MAD[4], sombra=MAD[1])
+    t.r(4, 8, 56, 1, MAD[1])
+    t.caixa(2, 14, 60, 10, MAD[3], luz=MAD[5], sombra=MAD[1])
+    t.r(4, 19, 56, 1, MAD[2])
+    for x in (4, 54):
+        t.r(x, 4, 6, 26, OUT); t.r(x + 1, 5, 4, 24, c('#2a2a33')); t.r(x + 1, 5, 1, 24, c('#55556a'))
+    return t
+
+
+def cerca():
+    t = Tela(128, 32)
+    clara, sombra = c('#f1e4c6'), c('#b59f78')
+    for ci in range(4):
+        ox = ci * 32
+        if ci < 3:
+            x0 = 0 if ci > 0 else 6
+            x1 = 32 if ci < 2 else 26
+            t.r(ox + x0, 10, x1 - x0, 4, OUT); t.r(ox + x0, 11, x1 - x0, 2, clara)
+            t.r(ox + x0, 20, x1 - x0, 4, OUT); t.r(ox + x0, 21, x1 - x0, 2, clara)
+            postes = (6, 26) if ci != 1 else (14,)
+            if ci == 0:
+                postes = (6, 22)
+            if ci == 2:
+                postes = (10, 26)
+        else:
+            postes = (14,)
+        for px_ in postes:
+            t.r(ox + px_ - 3, 4, 7, 26, OUT); t.r(ox + px_ - 2, 5, 5, 24, clara); t.r(ox + px_ + 1, 5, 1, 24, sombra)
+            t.r(ox + px_ - 2, 4, 5, 1, c('#fff6e0'))
+            t.r(ox + px_ - 3, 30, 7, 2, (20, 12, 6, 70))
+    return t
+
+
+def placa_lote():
+    t = Tela(32, 32)
+    t.r(15, 16, 3, 16, OUT); t.r(16, 16, 1, 16, MAD[3])
+    t.caixa(4, 3, 24, 15, MAD[3], luz=MAD[4], sombra=MAD[1])
+    t.r(15, 5, 3, 11, c('#3fae5a')); t.r(11, 9, 11, 3, c('#3fae5a'))
+    return t
+
+
+def cadeado():
+    t = Tela(32, 32)
+    t.r(10, 4, 12, 3, OUT); t.r(10, 4, 3, 10, OUT); t.r(19, 4, 3, 10, OUT)
+    t.r(11, 5, 1, 8, c('#9e9686')); t.r(20, 5, 1, 8, c('#9e9686'))
+    t.caixa(7, 12, 18, 16, c('#c9a46a'), luz=c('#e8c46b'), sombra=c('#8c6a3c'))
+    t.r(15, 17, 3, 6, OUT)
+    return t
+
+
+def flor_canteiro(var):
+    t = Tela(32, 32)
+    cores = [(c('#e8476a'), c('#ff8aa6')), (c('#f4c430'), c('#ffe27a')), (c('#ffffff'), c('#fff7e0')), (c('#a06ad6'), c('#c9a3f2'))][var]
+    for x in range(32):
+        for y in range(32):
+            t.p(x, y, mat_grama(x, y))
+    for i in range(6):
+        x, y = 4 + int(hashf(i, var, 1) * 22), 6 + int(hashf(i, var, 2) * 20)
+        t.r(x, y + 2, 5, 4, c('#2f6e2b')); t.r(x + 1, y + 1, 3, 2, c('#3d8634'))
+        t.p(x + 1, y, cores[0][:3] + (255,)); t.p(x + 3, y + 1, cores[0][:3] + (255,)); t.p(x + 2, y - 1, cores[1][:3] + (255,)); t.p(x, y + 2, cores[0][:3] + (255,))
+    return t
+
+
+def cerca_viva(var):
+    t = Tela(32, 32)
+    for x in range(32):
+        top = 6 + int(ruido(x + var * 32, 0, 128, 8, 51) * 6)
+        for y in range(top, 30):
+            v = ruido(x + var * 32, y, 128, 8, 52)
+            cor = c('#2c5a1f') if v < 0.4 else c('#3a6e26') if v < 0.7 else c('#4f8c31')
+            if y == top:
+                cor = c('#5aa03a')
+            t.p(x, y, cor)
+        t.p(x, 30, (20, 12, 6, 90)); t.p(x, 31, (20, 12, 6, 50))
+    return t
+
+
+def ponte(lado):
+    t = Tela(32, 32)
+    for y in range(32):
+        for x in range(32):
+            tab = y // 8
+            cor = escolhe(MAD[2:5], hashf(tab, 0, 3))
+            if y % 8 == 7:
+                cor = MAD[0]
+            elif y % 8 == 0:
+                cor = MAD[5]
+            t.p(x, y, cor)
+    for y in range(3, 32, 8):
+        t.p(4, y, OUT); t.p(27, y, OUT)
+    if lado == 0:
+        t.r(0, 0, 8, 32, OUT); t.r(1, 0, 6, 32, MAD[1]); t.r(2, 0, 2, 32, MAD[3])
+        for y in (0, 16):
+            t.r(0, y, 8, 6, OUT); t.r(1, y + 1, 6, 4, MAD[2])
+    if lado == 2:
+        t.r(24, 0, 8, 32, OUT); t.r(25, 0, 6, 32, MAD[1]); t.r(26, 0, 2, 32, MAD[3])
+        for y in (0, 16):
+            t.r(24, y, 8, 6, OUT); t.r(25, y + 1, 6, 4, MAD[2])
+    return t
+
+
+# ---------------------------------------------------------------- festas
+def presepio_estabulo():
+    t = Tela(96, 64)
+    t.sombra_chao(48, 60, 44, 4)
+    t.caixa(8, 22, 80, 40, c('#6e4a2c'), luz=c('#8a5a32'))
+    for x in range(12, 84, 8):
+        t.r(x, 24, 1, 36, c('#5a3a22'))
+    for y in range(0, 26):
+        hw = int(8 + y * 1.7)
+        for x in range(48 - hw, 48 + hw):
+            t.p(x, y, OUT if y == 0 or abs(x - 48) >= hw - 1 else (c('#d8b060') if (x + y) % 5 else c('#b8902e')))
+    t.r(4, 24, 88, 4, OUT); t.r(5, 25, 86, 2, c('#d8b060'))
+    t.r(16, 34, 64, 26, c('#3a2414'))
+    for i in range(30):
+        t.p(18 + int(hashf(i, 1, 2) * 60), 52 + int(hashf(i, 2, 2) * 8), c('#e8c46b'))
+    t.r(46, 0, 4, 6, OURO[2]); t.elipse(48, 2, 5, 5, (255, 240, 160, 90))
+    return t
+
+
+def figura(tipo):
+    t = Tela(32, 32)
+    t.sombra_chao(16, 30, 9, 2)
+    if tipo in ('maria', 'jose', 'pastor', 'rei1', 'rei2', 'rei3'):
+        manto = {'maria': c('#3f6fb5'), 'jose': c('#8a5a32'), 'pastor': c('#9a8a6a'), 'rei1': c('#a8252f'), 'rei2': c('#6a3a8a'), 'rei3': c('#2f7a4a')}[tipo]
+        t.caixa(9, 12, 14, 18, manto, luz=tom(manto, 30), sombra=tom(manto, -30))
+        t.caixa(11, 4, 10, 10, c('#f2d3b5'), luz=c('#ffe8d0'))
+        if tipo == 'maria':
+            t.r(10, 3, 12, 4, c('#3f6fb5')); t.r(10, 3, 2, 10, c('#3f6fb5')); t.r(20, 3, 2, 10, c('#3f6fb5'))
+        elif tipo.startswith('rei'):
+            t.r(11, 1, 10, 4, OURO[2]); t.p(12, 0, OURO[3]); t.p(16, 0, OURO[3]); t.p(20, 0, OURO[3])
+            t.caixa(18, 18, 7, 6, OURO[1], luz=OURO[3])
+        else:
+            t.r(11, 3, 10, 3, c('#4a2e1a'))
+        if tipo == 'pastor':
+            t.r(24, 6, 2, 24, MAD[2]); t.r(22, 5, 4, 2, MAD[2])
+        t.p(14, 8, OUT); t.p(18, 8, OUT)
+    elif tipo == 'menino':
+        t.caixa(4, 16, 24, 12, c('#a8803a'), luz=c('#d8b060'))
+        for x in range(6, 26, 2):
+            t.p(x, 15, c('#e8c46b'))
+        t.caixa(10, 12, 12, 7, c('#fbf6e6'), luz=c('#ffffff'))
+        t.r(11, 11, 5, 5, c('#f2d3b5'))
+        t.elipse(13, 11, 6, 4, (255, 240, 160, 80))
+    elif tipo in ('boi', 'burro'):
+        cor = c('#8a6a4a') if tipo == 'boi' else c('#8a8a92')
+        t.caixa(4, 14, 22, 12, cor, luz=tom(cor, 26))
+        t.caixa(20, 8, 10, 10, cor, luz=tom(cor, 26))
+        t.r(6, 25, 3, 5, OUT); t.r(20, 25, 3, 5, OUT)
+        t.p(26, 11, OUT)
+        if tipo == 'boi':
+            t.r(20, 6, 2, 3, c('#e8dcc0')); t.r(28, 6, 2, 3, c('#e8dcc0'))
+        else:
+            t.r(21, 4, 2, 5, cor); t.r(25, 4, 2, 5, cor)
+    return t
+
+
+def arvore_natal():
+    t = Tela(64, 96)
+    t.sombra_chao(32, 92, 22, 3)
+    t.caixa(27, 80, 10, 14, c('#6e4626'), luz=c('#8a5a32'))
+    for camada, (topo, base, hw) in enumerate(((10, 38, 14), (26, 58, 21), (44, 82, 28))):
+        for y in range(topo, base):
+            w = int(hw * (y - topo) / (base - topo)) + 3
+            for x in range(32 - w, 32 + w):
+                v = ruido(x, y, 32, 4, 60 + camada)
+                cor = c('#1f5a2a') if v < 0.4 else c('#2a6e34') if v < 0.75 else c('#3a8a44')
+                if abs(x - 32) >= w - 1 or y == base - 1:
+                    cor = c('#123a1a')
+                t.p(x, y, cor)
+    for i in range(18):
+        y = 18 + int(hashf(i, 1, 7) * 62)
+        lim = 4 + int((y - 10) * 0.33)
+        x = 32 + int((hashf(i, 2, 7) - 0.5) * 2 * lim)
+        cor = [c('#e8476a'), OURO[2], c('#4b9bd8'), c('#ffffff')][i % 4]
+        t.r(x, y, 3, 3, cor); t.p(x, y, (255, 255, 255, 200))
+    for y in range(0, 12):
+        w = 5 - abs(y - 5)
+        if w > 0:
+            t.r(32 - w, y, w * 2, 1, OURO[2])
+    t.p(32, 4, OURO[3])
+    return t
+
+
+def luzes_natal():
+    t = Tela(64, 32)
+    for x in range(64):
+        y = 6 + int(4 * math.sin(x / 64 * math.pi * 2) ** 2)
+        t.p(x, y, c('#2a2a2a'))
+        if x % 8 == 4:
+            cor = [c('#e8476a'), OURO[2], c('#4b9bd8'), c('#3fae5a')][(x // 8) % 4]
+            t.r(x - 1, y + 1, 3, 4, cor); t.p(x, y + 1, (255, 255, 255, 200))
+    return t
+
+
+def coroa_advento():
+    t = Tela(32, 32)
+    t.elipse(16, 22, 14, 7, c('#2a6e34'), c('#1f5a2a'))
+    t.elipse(16, 21, 8, 3, (0, 0, 0, 0))
+    for i, (x, cor) in enumerate(((7, c('#6a3a8a')), (13, c('#6a3a8a')), (19, c('#e88aaa')), (25, c('#6a3a8a')))):
+        t.caixa(x - 2, 8 + (i % 2) * 2, 5, 14, cor, luz=tom(cor, 30))
+    for i in range(8):
+        t.p(4 + i * 3, 24 + (i % 2), c('#c0392b'))
+    return t
+
+
+def cirio():
+    t = Tela(32, 64)
+    t.caixa(10, 54, 12, 8, OURO[1], luz=OURO[3])
+    t.caixa(11, 10, 10, 46, c('#fbf6e6'), luz=c('#ffffff'), sombra=c('#e0d8c4'))
+    t.r(15, 22, 2, 14, c('#c0392b')); t.r(12, 26, 8, 2, c('#c0392b'))
+    t.r(13, 40, 6, 2, OURO[2])
+    t.r(15, 4, 2, 6, c('#ffb030')); t.r(15, 6, 2, 3, c('#fff3b0'))
+    return t
+
+
+def veu_roxo():
+    t = Tela(32, 32)
+    for y in range(2, 30):
+        w = 6 + int(y * 0.3)
+        for x in range(16 - w, 16 + w):
+            t.p(x, y, c('#6a3a8a') if (x // 3) % 2 else c('#7e4aa0'))
+    t.r(10, 2, 12, 2, c('#4e2a6a'))
+    return t
+
+
+def flores_maria():
+    t = Tela(32, 32)
+    for i in range(10):
+        x, y = 3 + int(hashf(i, 1, 9) * 24), 14 + int(hashf(i, 2, 9) * 14)
+        t.r(x, y + 2, 3, 4, c('#3d8634'))
+        cor = [c('#ffffff'), c('#ff8aa6'), c('#e8476a'), c('#f4c430')][i % 4]
+        t.r(x - 1, y, 5, 3, cor); t.p(x + 1, y + 1, c('#f3b33d'))
+    return t
+
+
+def bandeirinhas():
+    t = Tela(64, 32)
+    for x in range(64):
+        y = 4 + int(3 * math.sin(x / 64 * math.pi))
+        t.p(x, y, c('#5a3620'))
+        if x % 8 == 1:
+            cor = [c('#e8476a'), c('#f4c430'), c('#4b9bd8'), c('#3fae5a'), c('#ff8a3d')][(x // 8) % 5]
+            for j in range(8):
+                t.r(x, y + 1 + j, 6 - j * 6 // 8, 1, cor)
+    return t
+
+
+def barraca(cor):
+    t = Tela(96, 96)
+    t.sombra_chao(48, 92, 44, 3)
+    for x in (8, 84):
+        t.r(x, 30, 5, 62, OUT); t.r(x + 1, 30, 3, 62, MAD[3])
+    t.caixa(4, 56, 88, 34, MAD[2], luz=MAD[4], sombra=MAD[1])
+    t.r(6, 60, 84, 2, MAD[1])
+    for y in range(8, 34):
+        for x in range(2, 94):
+            t.p(x, y, cor if ((x - 2) // 12) % 2 else c('#f4efe4'))
+    for x in range(2, 94, 12):
+        for j in range(6):
+            t.r(x + j, 34 + j, 12 - j * 2, 1, cor if ((x - 2) // 12) % 2 else c('#f4efe4'))
+    t.r(2, 8, 92, 2, OUT)
+    t.caixa(30, 40, 36, 14, c('#f4efe4'), contorno=MAD[1])
+    return t
+
+
+def flor_jardim(var):
+    t = Tela(32, 32)
+    cor = [c('#e8476a'), c('#f4c430'), c('#ffffff'), c('#b48cf0')][var]
+    t.r(15, 14, 2, 16, c('#3d7a32')); t.r(10, 20, 5, 3, c('#4c9a3e')); t.r(17, 18, 5, 3, c('#4c9a3e'))
+    t.elipse(16, 10, 7, 7, cor, tom(cor, -50))
+    t.elipse(16, 10, 3, 3, c('#f6c23a'))
+    return t
+
+
+# ---------------------------------------------------------------- construções do bairro (128x160)
+def chao_lote(t, caminho=True):
+    for y in range(64, 160):
+        for x in range(0, 128):
+            t.p(x, y, mat_grama(x, y))
+    if caminho:
+        for y in range(140, 160):
+            for x in range(52, 76):
+                t.p(x, y, mat_pedras(x, y))
+
+
+def casa_base(nome_caixa, recolor=None):
+    caixas = {'azul': (995, 278, 1135, 412), 'preto': (1180, 278, 1320, 412), 'branco': (1365, 278, 1505, 412)}
+    return arte(caixas[nome_caixa], 4, 4, fundo=True, escuro=(nome_caixa == 'preto'), fiapos=2)
+
+
+def recolorir(t, faixa, cor_nova):
+    h0, h1 = faixa
+    r, g, b = (v / 255 for v in cor_nova[:3])
+    hn, ln, sn = colorsys.rgb_to_hls(r, g, b)
+    for y in range(t.h):
+        for x in range(t.w):
+            px = t.px[x, y]
+            if not px[3]:
+                continue
+            h, l, s = colorsys.rgb_to_hls(px[0] / 255, px[1] / 255, px[2] / 255)
+            if s < 0.18 or not (h0 <= h <= h1) or l > 0.6:
+                continue
+            nr, ng, nb = colorsys.hls_to_rgb(hn, l, min(1, sn * 0.9 + s * 0.1))
+            t.px[x, y] = (int(nr * 255), int(ng * 255), int(nb * 255), px[3])
+    return t
+
+
+def placa_icone(t, cx, y, icone):
+    t.caixa(cx - 18, y, 36, 22, MAD[3], luz=MAD[4], sombra=MAD[1])
+    t.r(cx - 12, y - 6, 2, 7, OUT); t.r(cx + 10, y - 6, 2, 7, OUT)
+    icone(t, cx, y + 11)
+
+
+def ic_pao(t, cx, cy):
+    t.elipse(cx, cy, 10, 5, c('#d08a3c'), c('#8a5420'))
+    for dx in (-5, 0, 5):
+        t.r(cx + dx, cy - 3, 1, 5, c('#a0602a'))
+    t.r(cx - 6, cy - 4, 8, 1, c('#f0c070'))
+
+
+def ic_livro(t, cx, cy):
+    t.caixa(cx - 11, cy - 7, 22, 14, c('#f4efe4'), contorno=c('#3f6fb5'))
+    t.r(cx, cy - 7, 1, 14, MAD[2])
+    for i in range(3):
+        t.r(cx - 8, cy - 3 + i * 3, 6, 1, c('#9a8f7a')); t.r(cx + 3, cy - 3 + i * 3, 6, 1, c('#9a8f7a'))
+
+
+def ic_coracao(t, cx, cy):
+    for y in range(-6, 8):
+        for x in range(-10, 11):
+            if math.hypot(x + 4.5, y + 2) <= 5 or math.hypot(x - 4.5, y + 2) <= 5 or (y >= 0 and abs(x) <= 9 - y * 1.2):
+                t.p(cx + x, cy + y, c('#d64545'))
+    t.p(cx - 6, cy - 4, c('#ff8a8a'))
+
+
+def ic_cruz_verde(t, cx, cy):
+    t.r(cx - 3, cy - 8, 7, 17, c('#3fae5a')); t.r(cx - 8, cy - 3, 17, 7, c('#3fae5a'))
+
+
+def predio(tipo):
+    t = Tela(128, 160)
+    if tipo.startswith('casa_telhado'):
+        chao_lote(t)
+        cor = tipo.split('_')[-1]
+        base = {'azul': 'azul', 'preto': 'preto', 'branco': 'branco', 'vermelho': 'azul'}[cor]
+        casa = casa_base(base)
+        if cor == 'vermelho':
+            recolorir(casa, (0.5, 0.75), c('#b9543a'))
+        t.sombra_chao(64, 156, 60, 4)
+        t.colar(casa.im, 0, 32)
+        return t
+    if tipo in ('padaria', 'acolhida', 'saude'):
+        chao_lote(t)
+        casa = casa_base('branco' if tipo == 'padaria' else 'azul')
+        if tipo == 'acolhida':
+            recolorir(casa, (0.5, 0.75), c('#5f8a4a'))
+        if tipo == 'saude':
+            recolorir(casa, (0.5, 0.75), c('#3a9a8a'))
+        t.sombra_chao(64, 156, 60, 4)
+        t.colar(casa.im, 0, 32)
+        if tipo == 'padaria':
+            for i in range(0, 80, 8):
+                cor = c('#c0392b') if (i // 8) % 2 == 0 else c('#f4efe4')
+                t.r(24 + i, 104, 8, 10, cor); t.r(26 + i, 114, 4, 2, cor)
+            t.r(24, 104, 80, 2, OUT)
+        placa_icone(t, 64, 40, {'padaria': ic_pao, 'acolhida': ic_coracao, 'saude': ic_cruz_verde}[tipo])
+        return t
+    if tipo in ('catequese', 'biblioteca'):
+        chao_lote(t)
+        if tipo == 'catequese':
+            p = arte((470, 50, 760, 240), 4, 3, fonte=PAINEIS, fundo=True)
+            recolorir(p, (0, 0.07), c('#3f6fb5'))
+        else:
+            p = arte((820, 25, 1190, 250), 4, 3, fonte=PAINEIS, fundo=True)
+            recolorir(p, (0, 0.07), c('#6a4a9a'))
+        t.sombra_chao(64, 156, 62, 4)
+        t.colar(p.im, 0, 160 - 96 - 4)
+        placa_icone(t, 64, 34, ic_livro)
+        return t
+    if tipo in ('capela', 'santuario'):
+        chao_lote(t)
+        ig = arte((600, 30, 936, 286), 4, 4 if tipo == 'capela' else 5, fundo=True)
+        if tipo == 'santuario':
+            recolorir(ig, (0, 0.07), c('#9a3a2a'))
+        t.sombra_chao(64, 156, 60, 4)
+        t.colar(ig.im, 0, 160 - ig.h)
+        return t
+    if tipo == 'torre_sino':
+        chao_lote(t)
+        topo = arte((600 + 228, 30, 600 + 296, 30 + 92), 2, 3, fundo=True)  # ponta da torre da igreja
+        bx, bw = 34, 60
+        t.sombra_chao(64, 156, 34, 4)
+        for y in range(80, 156):
+            for x in range(bx, bx + bw):
+                fila = y // 8
+                lx, ly = (x + (fila % 2) * 8) % 16, y % 8
+                cor = OUT if x in (bx, bx + bw - 1) else c('#c9a77a') if ly == 7 or lx == 15 else c('#f6e2bd') if ly == 0 else (c('#f2d7a8') if x < bx + 12 else c('#e9c995'))
+                t.p(x, y, cor)
+        t.colar(topo.im, 64 - topo.w // 2, 0)
+        t.caixa(52, 126, 24, 30, MAD[2], luz=MAD[3]); t.r(63, 128, 2, 28, MAD[0]); t.r(68, 142, 3, 3, OURO[2])
+        t.caixa(56, 96, 16, 20, c('#ffe39a')); t.r(63, 97, 2, 18, MAD[1])
+        return t
+    if tipo == 'horta_comunitaria':
+        chao_lote(t, caminho=False)
+        h = arte((1215, 5, 1310, 60), 4, 2)
+        t.colar(h.im, 0, 160 - h.h - 8)
+        cer = cerca()
+        for i in range(4):
+            t.colar(cer.im.crop((32, 0, 64, 32)), i * 32, 62)
+        t.r(100, 30, 4, 46, MAD[1]); t.r(88, 44, 28, 4, MAD[1]); t.elipse(102, 30, 8, 8, c('#e8c46b'), OUT)
+        t.r(92, 20, 20, 5, MAD[2]); t.caixa(92, 48, 20, 20, c('#3f6fb5')); t.p(99, 28, OUT); t.p(105, 28, OUT)
+        return t
+    if tipo == 'jardim_maria':
+        chao_lote(t, caminho=False)
+        for y in range(80, 160):
+            for x in range(56, 72):
+                t.p(x, y, mat_pedras(x, y))
+        for (cx, cy) in ((28, 100), (100, 100), (28, 136), (100, 136)):
+            t.elipse(cx, cy, 22, 12, c('#2f6e2b'), OUT); t.elipse(cx - 2, cy - 2, 18, 8, c('#3d8634'))
+            for i in range(16):
+                t.r(cx - 16 + int(hashf(i, cx, 1) * 32), cy - 8 + int(hashf(i, cy, 2) * 14), 3, 3, [c('#e8476a'), c('#ffffff'), c('#f4c430'), c('#ff8aa6'), c('#a06ad6')][i % 5])
+        t.caixa(50, 104, 28, 12, c('#d8c7a4'), luz=c('#f1e4c6'))
+        t.colar(imagem().im, 48, 44)
+        return t
+    if tipo == 'fonte':
+        chao_lote(t, caminho=False)
+        for y in range(86, 160):
+            for x in range(6, 122):
+                if ((x - 64) / 58) ** 2 + ((y - 124) / 36) ** 2 <= 1:
+                    t.p(x, y, mat_pedras(x, y))
+        t.elipse(64, 124, 48, 22, c('#bba98a'), OUT); t.elipse(64, 122, 42, 18, c('#d8c7a4'))
+        for y in range(108, 138):
+            for x in range(26, 102):
+                if ((x - 64) / 36) ** 2 + ((y - 122) / 14) ** 2 <= 1:
+                    t.p(x, y, mat_agua(x, y))
+        t.caixa(58, 76, 12, 46, c('#e8dcc0'), luz=c('#fff6e0'), sombra=c('#bba98a'))
+        t.elipse(64, 78, 20, 6, c('#bba98a'), OUT); t.elipse(64, 77, 16, 4, c('#4b9bd8'))
+        for (x0, h) in ((63, 18), (54, 12), (73, 12)):
+            t.r(x0, 76 - h, 2, h, c('#b5e2f7'))
+        t.r(62, 56, 4, 2, c('#ffffff'))
+        return t
+    if tipo == 'poco':
+        chao_lote(t, caminho=False)
+        t.elipse(64, 128, 30, 15, c('#8f7b5f'), OUT); t.elipse(64, 126, 26, 12, c('#cdbb96'))
+        for a in range(20):
+            x = 64 + math.cos(a / 20 * math.pi * 2) * 24
+            y = 126 + math.sin(a / 20 * math.pi * 2) * 10
+            t.caixa(x - 3, y - 2, 7, 5, c('#e8dcc0') if a % 2 else c('#bba98a'))
+        t.elipse(64, 124, 17, 6, c('#1a2a3a'))
+        for x in (34, 88):
+            t.caixa(x, 66, 7, 60, MAD[2], luz=MAD[3])
+        for y in range(46, 72):
+            w = 90 - (72 - y) * 3
+            t.r(64 - w // 2, y, w, 1, c('#7e3424') if y % 6 == 0 else c('#d77a5c') if y < 52 else c('#b9543a'))
+        t.r(18, 70, 92, 4, OUT)
+        t.r(38, 80, 52, 4, MAD[1]); t.r(60, 84, 8, 18, MAD[2]); t.caixa(57, 100, 14, 10, c('#7a7a8a'), luz=c('#a0a0b0'))
+        return t
+    if tipo == 'coreto':
+        chao_lote(t, caminho=False)
+        t.elipse(64, 132, 58, 20, c('#8f7b5f'), OUT); t.elipse(64, 128, 54, 16, c('#e8dcc0')); t.elipse(64, 128, 44, 12, c('#d8c7a4'))
+        for x in (16, 40, 86, 110):
+            t.caixa(x, 80, 6, 50, c('#fff6e0'), sombra=c('#d8c9a8'))
+        for x in range(12, 118, 6):
+            t.r(x, 108, 2, 16, c('#fff6e0'))
+        t.r(12, 106, 106, 3, c('#f1e4c6')); t.r(12, 109, 106, 1, OUT)
+        for y in range(36, 84):
+            half = min(64, 6 + (y - 36) * 1.4)
+            for x in range(int(-half), int(half)):
+                ly, lx = y % 6, (x + 80 + (y // 6 % 2) * 3) % 8
+                t.p(64 + x, y, c('#7e3424') if ly == 5 else c('#9c4630') if lx == 0 else c('#d06a4c') if x < 0 else c('#b9543a'))
+        t.r(0, 82, 128, 3, OUT); t.r(62, 22, 4, 14, OURO[2]); t.r(58, 26, 12, 3, OURO[2])
+        return t
+    if tipo == 'campinho':
+        for y in range(64, 160):
+            for x in range(0, 128):
+                t.p(x, y, c('#5fa03e') if ((y - 64) // 10) % 2 else c('#6cb049'))
+        for (x, y, w, h) in ((6, 68, 116, 2), (6, 152, 116, 2), (6, 68, 2, 86), (120, 68, 2, 86), (63, 68, 2, 86)):
+            t.r(x, y, w, h, c('#ffffff'))
+        for a in range(80):
+            ang = a / 80 * math.pi * 2
+            t.p(64 + round(math.cos(ang) * 14), 111 + round(math.sin(ang) * 12), c('#ffffff'))
+        for x in (4, 114):
+            t.caixa(x, 96, 10, 30, c('#f4f4f4'))
+        t.elipse(44, 120, 4, 4, c('#ffffff'), OUT)
+        return t
+    if tipo == 'lago_pesca':
+        chao_lote(t, caminho=False)
+        for y in range(70, 156):
+            for x in range(4, 124):
+                d = ((x - 64) / 58) ** 2 + ((y - 114) / 40) ** 2
+                if d <= 1:
+                    t.p(x, y, mat_agua(x, y) if d < 0.86 else c('#6e5236') if d < 0.95 else OUT)
+        t.caixa(80, 96, 34, 12, MAD[3], luz=MAD[4]); t.r(84, 108, 4, 10, MAD[1]); t.r(106, 108, 4, 10, MAD[1])
+        for (cx, cy) in ((40, 104), (54, 132)):
+            t.elipse(cx, cy, 7, 4, c('#3f8f3a'), c('#2c6e2a'))
+        return t
+    if tipo == 'roda_gigante_base':
+        chao_lote(t, caminho=False)
+        t.caixa(30, 140, 68, 14, c('#bba98a'), luz=c('#e8dcc0'))
+        for (x0, x1) in ((40, 62), (88, 66)):
+            for i in range(80):
+                y = 140 - i
+                x = x0 + (x1 - x0) * i / 80
+                t.r(x, y, 4, 1, c('#e8e8f0') if i % 10 else OUT)
+        return t
+    if tipo == 'roda_gigante_aro':
+        t2 = Tela(128, 128)
+        for a in range(720):
+            ang = a / 720 * math.pi * 2
+            for r_, cor in ((56, c('#e8e8f0')), (55, c('#b0b0c0'))):
+                t2.p(64 + math.cos(ang) * r_, 64 + math.sin(ang) * r_, cor)
+        for k in range(8):
+            ang = k / 8 * math.pi * 2
+            for i in range(56):
+                t2.p(64 + math.cos(ang) * i, 64 + math.sin(ang) * i, c('#c8c8d4'))
+        t2.elipse(64, 64, 6, 6, c('#7a7a8a'), OUT)
+        t2.caixa(2, 104, 22, 20, c('#d9534f'), luz=c('#f08a86'))
+        return t2
+    if tipo.startswith('obra_'):
+        t3 = Tela(128, 96)
+        etapa = int(tipo[-1])
+        h = [20, 44, 68][etapa - 1]
+        for y in range(88 - h, 88):
+            for x in range(12, 116):
+                fila = y // 6
+                lx, ly = (x + (fila % 2) * 6) % 12, y % 6
+                t3.p(x, y, c('#7a3f28') if ly == 5 or lx == 11 else c('#c9774f') if ly == 0 else c('#b8633f'))
+        t3.r(12, 88 - h, 104, 2, OUT)
+        for x in (8, 60, 114):
+            t3.caixa(x, 4, 6, 84, MAD[3], luz=MAD[4])
+        for y in (24, 52):
+            t3.caixa(8, y, 112, 6, MAD[4], luz=MAD[5])
+        t3.caixa(84, 68, 28, 18, c('#b8633f'))
+        t3.caixa(20, 60, 14, 11, c('#f4c430'), luz=c('#ffe27a'))
+        return t3
+    return None
+
+
+# ============================================================ montagem
+def gerar():
+    pos, linhas = empacotar()
+    folha = Tela(COLS * T, linhas * T)
+
+    def colocar(nome, tela):
+        x, y, w, h = pos[nome]
+        folha.colar(tela.im.crop((0, 0, w * T, h * T)), x * T, y * T)
+
+    def colocar_lista(nome, telas):
+        x, y, w, h = pos[nome]
+        for i, tt in enumerate(telas):
+            folha.colar(tt.im, (x + (i % w)) * T, (y + i // w) * T)
+
+    # --- chão de fora
+    gr = []
+    for v in range(16):
+        tt = textura(mat_grama)
+        detalhe_grama(tt, 0, 0, v)
+        gr.append(tt)
+    colocar_lista('grama', gr)
+    colocar('caminho_pedra', autotile(mat_pedras, mat_grama, margem=6, contorno=c('#6e4a2c'), detalhe=detalhe_pedras))
+    agua = autotile(mat_agua, mat_grama, margem=7, jitter=2, contorno=c('#5a3a22'), detalhe=detalhe_agua)
+    colocar('agua_rio', agua)
+    colocar('terra_lote', autotile(mat_terra, mat_grama, margem=5, contorno=c('#4a2e18')))
+    colocar_lista('canteiro_flores', [flor_canteiro(i) for i in range(4)])
+    colocar_lista('ponte_madeira', [ponte(i) for i in range(3)])
+    colocar_lista('cerca_viva', [cerca_viva(i) for i in range(4)])
+    # --- pisos de dentro
+    colocar_lista('piso_pedra_igreja', [piso_pedra(i) for i in range(4)])
+    colocar_lista('marmore_presbiterio', [piso_marmore(i) for i in range(4)])
+    colocar_lista('degrau_presbiterio', [degrau(i) for i in range(4)])
+    colocar_lista('madeira_salao', [piso_madeira(i) for i in range(4)])
+    colocar_lista('madeira_palco', [piso_madeira(i, escura=True) for i in range(4)])
+    colocar('tapete_vermelho', autotile(mat_tapete_vermelho, None, margem=0, jitter=0, faixa=(4, c('#e0b548'), c('#8c6a1e')), estilo='tapete'))
+    colocar('carpete_pastoral', autotile(mat_carpete, None, margem=0, jitter=0, faixa=(3, c('#3e6a70'), c('#2c5056')), estilo='tapete'))
+    colocar('tapete_sala', autotile(mat_tapete_sala, None, margem=0, jitter=0, faixa=(4, c('#dcae4a'), c('#6e1f2b')), estilo='tapete'))
+    # --- paredes
+    colocar('parede_pedra_igreja', parede(mat_parede_pedra, lambda x, y: c('#c9b893') if y < 2 else c('#d8c7a4') if y < 10 else c('#a8977a')))
+    colocar('parede_tijolo', parede(mat_parede_tijolo, lambda x, y: mat_parede_tijolo(x, y + 3) if y < 9 else c('#5a2e1e')))
+    colocar('parede_reboco', parede(mat_parede_reboco, lambda x, y: c('#e6cfa2') if y < 4 else c('#8a5a32') if y < 10 else c('#4a2c18')))
+    colocar('vitral', arte((110, 490, 150, 562), 1, 2))
+    colocar('vitral_lateral', vitral_lateral())
+    colocar('janela', janela())
+    colocar('porta_igreja', porta(3))
+    colocar('porta_simples', porta(2))
+    colocar('tapete_saida', tapete_saida())
+    colocar('quadro_avisos', quadro_cortica())
+    colocar('mural_palavra', mural())
+    colocar('lousa', lousa())
+    colocar('lousa_lateral', lousa(True))
+    colocar('via_sacra', via_sacra())
+    colocar('crucifixo_parede', crucifixo_casa())
+    # --- igreja
+    colocar('altar', altar())
+    colocar('crucifixo_grande', crucifixo_grande())
+    colocar('sacrario', sacrario())
+    colocar('ambao', ambao())
+    colocar('castical', castical())
+    colocar('cadeira_presidencial', cadeira_presidencial())
+    colocar('cadeira_acolito', cadeira('frente'))
+    colocar('banco_igreja', banco_igreja())
+    colocar('pia_batismal', pia_batismal())
+    colocar('confessionario', confessionario())
+    colocar('imagem_nossa_senhora', imagem())
+    colocar('imagem_santo', imagem(santo=True))
+    colocar('vaso_flores_altar', vaso_flores())
+    # --- salas
+    colocar_lista('cadeira', [cadeira(l) for l in ('frente', 'costas', 'esquerda', 'direita')])
+    colocar('mesa', mesa3x3())
+    colocar('mesa_toalha', mesa_toalha())
+    colocar('estante_larga', estante(3, 2))
+    colocar('estante', estante(1, 2))
+    colocar('planta', planta(0))
+    colocar('planta_2', planta(1))
+    colocar('sofa', sofa())
+    colocar('cama', cama())
+    colocar('balcao_cozinha', balcao())
+    colocar('fogao', fogao())
+    colocar('oratorio', oratorio())
+    colocar('livro_intencoes', livro_intencoes())
+    colocar('palco_cortina', palco_cortina())
+    colocar('caixa_som', caixa_som())
+    colocar('bandeirinhas_parede', bandeirinhas_parede())
+    colocar('placa_construcao', placa_construcao())
+    # --- praça
+    colocar('arvore_verde', verde_da_rosa(arte((50, 0, 170, 110), 3, 3, fundo=True)))
+    colocar('arvore_florida', arte((50, 0, 170, 110), 3, 3, fundo=True))
+    colocar('arvore_pequena', verde_da_rosa(arte((50, 0, 170, 110), 2, 2, fundo=True)))
+    colocar_lista('moita', [moita(i) for i in range(3)])
+    colocar('poste', poste())
+    colocar('banco_praca', banco_praca())
+    colocar('cerca_madeira', cerca())
+    colocar('quadro_avisos_praca', arte((548, 340, 640, 420), 2, 2, fundo=True))
+    colocar('imagem_maria_praca', maria_praca())
+    colocar('gruta', arte((1370, 805, 1460, 960), 2, 3, fundo=True))
+    colocar('horta_canteiros', arte((1215, 5, 1310, 60), 3, 2))
+    colocar('placa_lote', placa_lote())
+    colocar('cadeado_lote', cadeado())
+    # --- festas
+    colocar('presepio_estabulo', presepio_estabulo())
+    colocar_lista('presepio_figuras', [figura(f) for f in ('maria', 'jose', 'menino', 'pastor', 'boi', 'burro')])
+    colocar_lista('reis_magos', [figura(f) for f in ('rei1', 'rei2', 'rei3')])
+    colocar('arvore_natal', arvore_natal())
+    colocar('luzes_natal', luzes_natal())
+    colocar('coroa_advento', coroa_advento())
+    colocar('cirio_pascal', cirio())
+    colocar('veu_roxo', veu_roxo())
+    colocar('flores_maria', flores_maria())
+    colocar('bandeirinhas', bandeirinhas())
+    colocar('barraca_festa', barraca(c('#e85d5d')))
+    colocar_lista('flor_jardim', [flor_jardim(i) for i in range(4)])
+    # --- prédios da praça (resolução natural da arte)
+    ig = arte((600, 30, 936, 286), 11, 9, fundo=True, cores=96, fiapos=3)
+    # máscara com o contorno da igreja (telhado, torre e paredes): some com os galhos das árvores de trás
+    m = Image.new('L', ig.im.size, 0)
+    ImageDraw.Draw(m).polygon([(0, 152), (176, 28), (243, 80), (243, 12), (310, 12), (310, 130), (352, 166), (352, 288), (0, 288)], fill=255)
+    ig.im.putalpha(Image.composite(ig.im.getchannel('A'), Image.new('L', ig.im.size, 0), m))
+    colocar('igreja_fachada', ig)
+    colocar('centro_pastoral_fachada', arte((470, 50, 760, 240), 9, 6, fonte=PAINEIS, fundo=True, cores=96, fiapos=3))
+    colocar('salao_fachada', arte((820, 25, 1190, 250), 12, 7, fonte=PAINEIS, fundo=True, cores=96, fiapos=3))
+    # --- bairro
+    for nome in ('casa_telhado_vermelho', 'casa_telhado_azul', 'casa_telhado_preto', 'casa_telhado_branco', 'padaria', 'catequese',
+                 'biblioteca', 'acolhida', 'saude', 'capela', 'torre_sino', 'santuario', 'coreto', 'fonte', 'poco', 'horta_comunitaria',
+                 'jardim_maria', 'campinho', 'lago_pesca', 'roda_gigante_base', 'roda_gigante_aro', 'obra_1', 'obra_2', 'obra_3'):
+        tt = predio(nome)
+        if tt:
+            colocar(nome, tt)
+
+    destino = os.path.join(RAIZ, 'public', 'img', 'tileset32')
+    os.makedirs(destino, exist_ok=True)
+    folha.im.save(os.path.join(destino, 'tileset.png'), optimize=True)
+    # o mapa das posições vai junto, para o jogo
+    with open(os.path.join(RAIZ, 'arte', 'tileset-32', 'tileset32.json')) as f:
+        atlas = json.load(f)
+    with open(os.path.join(destino, 'tileset.json'), 'w') as f:
+        json.dump(atlas, f, ensure_ascii=False)
+    # prévia ampliada
+    folha.im.resize((folha.w * 2, folha.h * 2), Image.NEAREST).save(os.path.join(RAIZ, 'arte', 'tileset-32', 'previa.png'))
+    print('tileset 32x32:', folha.w, 'x', folha.h)
+
+
+if __name__ == '__main__':
+    gerar()

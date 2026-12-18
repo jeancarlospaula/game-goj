@@ -10,6 +10,7 @@ import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
 import { renderInterior, VISUAL_NOVO } from './art.js';
 import { PREDIOS } from './exteriores.js';
 import { carregarTileset, tilesetPronto, desenharPeca } from './tileset.js';
+import { carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32 } from './render32.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
 import { sugerirInstalar } from './instalar.js';
@@ -45,7 +46,7 @@ function cenaDe(id) {
   pl.grid.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'k') velas.push([x, y]); }));
   const cena = {
     id, lotId, type: b.type, chave: pl.chave, w: pl.w, h: pl.h, tile: pl.tile, walk: pl.walk, seat: pl.seat, seatFacing: pl.seatFacing, area: () => id,
-    entrada: pl.entrada, canvas: renderInterior(pl), velas, nome: def.pessoal ? `Casa de ${b.ownerName}` : def.nome,
+    entrada: pl.entrada, canvas: VISUAL_NOVO && pronto32() ? renderInterior32(pl) : renderInterior(pl), velas, nome: def.pessoal ? `Casa de ${b.ownerName}` : def.nome,
   };
   cenasInteriores.set(id, cena);
   return cena;
@@ -83,6 +84,13 @@ carregarTileset().then(ok => {
   mapCanvas = renderMap();
   cenasInteriores.clear();
   if (C !== CIDADE) C = cenaDe(C.id);
+  // e o tileset 32x32 (o dobro de detalhe) por cima de tudo
+  carregarTileset32().then(ok32 => {
+    if (!ok32) return;
+    mapCanvas = renderMap32();
+    cenasInteriores.clear();
+    if (C !== CIDADE) C = cenaDe(C.id);
+  });
 });
 
 const candles = [];
@@ -1210,7 +1218,7 @@ function draw(now) {
     if (C === CIDADE) {
       const sala = local.ry < ZONA_PRACA_Y ? AREAS[areaAt(Math.round(local.rx), Math.round(local.ry)).id] : null;
       if (sala && PREDIOS.includes(areaAt(Math.round(local.rx), Math.round(local.ry)).id)) { x0 = (sala.x - 1) * TILE; y0 = (sala.y - 1) * TILE; x1 = (sala.x + sala.w + 1) * TILE; y1 = (sala.y + sala.h + 1) * TILE; }
-      else y0 = ZONA_PRACA_Y * TILE;
+      else y0 = (ZONA_PRACA_Y - 1) * TILE; // uma fileira de mata atrás dos prédios
     }
     camX = Math.max(x0, Math.min(x1 - viewW, tx));
     camY = Math.max(y0, Math.min(y1 - viewH, ty));
@@ -1224,7 +1232,7 @@ function draw(now) {
   ctx.setTransform(scale, 0, 0, scale, -camX * scale, -camY * scale);
   if (C !== CIDADE) desenharInterior(now);
   else {
-  ctx.drawImage(mapCanvas, 0, 0);
+  ctx.drawImage(mapCanvas, 0, 0, W * TILE, H * TILE); // o mapa pode estar em 16 ou 32 px por tile
 
   // Bairro: lotes, obras e construções (de cima para baixo)
   const completed = app.state?.completedCount ?? 0;
@@ -1297,8 +1305,8 @@ function draw(now) {
     .sort((a, b) => a.ry - b.ry);
   // prédios e enfeites da praça entram na mesma ordem de profundidade (quem passa atrás fica escondido)
   const fundo = C === CIDADE && tilesetPronto() ? [
-    ...FACHADAS.map(f => ({ ord: f.y1 + 0.6, f: () => desenharPeca(ctx, f.sprite, f.px, f.py) })),
-    ...ENFEITES.map(d => ({ ord: d.base + 0.6, f: () => desenharPeca(ctx, d.sprite, d.px, d.py) })),
+    ...FACHADAS.map(f => ({ ord: f.y1 + 0.6, f: () => (VISUAL_NOVO && pronto32() ? desenharNaPraca(ctx, f.s32, f.cx, f.by) : desenharPeca(ctx, f.sprite, f.px, f.py)) })),
+    ...ENFEITES.map(d => ({ ord: d.base + 0.6, f: () => (VISUAL_NOVO && pronto32() ? desenharNaPraca(ctx, d.s32, d.cx, d.by) : desenharPeca(ctx, d.sprite, d.px, d.py)) })),
   ] : [];
   const camada = [...ents.map(e => ({ ord: e.ry, e })), ...fundo].sort((a, b) => a.ord - b.ord);
   for (const it of camada) { if (it.e) { if (it.e.at?.tipo !== 'roda') drawEntity(it.e, now); } else it.f(); }
@@ -1316,7 +1324,7 @@ function draw(now) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `700 ${Math.round(13 * dpr)}px system-ui, sans-serif`;
   const placas = C !== CIDADE ? [] : meu ? [{ ...AREAS[meu], y: AREAS[meu].y + 0.2 }]
-    : FACHADAS.map(f => ({ name: f.nome, x: f.x0, w: f.x1 - f.x0 + 1, y: f.py / TILE + 0.2 })).concat([{ name: AREAS.bairro.name, x: AREAS.bairro.x, w: AREAS.bairro.w, y: AREAS.bairro.y + 1 }]);
+    : FACHADAS.map(f => ({ name: f.nome, x: f.x0, w: f.x1 - f.x0 + 1, y: (VISUAL_NOVO && pronto32() ? f.by - tamanho32(f.s32).h / 2 : f.py) / TILE + 0.2 })).concat([{ name: AREAS.bairro.name, x: AREAS.bairro.x, w: AREAS.bairro.w, y: AREAS.bairro.y + 1 }]);
   for (const a of placas) {
     const [sx, sy] = toScreen(a.x + a.w / 2, a.y - 0.45);
     const tw = ctx.measureText(a.name).width + 16 * dpr;
@@ -1406,7 +1414,7 @@ function desenharPredios(meu) {
   ctx.globalCompositeOperation = 'multiply';
   ctx.fillStyle = `rgba(255,214,160,${k})`; ctx.fillRect(x0, y0, w, hh);
   const g = ctx.createRadialGradient(x0 + w / 2, y0 + hh / 2, Math.min(w, hh) * 0.25, x0 + w / 2, y0 + hh / 2, Math.max(w, hh) * 0.72);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, `rgba(${255 - 120 * k},${255 - 150 * k},${255 - 170 * k},1)`);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, `rgba(${255 - 60 * k},${255 - 80 * k},${255 - 95 * k},1)`);
   ctx.fillStyle = g; ctx.fillRect(x0, y0, w, hh);
   ctx.globalCompositeOperation = 'lighter';
   for (const [lx, ly, r, f] of luzesDoPredio(meu || ultimoPredio)) {
@@ -1691,7 +1699,7 @@ function updateBubbles(ents, now) {
 
 // Interior da construção onde o jogador está
 function desenharInterior(now) {
-  ctx.drawImage(C.canvas, 0, 0);
+  ctx.drawImage(C.canvas, 0, 0, C.w * TILE, C.h * TILE);
   for (const [x, y] of C.velas) {
     const f = Math.sin(now / 90 + x * 3) * 0.5 + Math.sin(now / 53 + y) * 0.5;
     const ox = x * TILE + 7, oy = y * TILE - 1;

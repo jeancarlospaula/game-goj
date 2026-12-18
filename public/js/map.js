@@ -46,16 +46,16 @@ export const SPAWN = { x: 29, y: 30 };
 export const ZONA_PRACA_Y = 22;
 // Prédios vistos de fora (desenhados com o tileset): sprite, canto do desenho em pixels, área sólida em tiles e porta
 export const FACHADAS = [
-  { id: 'pastoral', nome: 'Centro de Pastoral', sprite: 'centro_pastoral', px: 56, py: 369, x0: 3, y0: 23, x1: 12, y1: 28, porta: [[7, 28], [8, 28]], entra: { x: 49, y: 19 } },
-  { id: 'igreja', nome: 'Igreja Matriz', sprite: 'igreja', px: 396, py: 352, x0: 24, y0: 22, x1: 35, y1: 29, porta: [[29, 29], [30, 29]], entra: { x: 29, y: 19 } },
-  { id: 'salao', nome: 'Salão Paroquial', sprite: 'salao_paroquial', px: 724, py: 352, x0: 45, y0: 22, x1: 56, y1: 28, porta: [[50, 28], [51, 28]], entra: { x: 8, y: 19 } },
+  { id: 'pastoral', nome: 'Centro de Pastoral', sprite: 'centro_pastoral', s32: 'centro_pastoral_fachada', cx: 128, by: 464, px: 56, py: 369, x0: 3, y0: 23, x1: 12, y1: 28, porta: [[7, 28], [8, 28]], entra: { x: 49, y: 19 } },
+  { id: 'igreja', nome: 'Igreja Matriz', sprite: 'igreja', s32: 'igreja_fachada', cx: 480, by: 480, px: 396, py: 352, x0: 24, y0: 22, x1: 35, y1: 29, porta: [[29, 29], [30, 29]], entra: { x: 29, y: 19 } },
+  { id: 'salao', nome: 'Salão Paroquial', sprite: 'salao_paroquial', s32: 'salao_fachada', cx: 816, by: 464, px: 724, py: 352, x0: 45, y0: 22, x1: 56, y1: 28, porta: [[50, 28], [51, 28]], entra: { x: 8, y: 19 } },
 ];
 // Enfeites grandes da praça (sprite do tileset, canto em pixels, linha de profundidade e parte sólida [x, y, w, h])
 export const ENFEITES = [
-  { sprite: 'maria_praca', px: 441, py: 532, base: 36, solido: [28, 34, 4, 3] },
-  { sprite: 'quadro_avisos', px: 360, py: 534, base: 35, solido: [23, 35, 2, 1] },
-  { sprite: 'gruta', px: 96, py: 528, base: 37, solido: [6, 35, 3, 3] },
-  { sprite: 'horta', px: 704, py: 540, base: 35, solido: [44, 34, 3, 1] },
+  { sprite: 'maria_praca', s32: 'imagem_maria_praca', cx: 480, by: 592, px: 441, py: 532, base: 36, solido: [28, 34, 4, 3] },
+  { sprite: 'quadro_avisos', s32: 'quadro_avisos_praca', cx: 384, by: 576, px: 360, py: 534, base: 35, solido: [23, 35, 2, 1] },
+  { sprite: 'gruta', s32: 'gruta', cx: 120, by: 608, px: 96, py: 528, base: 37, solido: [6, 35, 3, 3] },
+  { sprite: 'horta', s32: 'horta_canteiros', cx: 728, by: 576, px: 704, py: 540, base: 35, solido: [44, 34, 3, 1] },
 ];
 // Portas: pisar leva para o outro lado. De fora para dentro (porta da fachada) e de dentro para fora (porta da sala).
 export const PORTAS = (() => {
