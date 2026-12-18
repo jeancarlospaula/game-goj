@@ -1415,14 +1415,16 @@ let escuroFora = 0;
 function predioDe(x, y) { const id = areaAt(Math.round(x), Math.round(y)).id; return PREDIOS.includes(id) ? id : null; }
 function meuPredio() { return C === CIDADE && local && VISUAL_NOVO ? predioDe(local.rx, local.ry) : null; }
 function desenharPredios(meu) {
-  escuroFora += ((meu ? 1 : 0) - escuroFora) * 0.15;
+  // as salas ficam numa faixa separada do mapa (vizinhas umas das outras): ao entrar, o lado de fora some na hora
+  // e fica todo escuro, para não aparecer pedaço de outra sala que não tem nada a ver com a praça
+  escuroFora = meu ? 1 : escuroFora - escuroFora * 0.15;
   if (escuroFora < 0.01) { escuroFora = 0; return; }
   const a = AREAS[meu || ultimoPredio];
   if (meu) ultimoPredio = meu;
   if (!a) return;
   const x0 = a.x * TILE, y0 = a.y * TILE, w = a.w * TILE, hh = a.h * TILE;
   // lado de fora escuro
-  ctx.fillStyle = `rgba(16,10,6,${0.82 * escuroFora})`;
+  ctx.fillStyle = `rgba(16,10,6,${escuroFora})`;
   ctx.beginPath(); ctx.rect(camX - 50, camY - 50, viewW + 100, viewH + 100); ctx.rect(x0, y0, w, hh); ctx.fill('evenodd');
   // luz quente por dentro: tom âmbar em tudo, cantos mais escuros e poças de luz nas velas, janelas e altar
   const k = escuroFora;
@@ -1612,7 +1614,10 @@ function drawLighting(now, ents) {
   }
   const R = r => r * TILE * scale;
   const visible = (sx, sy, rr) => sx > -rr && sy > -rr && sx < w + rr && sy < hgt + rr;
+  // dentro de uma sala, só acendem as luzes dela (as salas vizinhas na faixa de cima não aparecem)
+  const sala = VISUAL_NOVO && meuAgora ? AREAS[meuAgora] : null;
   const hole = (wx, wy, r, strength = 1) => {
+    if (sala && (wx < sala.x || wx > sala.x + sala.w || wy < sala.y || wy > sala.y + sala.h)) return;
     const [sx, sy] = toScreen(wx, wy), rr = R(r);
     if (!visible(sx, sy, rr)) return;
     const g = L.createRadialGradient(sx, sy, 0, sx, sy, rr);
@@ -1622,8 +1627,8 @@ function drawLighting(now, ents) {
   const flick = (i) => 1 + Math.sin(now / 120 + i * 3) * 0.04;
   // visual Novo, de fora: as janelas e lampiões da fachada acendem
   if (VISUAL_NOVO) for (const id of ['igreja', 'salao', 'pastoral']) {
-    if (id === meuAgora) continue;
     const a = AREAS[id];
+    if (id === meuAgora || a.y < ZONA_PRACA_Y) continue;   // as salas ficam fora da praça: as fachadas não têm janelas aqui
     for (let x = a.x + 1.5; x < a.x + a.w - 1; x += 2.5) hole(x, a.y + a.h - 2.4, 1.6, 0.55);
     hole(a.x + a.w / 2, a.y + a.h - 0.6, 2.6, 0.75);
   }
@@ -1645,6 +1650,7 @@ function drawLighting(now, ents) {
   // brilho quente das luzes
   ctx.globalCompositeOperation = 'lighter';
   const glow = (wx, wy, r, rgb, a) => {
+    if (sala && (wx < sala.x || wx > sala.x + sala.w || wy < sala.y || wy > sala.y + sala.h)) return;
     const [sx, sy] = toScreen(wx, wy), rr = R(r);
     if (!visible(sx, sy, rr)) return;
     const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr);
@@ -1663,6 +1669,7 @@ function drawLighting(now, ents) {
     if (a < 0.05) continue;
     const wx = f.x + Math.sin(now / 2300 + f.p) * 1.2, wy = f.y + Math.cos(now / 1900 + f.p) * 0.8;
     glow(wx, wy, 0.35, '220,255,120', 0.8 * a);
+    if (sala) continue;
     const [sx, sy] = toScreen(wx, wy);
     ctx.fillStyle = `rgba(240,255,170,${a})`;
     ctx.fillRect(sx - scale / 2, sy - scale / 2, scale, scale);
