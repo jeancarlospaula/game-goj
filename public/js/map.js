@@ -54,7 +54,7 @@ export const FACHADAS = [
 export const ENFEITES = [
   { sprite: 'maria_praca', s32: 'imagem_maria_praca', cx: 480, by: 592, px: 441, py: 532, base: 36, solido: [28, 34, 4, 3] },
   { sprite: 'quadro_avisos', s32: 'quadro_avisos_praca', cx: 384, by: 576, px: 360, py: 534, base: 35, solido: [23, 35, 2, 1] },
-  { sprite: 'gruta', s32: 'gruta', cx: 120, by: 608, px: 96, py: 528, base: 37, solido: [6, 35, 3, 3] },
+  { sprite: 'gruta', s32: 'gruta', cx: 112, by: 608, px: 96, py: 528, base: 37, solido: [6, 35, 2, 3] }, // desenho de 2x3 tiles, alinhado
   { sprite: 'horta', s32: 'horta_canteiros', cx: 728, by: 576, px: 704, py: 540, base: 35, solido: [44, 34, 3, 2] }, // a horta ocupa duas fileiras: as duas são sólidas
 ];
 // Portas: pisar leva para o outro lado. De fora para dentro (porta da fachada) e de dentro para fora (porta da sala).
@@ -186,7 +186,7 @@ function build() {
   for (const f of FACHADAS) for (let x = f.x0; x <= f.x1; x++) if (tileAt0(x, 29) === ',' && x >= f.x0 && f.y1 >= 29) set(x, 29, 'u');
   for (const f of FACHADAS) for (const [x, y] of f.porta) { set(x, y, 'z'); for (let yy = y + 1; yy <= 30; yy++) set(x, yy, ','); }
   rect(22, 31, 16, 7, ',');                         // praça de pedra em volta da imagem de Nossa Senhora
-  rect(9, 36, 13, 1, ','); rect(38, 36, 12, 1, ',');  // trilhas para a gruta e para a horta
+  rect(8, 36, 14, 1, ','); rect(38, 36, 12, 1, ',');  // trilhas para a gruta (até encostar nela) e para a horta
   rect(12, 37, 2, 4, ',');                          // descida para a ponte da esquerda
   for (const [x, y] of [[3, 32], [8, 31], [15, 33], [4, 38], [17, 38], [19, 34], [42, 32], [48, 31], [54, 33], [52, 38], [56, 36], [40, 38],
     [2, 35], [57, 39], [10, 39], [24, 39], [35, 39], [45, 40]]) if (tileAt0(x, y) === '.') set(x, y, 't');
