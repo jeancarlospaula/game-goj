@@ -1,7 +1,7 @@
 // Visual Novo em 32x32: desenha a cidade, os interiores, as construções e os enfeites com o tileset 32x32
 // (public/img/tileset32/, gerado por scripts/tileset32.py). A lógica do jogo continua em tiles de 16; aqui cada
 // tile vira 32 pixels de desenho, e o canvas é desenhado na metade do tamanho (o dobro de detalhe na tela).
-import { TILE, W, H, tileAt, areaAt, seatFacing, RUAS, AVENIDA_X, ehMata, ZONA_PRACA_Y } from './map.js';
+import { TILE, W, H, tileAt, areaAt, seatFacing, RUAS, AVENIDA_X, ehMata, ZONA_PRACA_Y, OBJETOS_PRACA } from './map.js';
 
 export const R = 32;               // pixels de desenho por tile
 let img = null, atlas = null;
@@ -434,11 +434,32 @@ export function altos32() {
       lista.push({ ord: y + 0.5, nome: 'poste', x: x * TILE, y: y * TILE - TILE, w: TILE, h: 2 * TILE });
     }
   }
+  for (const o of OBJETOS_PRACA) lista.push({ ord: o.y + 0.5, nome: 'objetos', cel: o.v, x: o.x * TILE, y: o.y * TILE, w: TILE, h: TILE });
   return (cacheAltos = lista);
 }
 export function desenharAlto(ctx, a) {
   const p = atlas[a.nome];
+  if (a.cel != null) return ctx.drawImage(img, p.x + a.cel * R, p.y, R, R, Math.round(a.x), Math.round(a.y), a.w, a.h);
   ctx.drawImage(img, p.x, p.y, p.w, p.h, Math.round(a.x), Math.round(a.y), a.w, a.h);
+}
+
+// Objetos de quintal encostados nos cantos da frente de cada construção (na faixa ao lado, por onde não se passa)
+const OBJETOS_DO_TIPO = {
+  padaria: [2, 0], horta: [4, 3], catequese: [5, null], biblioteca: [null, 1], acolhida: [7, 6], saude: [null, 7],
+  capela: [7, 7], santuario: [7, 7], torre: [6, null],
+};
+export function objetosLote32(ctx, lot, type) {
+  if (!pronto32()) return;
+  let par = OBJETOS_DO_TIPO[type];
+  if (!par && type === 'casa') {
+    const v = hash(lot.x, lot.y, 141);
+    if (v > 0.6) return;
+    const obj = [6, 1, 7, 0][Math.floor(hash(lot.x, lot.y, 142) * 4)];
+    par = v < 0.3 ? [obj, null] : [null, obj];
+  }
+  if (!par) return;
+  const p = atlas.objetos, y = (lot.y + 2) * TILE;
+  par.forEach((v, i) => { if (v != null) ctx.drawImage(img, p.x + v * R, p.y, R, R, (i ? lot.x + lot.w : lot.x - 1) * TILE, y, TILE, TILE); });
 }
 
 // grama da cidade por cima da terra de um lote construído (4x3 tiles; x, y: canto do lote no mundo)

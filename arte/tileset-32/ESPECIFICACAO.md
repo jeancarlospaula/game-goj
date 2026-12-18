@@ -1,6 +1,6 @@
 # Tileset 32x32 do Servos: especificação
 
-Uma folha única de **512 px de largura** (16 tiles de 32x32) e **4160 px de altura**, fundo **transparente**, com cada peça no lugar marcado em `guia.png`. O jogo recorta a folha usando `tileset32.json` (mesmas posições do guia). Se uma peça não ficar pronta, o jogo usa o desenho atual no lugar dela.
+Uma folha única de **512 px de largura** (16 tiles de 32x32) e **4224 px de altura**, fundo **transparente**, com cada peça no lugar marcado em `guia.png`. O jogo recorta a folha usando `tileset32.json` (mesmas posições do guia). Se uma peça não ficar pronta, o jogo usa o desenho atual no lugar dela.
 
 ![Guia](guia.png)
 
@@ -126,69 +126,70 @@ O centro e as 3 variações precisam emendar entre si em qualquer combinação. 
 | `terra_caminho` | 4x1 | 12, 36 | Terra batida das trilhas do bairro, com pedrinhas (4 variações que emendam). |
 | `vitoria_regia` | 3x1 | 0, 40 | Vitórias-régias na água (2 folhas e 1 com flor). |
 | `pedras_margem` | 3x1 | 3, 40 | Pedras na beira da água, molhadas embaixo. |
-| `poste` | 1x2 | 6, 40 | Poste de ferro com lampião aceso. |
-| `banco_praca` | 2x1 | 7, 40 | Banco de praça de madeira e ferro (2 lugares). |
-| `cerca_madeira` | 4x1 | 9, 40 | Cerquinha de madeira: ponta esquerda, meio, ponta direita, poste sozinho. |
-| `quadro_avisos_praca` | 2x2 | 13, 40 | Quadro de avisos de madeira com cruz, na praça. |
-| `imagem_maria_praca` | 4x3 | 0, 42 | Imagem de Nossa Senhora branca num pedestal, com canteiro de flores em volta. |
-| `gruta` | 2x3 | 4, 42 | Gruta de pedra com a imagem de Nossa Senhora e uma cruz no alto. |
-| `horta_canteiros` | 3x2 | 6, 42 | Canteiros da horta com verduras. |
-| `placa_lote` | 1x1 | 9, 42 | Placa "+" de terreno livre no bairro. |
-| `cadeado_lote` | 1x1 | 10, 42 | Cadeado de terreno ainda travado. |
+| `objetos` | 8x1 | 6, 40 | Objetos de quintal: barril, caixote, sacos de farinha, bancada com mudas, carrinho de mão, placa de madeira, lenha, vasos com regador. |
+| `poste` | 1x2 | 14, 40 | Poste de ferro com lampião aceso. |
+| `banco_praca` | 2x1 | 0, 42 | Banco de praça de madeira e ferro (2 lugares). |
+| `cerca_madeira` | 4x1 | 2, 42 | Cerquinha de madeira: ponta esquerda, meio, ponta direita, poste sozinho. |
+| `quadro_avisos_praca` | 2x2 | 6, 42 | Quadro de avisos de madeira com cruz, na praça. |
+| `imagem_maria_praca` | 4x3 | 8, 42 | Imagem de Nossa Senhora branca num pedestal, com canteiro de flores em volta. |
+| `gruta` | 2x3 | 12, 42 | Gruta de pedra com a imagem de Nossa Senhora e uma cruz no alto. |
+| `horta_canteiros` | 3x2 | 0, 45 | Canteiros da horta com verduras. |
+| `placa_lote` | 1x1 | 3, 45 | Placa "+" de terreno livre no bairro. |
+| `cadeado_lote` | 1x1 | 4, 45 | Cadeado de terreno ainda travado. |
 
 ## Tempos litúrgicos e festas
 
 | Peça | Tamanho (tiles) | Posição no guia (col, linha) | O que é |
 |---|---|---|---|
-| `presepio_estabulo` | 3x2 | 0, 46 | Estábulo do presépio vazio (Advento). |
-| `presepio_figuras` | 6x1 | 3, 46 | Figuras do presépio: Maria, José, Menino na manjedoura, pastor, boi, burro. |
-| `reis_magos` | 3x1 | 9, 46 | Os três Reis Magos (6 de janeiro). |
-| `arvore_natal` | 2x3 | 12, 46 | Árvore de Natal com bolas, luzes e estrela. |
-| `luzes_natal` | 2x1 | 14, 46 | Fio de luzinhas de Natal (repete na horizontal). |
-| `coroa_advento` | 1x1 | 0, 49 | Coroa do Advento (4 velas; o jogo acende 1 a 4). |
-| `cirio_pascal` | 1x2 | 1, 49 | Círio Pascal. |
-| `veu_roxo` | 1x1 | 2, 49 | Véu roxo sobre a cruz (Quaresma). |
-| `flores_maria` | 1x1 | 3, 49 | Flores aos pés de Nossa Senhora (mês de Maria). |
-| `bandeirinhas` | 2x1 | 4, 49 | Bandeirinhas de festa junina na rua (repete na horizontal). |
-| `barraca_festa` | 3x3 | 6, 49 | Barraca de festa (pipoca / doces). |
-| `flor_jardim` | 4x1 | 9, 49 | Flores que nascem a cada fase concluída (4 cores). |
+| `presepio_estabulo` | 3x2 | 0, 48 | Estábulo do presépio vazio (Advento). |
+| `presepio_figuras` | 6x1 | 3, 48 | Figuras do presépio: Maria, José, Menino na manjedoura, pastor, boi, burro. |
+| `reis_magos` | 3x1 | 9, 48 | Os três Reis Magos (6 de janeiro). |
+| `arvore_natal` | 2x3 | 12, 48 | Árvore de Natal com bolas, luzes e estrela. |
+| `luzes_natal` | 2x1 | 14, 48 | Fio de luzinhas de Natal (repete na horizontal). |
+| `coroa_advento` | 1x1 | 0, 51 | Coroa do Advento (4 velas; o jogo acende 1 a 4). |
+| `cirio_pascal` | 1x2 | 1, 51 | Círio Pascal. |
+| `veu_roxo` | 1x1 | 2, 51 | Véu roxo sobre a cruz (Quaresma). |
+| `flores_maria` | 1x1 | 3, 51 | Flores aos pés de Nossa Senhora (mês de Maria). |
+| `bandeirinhas` | 2x1 | 4, 51 | Bandeirinhas de festa junina na rua (repete na horizontal). |
+| `barraca_festa` | 3x3 | 6, 51 | Barraca de festa (pipoca / doces). |
+| `flor_jardim` | 4x1 | 9, 51 | Flores que nascem a cada fase concluída (4 cores). |
 
 ## Prédios da praça (vistos de fora)
 
 | Peça | Tamanho (tiles) | Posição no guia (col, linha) | O que é |
 |---|---|---|---|
-| `igreja_fachada` | 11x9 | 0, 53 | Igreja Matriz vista de fora: telhado de telha, frontão, porta em arco no meio embaixo, torre do sino à direita. |
-| `centro_pastoral_fachada` | 9x6 | 0, 62 | Centro de Pastoral visto de fora: porta no meio embaixo, frontãozinho com cruz. |
-| `salao_fachada` | 12x7 | 0, 68 | Salão Paroquial visto de fora: janelões com luz quente, porta dupla no meio embaixo. |
+| `igreja_fachada` | 11x9 | 0, 55 | Igreja Matriz vista de fora: telhado de telha, frontão, porta em arco no meio embaixo, torre do sino à direita. |
+| `centro_pastoral_fachada` | 9x6 | 0, 64 | Centro de Pastoral visto de fora: porta no meio embaixo, frontãozinho com cruz. |
+| `salao_fachada` | 12x7 | 0, 70 | Salão Paroquial visto de fora: janelões com luz quente, porta dupla no meio embaixo. |
 
 ## Construções do bairro (lote de 4x3 tiles; o desenho tem 5,5 x 5 tiles, na escala da igreja, e ocupa a grama ao lado)
 
 | Peça | Tamanho (tiles) | Posição no guia (col, linha) | O que é |
 |---|---|---|---|
-| `casa_telhado_vermelho` | 6x5 | 0, 76 | Casa de morador (telhado vermelho). O telhado é recolorido pelo jogo para a cor escolhida. |
-| `casa_telhado_azul` | 6x5 | 6, 76 | Casa de morador (telhado azul). |
-| `casa_telhado_preto` | 6x5 | 0, 81 | Casa de morador (telhado preto). |
-| `casa_telhado_branco` | 6x5 | 6, 81 | Casa de morador (telhado branco). |
-| `padaria` | 6x5 | 0, 86 | Padaria (toldo listrado, placa de pão). |
-| `catequese` | 6x5 | 6, 86 | Sala de Catequese (placa com livro). |
-| `biblioteca` | 6x5 | 0, 91 | Biblioteca. |
-| `acolhida` | 6x5 | 6, 91 | Casa de Acolhida (placa com coração). |
-| `saude` | 6x5 | 0, 96 | Pastoral da Saúde (cruz verde). |
-| `capela` | 6x5 | 6, 96 | Capela de Adoração. |
-| `torre_sino` | 6x5 | 0, 101 | Torre do Sino. |
-| `santuario` | 6x5 | 6, 101 | Santuário (o maior e mais bonito). |
-| `coreto` | 6x5 | 0, 106 | Coreto. |
-| `fonte` | 6x5 | 6, 106 | Fonte de água. |
-| `poco` | 6x5 | 0, 111 | Poço com telhadinho. |
-| `horta_comunitaria` | 6x5 | 6, 111 | Horta Comunitária com espantalho. |
-| `jardim_maria` | 6x5 | 0, 116 | Jardim de Maria (canteiros e imagenzinha). |
-| `campinho` | 6x5 | 6, 116 | Campinho de futebol. |
-| `lago_pesca` | 6x5 | 0, 121 | Lago da Pesca com píer. |
-| `roda_gigante_base` | 4x5 | 6, 121 | Base e estrutura da roda-gigante (o aro gira; desenhar o aro numa peça separada). |
-| `roda_gigante_aro` | 4x4 | 10, 121 | Aro da roda-gigante (o jogo gira) e 1 cabine na célula de baixo à esquerda. |
-| `obra_1` | 4x3 | 0, 126 | Obra começando (fundação, andaime, tijolos). |
-| `obra_2` | 4x3 | 4, 126 | Obra no meio (paredes subindo). |
-| `obra_3` | 4x3 | 8, 126 | Obra quase pronta. |
+| `casa_telhado_vermelho` | 6x5 | 0, 78 | Casa de morador (telhado vermelho). O telhado é recolorido pelo jogo para a cor escolhida. |
+| `casa_telhado_azul` | 6x5 | 6, 78 | Casa de morador (telhado azul). |
+| `casa_telhado_preto` | 6x5 | 0, 83 | Casa de morador (telhado preto). |
+| `casa_telhado_branco` | 6x5 | 6, 83 | Casa de morador (telhado branco). |
+| `padaria` | 6x5 | 0, 88 | Padaria (toldo listrado, placa de pão). |
+| `catequese` | 6x5 | 6, 88 | Sala de Catequese (placa com livro). |
+| `biblioteca` | 6x5 | 0, 93 | Biblioteca. |
+| `acolhida` | 6x5 | 6, 93 | Casa de Acolhida (placa com coração). |
+| `saude` | 6x5 | 0, 98 | Pastoral da Saúde (cruz verde). |
+| `capela` | 6x5 | 6, 98 | Capela de Adoração. |
+| `torre_sino` | 6x5 | 0, 103 | Torre do Sino. |
+| `santuario` | 6x5 | 6, 103 | Santuário (o maior e mais bonito). |
+| `coreto` | 6x5 | 0, 108 | Coreto. |
+| `fonte` | 6x5 | 6, 108 | Fonte de água. |
+| `poco` | 6x5 | 0, 113 | Poço com telhadinho. |
+| `horta_comunitaria` | 6x5 | 6, 113 | Horta Comunitária com espantalho. |
+| `jardim_maria` | 6x5 | 0, 118 | Jardim de Maria (canteiros e imagenzinha). |
+| `campinho` | 6x5 | 6, 118 | Campinho de futebol. |
+| `lago_pesca` | 6x5 | 0, 123 | Lago da Pesca com píer. |
+| `roda_gigante_base` | 4x5 | 6, 123 | Base e estrutura da roda-gigante (o aro gira; desenhar o aro numa peça separada). |
+| `roda_gigante_aro` | 4x4 | 10, 123 | Aro da roda-gigante (o jogo gira) e 1 cabine na célula de baixo à esquerda. |
+| `obra_1` | 4x3 | 0, 128 | Obra começando (fundação, andaime, tijolos). |
+| `obra_2` | 4x3 | 4, 128 | Obra no meio (paredes subindo). |
+| `obra_3` | 4x3 | 8, 128 | Obra quase pronta. |
 
 ## Como pedir a folha
 

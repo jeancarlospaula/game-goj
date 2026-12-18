@@ -112,6 +112,7 @@ PECAS = [
     ('praca', 'terra_caminho', 4, 1, 'Terra batida das trilhas do bairro, com pedrinhas (4 variações que emendam).', 'variacoes'),
     ('praca', 'vitoria_regia', 3, 1, 'Vitórias-régias na água (2 folhas e 1 com flor).', 'variacoes'),
     ('praca', 'pedras_margem', 3, 1, 'Pedras na beira da água, molhadas embaixo.', 'variacoes'),
+    ('praca', 'objetos', 8, 1, 'Objetos de quintal: barril, caixote, sacos de farinha, bancada com mudas, carrinho de mão, placa de madeira, lenha, vasos com regador.', 'variacoes'),
     ('praca', 'poste', 1, 2, 'Poste de ferro com lampião aceso.', 'peca'),
     ('praca', 'banco_praca', 2, 1, 'Banco de praça de madeira e ferro (2 lugares).', 'peca'),
     ('praca', 'cerca_madeira', 4, 1, 'Cerquinha de madeira: ponta esquerda, meio, ponta direita, poste sozinho.', 'pecas'),

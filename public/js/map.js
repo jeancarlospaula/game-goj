@@ -96,6 +96,9 @@ export const PORTAS = (() => {
   return m;
 })();
 export const portaEm = (x, y) => PORTAS[x + ',' + y] || null;
+// Objetos soltos na praça (sólidos): placa na saída da ponte, barril e caixote ao lado do salão, lenha no centro de pastoral.
+// v = variação da peça 'objetos' (0 barril, 1 caixote, 2 sacos, 3 mudas, 4 carrinho, 5 placa, 6 lenha, 7 vasos)
+export const OBJETOS_PRACA = [{ x: 26, y: 39, v: 5 }, { x: 43, y: 28, v: 0 }, { x: 44, y: 28, v: 1 }, { x: 13, y: 28, v: 6 }, { x: 14, y: 28, v: 7 }];
 // Mata fechada (desenhada como uma copa só, sem árvores soltas): as árvores da borda do mapa e da fileira atrás dos prédios
 export const ehMata = (x, y) => y < ZONA_PRACA_Y || x < 0 || x >= W || y >= H || MATA.has(x + ',' + y);
 
@@ -225,6 +228,7 @@ function build() {
   // laguinho do lado direito da praça, de margem irregular
   for (const [y, x0, x1] of [[32, 50, 53], [33, 49, 54], [34, 49, 54], [35, 50, 53]]) for (let x = x0; x <= x1; x++) set(x, y, 'y');
   set(35, 35, 'Z');                                 // manjedoura: o presépio é desenhado conforme o tempo litúrgico
+  for (const o of OBJETOS_PRACA) if (tileAt0(o.x, o.y) === '.') set(o.x, o.y, 'u');
   // por último: a área de cada enfeite grande fica sólida (nada colocado antes pode deixá-la livre)
   for (const d of ENFEITES) if (d.solido) rect(d.solido[0], d.solido[1], d.solido[2], d.solido[3], 'u');
 

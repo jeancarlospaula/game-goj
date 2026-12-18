@@ -2567,6 +2567,99 @@ def pedras_margem(var):
     return t
 
 
+
+MADEIRA = [c('#4a2c18'), c('#6e4626'), c('#8a5a32'), c('#a8743f'), c('#c48e52')]
+
+
+def tabuas(t, x0, y0, w, h, vertical=True, pal=MADEIRA):
+    """Tábuas com veio, luz em cima/esquerda e frestas escuras."""
+    for y in range(y0, y0 + h):
+        for x in range(x0, x0 + w):
+            k = (x - x0) if vertical else (y - y0)
+            fresta = k % 5 == 4
+            v = 0.62 - (x - x0) / (w * 3) - (y - y0) / (h * 3) + (hashf(x if vertical else x // 3, y // 3 if vertical else y, 130) - 0.5) * 0.25
+            t.p(x, y, pal[0] if fresta else escolhe(pal[1:], max(0, min(0.999, v))))
+
+
+def objeto(var):
+    t = Tela(32, 32)
+    if var == 0:                                                   # barril
+        t.sombra_chao(16, 29, 10, 2, 80)
+        for y in range(9, 29):
+            bojo = 9 + math.sin((y - 9) / 20 * math.pi) * 2
+            for x in range(int(16 - bojo), int(16 + bojo)):
+                k = (x - 16 + bojo) / (2 * bojo)
+                cor_ = escolhe(MADEIRA[1:], 0.9 - k * 0.8 + (0.1 if (x % 4 == 0) else 0))
+                if y in (12, 13, 24, 25):
+                    cor_ = c('#5a5a62') if k > 0.2 else c('#8a8a94')       # aros de ferro
+                t.p(x, y, cor_)
+        t.elipse(16, 9, 9, 3, c('#8a5a32')); t.elipse(16, 9, 7, 2, c('#5a3a20'))
+    elif var == 1:                                                 # caixote
+        t.sombra_chao(16, 29, 12, 2, 80)
+        tabuas(t, 5, 12, 22, 17, vertical=False)
+        t.r(5, 12, 22, 2, MADEIRA[4]); t.r(5, 12, 2, 17, MADEIRA[3]); t.r(25, 12, 2, 17, MADEIRA[1])
+        for i in range(16):                                         # travessa em X
+            t.r(7 + i, 14 + i * 13 // 16, 2, 2, MADEIRA[2])
+        for (x, y, cor_) in ((9, 9, c('#d8402e')), (14, 8, c('#f7d23a')), (19, 9, c('#5aa83a')), (12, 10, c('#e88a2a'))):   # frutas por cima
+            t.r(x, y, 4, 4, cor_); t.p(x + 1, y + 1, tom(cor_, 50))
+    elif var == 2:                                                 # sacos de farinha
+        t.sombra_chao(16, 29, 13, 2, 80)
+        for (cx, cy, rx, ry) in ((10, 22, 7, 7), (22, 22, 7, 7), (16, 14, 6, 6)):
+            for y in range(int(cy - ry), int(cy + ry)):
+                for x in range(int(cx - rx), int(cx + rx)):
+                    d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+                    if d <= 1:
+                        t.p(x, y, escolhe([c('#b8a888'), c('#d4c6a4'), c('#e8dcc0'), c('#f4ecd8')], max(0, min(0.999, 0.75 - (x - cx) / (rx * 2.2) - (y - cy) / (ry * 2.5)))))
+            t.r(cx - 2, cy - ry, 4, 2, c('#8a7a5a'))                                         # amarração
+            t.r(cx - 2, cy - 1, 4, 2, c('#c8962e'))                                          # carimbo de trigo
+    elif var == 3:                                                 # bancada com mudas
+        t.sombra_chao(16, 29, 14, 2, 80)
+        tabuas(t, 3, 17, 26, 4, vertical=True)
+        t.r(4, 21, 3, 8, MADEIRA[1]); t.r(25, 21, 3, 8, MADEIRA[1])
+        for i, x in enumerate((5, 12, 19)):
+            t.r(x, 12, 7, 5, c('#b8603c')); t.r(x, 12, 7, 1, c('#d87a50')); t.r(x + 1, 11, 5, 1, c('#5a3a20'))   # vasinho de barro
+            for k in range(5):
+                t.p(x + 3 + (k % 3) - 1, 10 - k, VERDES[3 + k % 3]); t.p(x + 2 + k % 2, 9 - k // 2, VERDES[5])
+    elif var == 4:                                                 # carrinho de mão
+        t.sombra_chao(16, 29, 13, 2, 80)
+        for y in range(13, 22):
+            larg = 11 - (y - 13) * 0.6
+            for x in range(int(14 - larg), int(14 + larg)):
+                t.p(x, y, c('#4f7aa8') if y > 14 else c('#7aa0c8'))
+        t.r(4, 13, 20, 2, c('#3a5a80'))
+        for y in range(10, 13):
+            t.r(5, y, 18, 1, c('#6a4a2a')); t.p(6 + (y * 5) % 15, y, c('#8a6440'))        # terra dentro
+        t.r(22, 16, 8, 2, MADEIRA[2]); t.r(26, 18, 2, 10, MADEIRA[1])                      # cabo e pé
+        t.elipse(9, 25, 4, 4, c('#2a2a30')); t.elipse(9, 25, 2, 2, c('#8a8a94'))           # roda
+    elif var == 5:                                                 # placa de madeira
+        t.sombra_chao(16, 29, 6, 2, 80)
+        t.r(14, 14, 4, 15, MADEIRA[1]); t.r(14, 14, 1, 15, MADEIRA[3])
+        tabuas(t, 4, 5, 24, 10, vertical=False)
+        t.r(4, 5, 24, 1, MADEIRA[4])
+        for x in (8, 12, 16, 20):
+            t.r(x, 9, 3, 1, c('#3a2414'))                                                    # letrinhas entalhadas
+        t.r(22, 8, 2, 4, c('#3a2414')); t.r(21, 9, 4, 1, c('#3a2414'))                       # cruz
+    elif var == 6:                                                 # pilha de lenha
+        t.sombra_chao(16, 29, 14, 2, 80)
+        for fila, (y, n, ox) in enumerate(((23, 4, 3), (17, 3, 6), (11, 2, 9))):
+            for i in range(n):
+                cx = ox + i * 7 + 3
+                t.elipse(cx, y + 2, 3.5, 3.5, c('#8a5a32'), c('#4a2c18'))
+                t.elipse(cx, y + 2, 2, 2, c('#d8b07a')); t.p(cx, y + 2, c('#a8743f'))
+    elif var == 7:                                                 # vasos com regador
+        t.sombra_chao(16, 29, 13, 2, 80)
+        for (x, w, h) in ((3, 9, 9), (13, 7, 7)):
+            y0 = 29 - h
+            t.r(x, y0, w, h, c('#b8603c')); t.r(x, y0, w, 2, c('#d87a50')); t.r(x + w - 2, y0 + 2, 2, h - 2, c('#8a4428'))
+            for k in range(7):
+                t.p(x + 1 + (k * 3) % (w - 1), y0 - 1 - (k % 3), VERDES[2 + k % 4])
+            t.r(x + 2, y0 - 4, 2, 2, c('#e8476a') if x == 3 else c('#f7d23a'))
+        t.r(21, 19, 8, 9, c('#5a9aa8')); t.r(21, 19, 8, 2, c('#8ac4d0')); t.r(19, 15, 2, 6, c('#4a8494'))   # regador
+        t.r(16, 13, 5, 2, c('#4a8494')); t.r(24, 16, 3, 3, c('#4a8494'))
+    t.im = contorno_fino(t.im, OUT); t.px = t.im.load()
+    return t
+
+
 def gruta_desenhada():
     t = Tela(64, 96)
     t.sombra_chao(32, 92, 28, 3)
@@ -2786,11 +2879,34 @@ def pintar_pecas(folha, pos):
     folha.px = folha.im.load()
 
 
+def vivo(r, g, b):
+    """Cores mais vivas: verdes puxando para o verde-limão, terra e madeira mais quentes, azuis mais limpos,
+    e um pouco mais de contraste. Aplicado na paleta final (vale para a folha inteira de uma vez)."""
+    h, l, s_ = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+    if 0.16 < h < 0.46 and s_ > 0.12:            # verdes
+        h -= (h - 0.2) * 0.14
+        s_ = min(1, s_ * 1.24)
+        l = min(1, l * 1.05)
+    elif 0.03 < h <= 0.16 and s_ > 0.15:         # amarelos, laranjas, terra, madeira, telhas
+        s_ = min(1, s_ * 1.14)
+        l = min(1, l * 1.02)
+    elif 0.5 < h < 0.7 and s_ > 0.2:             # azuis (água, vitrais)
+        s_ = min(1, s_ * 1.12)
+    l = max(0, min(1, 0.5 + (l - 0.5) * 1.07))
+    r2, g2, b2 = colorsys.hls_to_rgb(h, l, s_)
+    return [int(r2 * 255), int(g2 * 255), int(b2 * 255)]
+
+
 def unificar(folha, pos):
     pintar_pecas(folha, pos)
     texturizar(folha, pos)
     pal = paleta_da_arte()
-    rgb = folha.im.convert('RGB').quantize(palette=pal, dither=Image.Dither.NONE).convert('RGB')
+    q = folha.im.convert('RGB').quantize(palette=pal, dither=Image.Dither.NONE)
+    cores = q.getpalette()
+    for i in range(0, len(cores) - 2, 3):
+        cores[i:i + 3] = vivo(*cores[i:i + 3])
+    q.putpalette(cores)
+    rgb = q.convert('RGB')
     alfa = folha.im.getchannel('A')
     folha.im = Image.merge('RGBA', (*rgb.split(), alfa))
     folha.px = folha.im.load()
@@ -2894,6 +3010,7 @@ def gerar():
     colocar_lista('terra_caminho', [terra_caminho(i) for i in range(4)])
     colocar_lista('vitoria_regia', [vitoria_regia(i) for i in range(3)])
     colocar_lista('pedras_margem', [pedras_margem(i) for i in range(3)])
+    colocar_lista('objetos', [objeto(i) for i in range(8)])
     colocar('copa_mata', autotile(mat_copa, mat_grama_tufos, margem=9, jitter=7, contorno=c('#08180c'), detalhe=detalhe_copa))
     colocar('poste', poste())
     colocar('banco_praca', banco_praca())
