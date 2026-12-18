@@ -1,0 +1,345 @@
+{
+ "igreja": {
+  "x": 0,
+  "y": 0,
+  "w": 168,
+  "h": 128,
+  "grupo": "predios"
+ },
+ "centro_pastoral": {
+  "x": 176,
+  "y": 0,
+  "w": 145,
+  "h": 95,
+  "grupo": "predios"
+ },
+ "salao_paroquial": {
+  "x": 0,
+  "y": 128,
+  "w": 185,
+  "h": 112,
+  "grupo": "predios"
+ },
+ "casa_azul": {
+  "x": 192,
+  "y": 128,
+  "w": 70,
+  "h": 67,
+  "grupo": "predios"
+ },
+ "casa_preta": {
+  "x": 272,
+  "y": 128,
+  "w": 70,
+  "h": 67,
+  "grupo": "predios"
+ },
+ "casa_branca": {
+  "x": 352,
+  "y": 128,
+  "w": 70,
+  "h": 67,
+  "grupo": "predios"
+ },
+ "arvore_rosa": {
+  "x": 0,
+  "y": 240,
+  "w": 60,
+  "h": 55,
+  "grupo": "natureza"
+ },
+ "arvore_rosa_grande": {
+  "x": 64,
+  "y": 240,
+  "w": 60,
+  "h": 72,
+  "grupo": "natureza"
+ },
+ "arvore_verde": {
+  "x": 128,
+  "y": 240,
+  "w": 58,
+  "h": 58,
+  "grupo": "natureza"
+ },
+ "poste": {
+  "x": 0,
+  "y": 320,
+  "w": 15,
+  "h": 38,
+  "grupo": "praca"
+ },
+ "banco": {
+  "x": 16,
+  "y": 320,
+  "w": 32,
+  "h": 30,
+  "grupo": "praca"
+ },
+ "maria_praca": {
+  "x": 48,
+  "y": 320,
+  "w": 78,
+  "h": 60,
+  "grupo": "praca"
+ },
+ "quadro_avisos": {
+  "x": 128,
+  "y": 320,
+  "w": 46,
+  "h": 40,
+  "grupo": "praca"
+ },
+ "gruta": {
+  "x": 176,
+  "y": 320,
+  "w": 45,
+  "h": 78,
+  "grupo": "praca"
+ },
+ "cerca": {
+  "x": 224,
+  "y": 320,
+  "w": 70,
+  "h": 20,
+  "grupo": "praca"
+ },
+ "ponte": {
+  "x": 304,
+  "y": 320,
+  "w": 25,
+  "h": 52,
+  "grupo": "praca"
+ },
+ "ponte_arco": {
+  "x": 336,
+  "y": 320,
+  "w": 72,
+  "h": 42,
+  "grupo": "praca"
+ },
+ "horta": {
+  "x": 416,
+  "y": 320,
+  "w": 48,
+  "h": 28,
+  "grupo": "praca"
+ },
+ "grama": {
+  "x": 0,
+  "y": 400,
+  "w": 32,
+  "h": 32,
+  "grupo": "chao"
+ },
+ "grama_flores": {
+  "x": 32,
+  "y": 400,
+  "w": 32,
+  "h": 32,
+  "grupo": "chao"
+ },
+ "pedras": {
+  "x": 64,
+  "y": 400,
+  "w": 32,
+  "h": 32,
+  "grupo": "chao"
+ },
+ "agua": {
+  "x": 96,
+  "y": 400,
+  "w": 32,
+  "h": 32,
+  "grupo": "chao"
+ },
+ "piso_madeira": {
+  "x": 128,
+  "y": 400,
+  "w": 32,
+  "h": 32,
+  "grupo": "chao"
+ },
+ "piso_pedra_igreja": {
+  "x": 160,
+  "y": 400,
+  "w": 16,
+  "h": 16,
+  "grupo": "chao"
+ },
+ "tapete_vermelho": {
+  "x": 176,
+  "y": 400,
+  "w": 16,
+  "h": 16,
+  "grupo": "chao"
+ },
+ "vitral": {
+  "x": 0,
+  "y": 432,
+  "w": 20,
+  "h": 36,
+  "grupo": "igreja"
+ },
+ "crucifixo": {
+  "x": 32,
+  "y": 432,
+  "w": 22,
+  "h": 32,
+  "grupo": "igreja"
+ },
+ "altar": {
+  "x": 64,
+  "y": 432,
+  "w": 62,
+  "h": 41,
+  "grupo": "igreja"
+ },
+ "imagem_maria": {
+  "x": 128,
+  "y": 432,
+  "w": 20,
+  "h": 35,
+  "grupo": "igreja"
+ },
+ "imagem_santo": {
+  "x": 160,
+  "y": 432,
+  "w": 20,
+  "h": 35,
+  "grupo": "igreja"
+ },
+ "vaso_flores": {
+  "x": 192,
+  "y": 432,
+  "w": 22,
+  "h": 28,
+  "grupo": "igreja"
+ },
+ "banco_igreja": {
+  "x": 224,
+  "y": 432,
+  "w": 68,
+  "h": 15,
+  "grupo": "igreja"
+ },
+ "estante": {
+  "x": 0,
+  "y": 480,
+  "w": 56,
+  "h": 34,
+  "grupo": "pastoral"
+ },
+ "mesa_reuniao": {
+  "x": 64,
+  "y": 480,
+  "w": 80,
+  "h": 52,
+  "grupo": "pastoral"
+ },
+ "planta": {
+  "x": 144,
+  "y": 480,
+  "w": 21,
+  "h": 26,
+  "grupo": "pastoral"
+ },
+ "mesa_salao": {
+  "x": 0,
+  "y": 544,
+  "w": 52,
+  "h": 31,
+  "grupo": "salao"
+ },
+ "mesinha_salao": {
+  "x": 64,
+  "y": 544,
+  "w": 37,
+  "h": 32,
+  "grupo": "salao"
+ },
+ "cortina_palco": {
+  "x": 112,
+  "y": 544,
+  "w": 50,
+  "h": 31,
+  "grupo": "salao"
+ },
+ "caixa_som": {
+  "x": 176,
+  "y": 544,
+  "w": 15,
+  "h": 27,
+  "grupo": "salao"
+ },
+ "bandeirinhas": {
+  "x": 192,
+  "y": 544,
+  "w": 60,
+  "h": 24,
+  "grupo": "salao"
+ },
+ "cama": {
+  "x": 0,
+  "y": 576,
+  "w": 40,
+  "h": 41,
+  "grupo": "casa"
+ },
+ "lareira": {
+  "x": 48,
+  "y": 576,
+  "w": 29,
+  "h": 43,
+  "grupo": "casa"
+ },
+ "fogao": {
+  "x": 80,
+  "y": 576,
+  "w": 23,
+  "h": 40,
+  "grupo": "casa"
+ },
+ "estante_casa": {
+  "x": 112,
+  "y": 576,
+  "w": 26,
+  "h": 40,
+  "grupo": "casa"
+ },
+ "escrivaninha": {
+  "x": 144,
+  "y": 576,
+  "w": 49,
+  "h": 32,
+  "grupo": "casa"
+ },
+ "mesa_casa": {
+  "x": 208,
+  "y": 576,
+  "w": 56,
+  "h": 42,
+  "grupo": "casa"
+ },
+ "tapete_casa": {
+  "x": 272,
+  "y": 576,
+  "w": 56,
+  "h": 31,
+  "grupo": "casa"
+ },
+ "cruz_parede": {
+  "x": 336,
+  "y": 576,
+  "w": 19,
+  "h": 24,
+  "grupo": "casa"
+ },
+ "porta_casa": {
+  "x": 368,
+  "y": 576,
+  "w": 22,
+  "h": 40,
+  "grupo": "casa"
+ }
+}
