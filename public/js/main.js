@@ -3,7 +3,7 @@ import { TILE, W, H, MAP, AREAS, INTERACT, GARDEN_SLOTS, LOTS, tileAt, isWalkabl
 import { renderMap, charSheet, npcSheet, drawGardenFlower, drawLot, SHIRTS, cabineRoda } from './art.js';
 import { missaNoMomento, roteiro, atoresNoMomento, faseAtual, momentosDaMissa } from './missa.js';
 import { tempoLiturgico } from './calendario.js';
-import { lotLiberado, portaEm, ZONA_PRACA_Y, FACHADAS, ENFEITES } from './map.js';
+import { lotLiberado, portaEm, ZONA_PRACA_Y, FACHADAS, ENFEITES, caminhavelCidade } from './map.js';
 import { drawPresepio, drawCoroaAdvento, drawCirio, drawVeuRoxo, drawFloresMaria, drawBandeirinhas, drawBarraca, drawLuzesNatal, drawArvoreNatal } from './art.js';
 import { BUILDINGS, DECORACOES, ACESSORIOS, RODA_VOLTA_MS, RODA_CABINES, cabineDeBaixo, PEIXES } from './city.js';
 import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
@@ -30,7 +30,7 @@ const sameArea = (ax, ay, bx, by) => C.area(ax, ay) === C.area(bx, by);
 const canStep = (x, y, dx, dy) => C.walk(x + dx, y + dy) && (!dx || !dy || (C.walk(x + dx, y) && C.walk(x, y + dy)));
 
 // ------------------------------------------------------------------ cenas: a cidade e os interiores das construções
-const CIDADE = { id: 'cidade', w: W, h: H, tile: tileAt, walk: isWalkable, seat: isSeat, seatFacing, area: (x, y) => areaAt(x, y).id };
+const CIDADE = { id: 'cidade', w: W, h: H, tile: tileAt, walk: (x, y) => caminhavelCidade(x, y, predios()), seat: isSeat, seatFacing, area: (x, y) => areaAt(x, y).id };
 let C = CIDADE;                       // cena onde o jogador local está
 const cenasInteriores = new Map();
 function cenaDe(id) {
@@ -1191,6 +1191,7 @@ function wrapText(text, maxW) {
   return lines.slice(0, 4);
 }
 
+let lotesComProfundidade = []; // construções prontas do bairro, desenhadas junto com os personagens
 function toScreen(wx, wy) { return [(wx * TILE - camX) * scale, (wy * TILE - camY) * scale]; }
 
 function draw(now) {
@@ -1230,10 +1231,13 @@ function draw(now) {
 
   // Bairro: lotes, obras e construções (de cima para baixo)
   const completed = app.state?.completedCount ?? 0;
+  lotesComProfundidade = [];
   for (const lot of LOTS) {
     if ((lot.y + 4) * TILE < camY || (lot.y - 2) * TILE > camY + viewH) continue;
     const b = predios()[lot.id];
-    drawLot(ctx, lot, b, !b && !lotLiberado(lot, completed, predios()).ok, b ? SHIRTS[b.shirt] : null, now, Date.now() + clockOffset);
+    const desenhar = () => drawLot(ctx, lot, b, !b && !lotLiberado(lot, completed, predios()).ok, b ? SHIRTS[b.shirt] : null, now, Date.now() + clockOffset);
+    if (VISUAL_NOVO && pronto32() && b?.done && b.type !== 'roda' && b.type !== 'lago') lotesComProfundidade.push({ ord: lot.y + lot.h - 1 + 0.6, f: desenhar });
+    else desenhar();
   }
 
   // Jardim que floresce com as fases
@@ -1303,6 +1307,7 @@ function draw(now) {
   const fundo = C === CIDADE && pronto32() ? [
     ...FACHADAS.map(f => ({ ord: f.y1 + 0.6, f: () => desenharNaPraca(ctx, f.s32, f.cx, f.by) })),
     ...ENFEITES.map(d => ({ ord: d.base + 0.6, f: () => desenharNaPraca(ctx, d.s32, d.cx, d.by) })),
+    ...lotesComProfundidade,
     // árvores e postes (só os que estão perto da tela)
     ...(VISUAL_NOVO && pronto32() ? altos32().filter(a => a.x + a.w > camX - 8 && a.x < camX + viewW + 8 && a.y + a.h > camY - 8 && a.y < camY + viewH + 8)
       .map(a => ({ ord: a.ord, f: () => desenharAlto(ctx, a) })) : []),

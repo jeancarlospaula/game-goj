@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import webpush from 'web-push';
-import { SPAWN, isWalkable, isSeat, seatFacing, lotById, lotLiberado, areaAt, tileAt, portaEm } from './public/js/map.js';
+import { SPAWN, isWalkable, isSeat, seatFacing, lotById, lotLiberado, areaAt, tileAt, portaEm, caminhavelCidade } from './public/js/map.js';
 import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './public/js/interiores.js';
 import {
   BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MIN, DESCANSOS_POR_MES, pessoasParaFase, porcentagemDaFase, DIAS_SUMIDO,
@@ -218,7 +218,7 @@ function plantaDaCena(cena) {
   const b = db.buildings[lotId];
   return b?.done ? planta(b.type, b.moveis) : null;
 }
-const caminhavelEm = (cena, x, y) => (cena === 'cidade' ? isWalkable(x, y) : !!plantaDaCena(cena)?.walk(x, y));
+const caminhavelEm = (cena, x, y) => (cena === 'cidade' ? caminhavelCidade(x, y, db.buildings) : !!plantaDaCena(cena)?.walk(x, y));
 const assentoEm = (cena, x, y) => (cena === 'cidade' ? isSeat(x, y) : !!plantaDaCena(cena)?.seat(x, y));
 const direcaoAssentoEm = (cena, x, y) => (cena === 'cidade' ? seatFacing(x, y) : plantaDaCena(cena)?.seatFacing(x, y) ?? 0);
 // ---------------------------------------------------------------- voz: quem senta no mesmo banco, sofá ou mesa conversa pelo microfone

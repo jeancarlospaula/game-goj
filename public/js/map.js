@@ -255,6 +255,32 @@ export function isWalkable(x, y) {
   return Number.isInteger(x) && Number.isInteger(y) && !SOLID.has(tileAt(x, y));
 }
 
+// Onde dá para andar na cidade, contando as construções do bairro (predios: lote -> construção).
+// Construções abertas: só o miolo é sólido (o resto do lote é grama). Casas e construções fechadas: o lote inteiro
+// e a faixa de grama ao lado que o desenho ocupa (o desenho é mais largo que o lote). Lote vazio e obra: cercados.
+const MIOLO_ABERTO = { fonte: [1, 1, 2, 2], poco: [1, 1, 2, 2], coreto: [0, 1, 4, 2], jardim: [1, 0, 2, 2], campinho: null };
+const ocupaAoLado = b => b?.done && !(b.type in MIOLO_ABERTO) && b.type !== 'horta' && b.type !== 'lago' && b.type !== 'roda';
+export function caminhavelCidade(x, y, predios) {
+  if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
+  const ch = tileAt(x, y);
+  if (ch === 'd') {
+    const lot = lotAt(x, y), b = lot && predios?.[lot.id];
+    if (b?.done && b.type in MIOLO_ABERTO) {
+      const n = MIOLO_ABERTO[b.type];
+      if (!n) return true;
+      const lx = x - lot.x, ly = y - lot.y;
+      return !(lx >= n[0] && lx < n[0] + n[2] && ly >= n[1] && ly < n[1] + n[3]);
+    }
+    return false;
+  }
+  if (SOLID.has(ch)) return false;
+  if (predios) for (const dx of [-1, 1]) {                       // faixa ao lado de uma casa construída
+    const lot = lotAt(x + dx, y);
+    if (lot && (x === lot.x - 1 || x === lot.x + lot.w) && ocupaAoLado(predios[lot.id])) return false;
+  }
+  return true;
+}
+
 export function areaAt(x, y) {
   for (const [id, a] of Object.entries(AREAS)) {
     if (x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h) return { id, ...a };
