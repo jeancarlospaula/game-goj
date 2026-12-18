@@ -2295,7 +2295,7 @@ def torre_desenhada(t, tx, tw, ttop, base, ouro=False):
     cruz_dourada(t, tx + tw // 2, max(0, ttop - 14), 16)
 
 
-def arvore_desenhada(w=96, h=96, rosa=False):
+def arvore_desenhada(w=96, h=96, rosa=False, pal=None, cachos=None):
     """Árvore de copa redonda feita de cachos de folhas, luz de cima à esquerda, tronco com raízes."""
     t = Tela(w, h)
     cx = w / 2
@@ -2311,9 +2311,9 @@ def arvore_desenhada(w=96, h=96, rosa=False):
             t.p(x, y, cor_)
     for dx in (-10, -6, 7, 11):                                     # raízes
         t.r(cx + dx - 2, h - 9, 5, 3, c('#6e4626')); t.r(cx + dx - 2, h - 9, 5, 1, c('#8a5a32'))
-    pal = [c('#7d3657'), c('#9c4470'), c('#b85283'), c('#de7fac'), c('#f4a9cb'), c('#fcd6e8')] if rosa else \
-          [c('#1e4a22'), c('#2c6a2c'), c('#3d8634'), c('#55a443'), c('#7cc25a'), c('#a0d870')]
-    cachos = [(0.5, 0.36, 0.30), (0.28, 0.46, 0.2), (0.72, 0.46, 0.2), (0.5, 0.18, 0.22), (0.33, 0.26, 0.17), (0.67, 0.26, 0.17), (0.5, 0.52, 0.18)]
+    pal = pal or ([c('#7d3657'), c('#9c4470'), c('#b85283'), c('#de7fac'), c('#f4a9cb'), c('#fcd6e8')] if rosa else
+                  [c('#1e4a22'), c('#2c6a2c'), c('#3d8634'), c('#55a443'), c('#7cc25a'), c('#a0d870')])
+    cachos = cachos or [(0.5, 0.36, 0.30), (0.28, 0.46, 0.2), (0.72, 0.46, 0.2), (0.5, 0.18, 0.22), (0.33, 0.26, 0.17), (0.67, 0.26, 0.17), (0.5, 0.52, 0.18)]
     cachos = [(a * w, b * h, r * w) for a, b, r in cachos]
     for y in range(h):
         for x in range(w):
@@ -2334,6 +2334,180 @@ def arvore_desenhada(w=96, h=96, rosa=False):
             t.p(x, y, cor_)
     t.im = contorno(t.im); t.px = t.im.load()
     return t
+
+
+# ============================================================ vegetação em camadas e mata
+def contorno_fino(im, cor=OUT):
+    """Linha de 1 px em volta, sem apagar detalhes finos (folhas de capim, frondes)."""
+    a = im.getchannel('A').point(lambda v: 255 if v > 0 else 0)
+    fora = a.filter(ImageFilter.MaxFilter(3))
+    out = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    out.paste(Image.new('RGBA', im.size, cor), (0, 0), fora)
+    out.alpha_composite(im)
+    return out
+
+
+VERDES = [c('#24501c'), c('#2f6422'), c('#3d7a28'), c('#4f9230'), c('#66aa3a'), c('#84c24a'), c('#a6d860')]
+
+
+def pinheiro_desenhado(w=64, h=96):
+    t = Tela(w, h)
+    cx = w / 2
+    t.sombra_chao(cx, h - 6, 18, 4, 80)
+    for y in range(h - 22, h - 6):                                  # tronco
+        for x in range(int(cx - 4), int(cx + 4)):
+            k = (x - (cx - 4)) / 8
+            t.p(x, y, c('#4a2c18') if k < 0.2 or k > 0.8 else c('#8a5a32') if k < 0.45 else c('#6e4626'))
+    pal = [c('#0f3a2c'), c('#16503a'), c('#1f6646'), c('#2b7c52'), c('#3f945e'), c('#5fae6c')]
+    camadas = [(3, 28, 11), (14, 44, 18), (26, 60, 23), (40, 78, 28)]      # (ponta, base, meia-largura)
+    for k, (ya, yb, hw) in reversed(list(enumerate(camadas))):          # de baixo para cima: a de cima cobre a de baixo
+        for y in range(ya, yb + 4):
+            for x in range(w):
+                f = (y - ya) / (yb - ya)
+                serra = 2.5 * abs(((x + k * 3) % 7) - 3) / 3 + hashf(x, k, 91) * 1.5
+                if y > yb - serra + 2:
+                    continue
+                larg = hw * min(1, f) + (hashf(x // 2, y // 2, 92) - 0.5) * 2
+                s = (x + 0.5 - cx) / max(1, larg)
+                if abs(s) > 1:
+                    continue
+                v = 0.38 - s * 0.3 + f * 0.16 + ruido(x, y, 64, 4, 93) * 0.25
+                if y < ya + 5 and k > 0:
+                    v -= 0.12
+                if y > yb - serra - 1:
+                    v += 0.15                                             # pontas das agulhas pegam luz
+                t.p(x, y, escolhe(pal, max(0, min(0.999, v))))
+    t.im = contorno(t.im); t.px = t.im.load()
+    return t
+
+
+def planta_baixa(var):
+    t = Tela(32, 32)
+    h = lambda i, s: hashf(var * 31 + i, s, 95)
+    if var == 0:                                                   # capim alto
+        t.sombra_chao(16, 28, 9, 2, 50)
+        for i in range(13):
+            bx = 7 + h(i, 1) * 18
+            alt = 15 + h(i, 2) * 11
+            curva = (h(i, 3) - 0.5) * 8
+            for k in range(int(alt)):
+                f = k / alt
+                x = bx + curva * f * f
+                cor_ = escolhe(VERDES[1:], 0.15 + f * 0.8)
+                t.p(x, 29 - k, cor_)
+                if f < 0.7:
+                    t.p(x + 1, 29 - k, escolhe(VERDES, 0.05 + f * 0.8))
+    elif var == 1:                                                 # samambaia
+        t.sombra_chao(16, 27, 11, 3, 55)
+        for i in range(7):
+            ang = math.pi * (0.08 + i * 0.14) + (h(i, 4) - 0.5) * 0.15
+            comp = 13 + h(i, 5) * 4
+            for k in range(int(comp)):
+                f = k / comp
+                x = 16 - math.cos(ang) * k * 1.15
+                y = 26 - math.sin(ang) * k * 0.95 + f * f * 4
+                t.p(x, y, escolhe(VERDES, 0.25 + f * 0.5))
+                if k % 2 == 0 and 0.15 < f < 0.95:
+                    fol = int((1 - f) * 3) + 1
+                    for j in range(1, fol + 1):
+                        t.p(x - math.sin(ang) * j, y - math.cos(ang) * j * 0.6 + j * 0.4, escolhe(VERDES, 0.45 + f * 0.4))
+                        t.p(x + math.sin(ang) * j, y + math.cos(ang) * j * 0.6 + j * 0.4, escolhe(VERDES, 0.3 + f * 0.35))
+    elif var in (2, 3, 6):                                         # moitinha, moita com frutinhas, folhagem larga
+        t.sombra_chao(16, 28, 12, 3, 70)
+        cachos = [(16, 19, 11), (8, 22, 7.5), (24, 22, 7.5), (14, 12, 7.5)] if var != 6 else [(16, 21, 10), (7, 23, 7), (25, 23, 7)]
+        for y in range(32):
+            for x in range(32):
+                folga, luz = -9, -9
+                for (a, b, r) in cachos:
+                    d = math.hypot(x - a, (y - b) * 1.15)
+                    folga = max(folga, r - d)
+                    if d < r:
+                        luz = max(luz, 1 - math.hypot(x - a + r * 0.4, y - b + r * 0.5) / (r * 1.3))
+                if folga <= 0:
+                    continue
+                fol = ruido(x, y, 32, 4, 96 + var) * 0.35
+                cor_ = escolhe(VERDES if var != 6 else VERDES[1:], max(0, min(0.999, luz * 0.8 + fol)))
+                if var == 6 and (x + y // 2) % 6 == 0:
+                    cor_ = VERDES[1]                                       # nervuras das folhas largas
+                t.p(x, y, cor_)
+        if var == 3:
+            for i in range(9):
+                x, y = 5 + int(h(i, 6) * 22), 8 + int(h(i, 7) * 17)
+                t.r(x, y, 2, 2, c('#d8402e')); t.p(x, y, c('#ff8a6a')); t.p(x + 1, y + 1, c('#8a2418'))
+    elif var in (4, 5):                                            # flores do mato
+        t.sombra_chao(16, 28, 10, 2, 45)
+        for i in range(12):                                        # folhinhas embaixo
+            bx = 5 + h(i, 8) * 22
+            for k in range(5 + int(h(i, 9) * 7)):
+                t.p(bx + (k % 2), 28 - k, escolhe(VERDES, 0.2 + k * 0.08))
+        cores = [c('#f7d23a'), c('#ffe98a'), c('#c89414')] if var == 4 else [c('#f4f0ff'), c('#ffffff'), c('#b8a8e0')]
+        for i in range(9):
+            x, y = 6 + int(h(i, 10) * 20), 10 + int(h(i, 11) * 14)
+            t.p(x - 1, y, cores[0]); t.p(x + 1, y, cores[0]); t.p(x, y - 1, cores[1]); t.p(x, y + 1, cores[2]); t.p(x, y, c('#e88a2a'))
+            t.p(x, y + 2, VERDES[2]); t.p(x, y + 3, VERDES[2])
+    elif var == 7:                                                 # pedra com musgo
+        t.sombra_chao(16, 26, 11, 3, 80)
+        for y in range(32):
+            for x in range(32):
+                d = ((x - 16) / 12) ** 2 + ((y - 20) / 8) ** 2
+                if d > 1:
+                    continue
+                v = 0.5 - (x - 16) / 30 - (y - 21) / 14 + ruido(x, y, 32, 4, 97) * 0.3
+                cor_ = escolhe([c('#5c5a56'), c('#76726a'), c('#908a80'), c('#aaa498'), c('#c6c0b2')], max(0, min(0.999, v)))
+                if y < 19 + ruido(x, 0, 32, 4, 98) * 4 and d < 0.85:
+                    cor_ = escolhe(VERDES, 0.35 + v * 0.5)
+                t.p(x, y, cor_)
+    t.im = contorno_fino(t.im, c('#1e2c12')); t.px = t.im.load()
+    return t
+
+
+COPA = [c('#0c2614'), c('#12341a'), c('#184420'), c('#205628'), c('#2b6a30'), c('#3a7e38'), c('#4f9644')]
+
+
+def mat_copa(x, y):
+    """Copa fechada vista de cima: cachos de folhas, cada um com luz em cima e sombra embaixo (emenda a cada 32)."""
+    v = 0.0
+    for k in range(9):
+        ccx, ccy, r = hashf(k, 1, 99) * 32, hashf(k, 2, 99) * 32, 5 + hashf(k, 3, 99) * 4
+        for ox in (-32, 0, 32):
+            for oy in (-32, 0, 32):
+                dx, dy = x - ccx - ox, y - ccy - oy
+                d = math.hypot(dx, dy * 1.1)
+                if d < r:
+                    v = max(v, 0.12 + (1 - d / r) * 0.5 - dy / r * 0.3 - dx / r * 0.1)
+    v += ruido(x, y, 32, 2, 100) * 0.16 - 0.04
+    return escolhe(COPA, max(0, min(0.999, v)))
+
+
+def detalhe_copa(t, ox, oy, var, lados, canto, dmap):
+    """Folhas da beirada pegando luz; embaixo da copa (lado de baixo), sombra na grama e troncos aparecendo."""
+    for y in range(32):
+        for x in range(32):
+            if not dmap[y][x]:
+                continue
+            perto = [(xx, yy) for xx, yy in ((x - 2, y), (x + 2, y), (x, y - 2), (x, y + 2), (x - 3, y), (x, y - 3))
+                     if 0 <= xx < 32 and 0 <= yy < 32 and not dmap[yy][xx]]
+            if perto and all(dmap[yy][xx] for xx, yy in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)) if 0 <= xx < 32 and 0 <= yy < 32):
+                t.p(ox + x, oy + y, tom(t.px[ox + x, oy + y], 30 if any(yy < y or xx < x for xx, yy in perto) else 14))
+    if not (lados and lados[2]):
+        return
+    for x in range(32):
+        borda = max((y for y in range(32) if dmap[y][x]), default=None)
+        if borda is None:
+            continue
+        for k in range(1, 6):
+            y = borda + k
+            if y < 32:
+                b = t.px[ox + x, oy + y]
+                t.p(ox + x, oy + y, tom(b, -34 + k * 6))
+    for tx in (6, 21):
+        bx = tx + int(hashf(var, tx, 101) * 4)
+        borda = max((y for y in range(32) if dmap[y][bx]), default=None)
+        if borda is None or borda > 27:
+            continue
+        for y in range(borda + 1, min(32, borda + 6)):
+            for x in range(bx, bx + 4):
+                t.p(ox + x, oy + y, c('#3a2414') if x in (bx, bx + 3) else c('#6e4626') if x == bx + 1 else c('#55361e'))
 
 
 def gruta_desenhada():
@@ -2410,7 +2584,7 @@ def vitral_desenhado():
 # ============================================================ unificar paleta e textura
 # peças que já vêm da arte (só passam pela paleta); as outras ganham a granulação, a luz e o tom quente da arte
 DA_ARTE = set()  # nenhuma peça vem de recorte: tudo é desenhado pixel a pixel
-EMENDAVEIS = {'grama', 'caminho_pedra', 'agua_rio', 'terra_lote', 'canteiro_flores', 'cerca_viva', 'piso_pedra_igreja', 'marmore_presbiterio',
+EMENDAVEIS = {'grama', 'copa_mata', 'caminho_pedra', 'agua_rio', 'terra_lote', 'canteiro_flores', 'cerca_viva', 'piso_pedra_igreja', 'marmore_presbiterio',
               'degrau_presbiterio', 'madeira_salao', 'madeira_palco', 'tapete_vermelho', 'carpete_pastoral', 'tapete_sala',
               'parede_pedra_igreja', 'parede_tijolo', 'parede_reboco', 'ponte_madeira'}
 
@@ -2422,7 +2596,12 @@ def paleta_da_arte(n=150):
                  '#2f5a9c', '#4f86d6', '#6aa0e6', '#215f9c', '#3586c9', '#9cc0e8',
                  '#36641a', '#41721d', '#4c8122', '#5a9029', '#6aa031', '#7cb13a', '#8cc046', '#9cd052',
                  '#4f7f86', '#5e9198', '#6599a0', '#9ccaca', '#f2d3b5', '#d8a888',
-                 '#7d3657', '#9c4470', '#b85283', '#cc6a98', '#de7fac', '#ec98bf', '#f4a9cb', '#fcd6e8', '#e2a0b8']
+                 '#7d3657', '#9c4470', '#b85283', '#cc6a98', '#de7fac', '#ec98bf', '#f4a9cb', '#fcd6e8', '#e2a0b8',
+                 # vegetação: pinheiro verde-azulado, copa da mata, plantas baixas, frutinhas e flores do mato
+                 '#0f3a2c', '#16503a', '#1f6646', '#2b7c52', '#3f945e', '#5fae6c',
+                 '#0c2614', '#12341a', '#184420', '#205628', '#2b6a30', '#3a7e38',
+                 '#24501c', '#2f6422', '#3d7a28', '#4f9230', '#66aa3a', '#84c24a', '#a6d860',
+                 '#d8402e', '#ff8a6a', '#f7d23a', '#ffe98a', '#e88a2a']
     q = ARTE.quantize(n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
     cores = q.getpalette()[:n * 3]
     for h in destaques:
@@ -2649,6 +2828,12 @@ def gerar():
     colocar('arvore_florida', arvore_desenhada(rosa=True))
     colocar('arvore_pequena', arvore_desenhada(64, 64))
     colocar_lista('moita', [moita(i) for i in range(3)])
+    colocar('pinheiro', pinheiro_desenhado())
+    colocar('arvore_copa_larga', arvore_desenhada(pal=[c('#2a5a1a'), c('#3c7422'), c('#548f2a'), c('#6ea834'), c('#8cc044'), c('#b2d85c')],
+                                                  cachos=[(0.5, 0.34, 0.26), (0.24, 0.42, 0.21), (0.76, 0.4, 0.21), (0.38, 0.2, 0.19), (0.66, 0.22, 0.18),
+                                                          (0.14, 0.32, 0.12), (0.86, 0.3, 0.12), (0.5, 0.5, 0.2), (0.32, 0.52, 0.14), (0.68, 0.52, 0.14)]))
+    colocar_lista('plantas_baixas', [planta_baixa(i) for i in range(8)])
+    colocar('copa_mata', autotile(mat_copa, mat_grama_tufos, margem=9, jitter=7, contorno=c('#08180c'), detalhe=detalhe_copa))
     colocar('poste', poste())
     colocar('banco_praca', banco_praca())
     colocar('cerca_madeira', cerca())

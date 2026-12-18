@@ -96,6 +96,8 @@ export const PORTAS = (() => {
   return m;
 })();
 export const portaEm = (x, y) => PORTAS[x + ',' + y] || null;
+// Mata fechada (desenhada como uma copa só, sem árvores soltas): as árvores da borda do mapa e da fileira atrás dos prédios
+export const ehMata = (x, y) => y < ZONA_PRACA_Y || x < 0 || x >= W || y >= H || MATA.has(x + ',' + y);
 
 // Rio: linha de cima da água em cada coluna (41 ou 42) e as pontes [x inicial, x final]
 export const RIO_TOPO = x => (x <= 6 || (x >= 34 && x <= 42) || x >= 53 ? 41 : 42); // curvas suaves, pontes nos trechos retos
@@ -235,6 +237,7 @@ function build() {
   const colado = (x, y) => lotAt(x - 1, y) || lotAt(x + 1, y);
   for (let y = 46; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
     if (tileAt0(x, y) !== '.' || frente(x, y) || colado(x, y) || Math.abs(x - AVENIDA_X(y) - 0.5) < 2.6) continue;
+    if (y < 50 && PONTES.some(([a, b]) => x >= a - 2 && x <= b + 2)) continue;   // saída das pontes livre
     if (['t', 'v'].includes(tileAt0(x - 1, y)) || ['t', 'v'].includes(tileAt0(x, y - 1))) continue;   // nada grudado
     const r = sorteio(x, y);
     if (r < 0.2) set(x, y, 't'); else if (r < 0.26) set(x, y, 'v');
@@ -254,6 +257,18 @@ function build() {
   }
   for (const [x0, x1] of PONTES) for (let x = x0; x <= x1; x++) for (let y = 40; y <= 45; y++) if (tileAt0(x, y) === 'y') set(x, y, 'j');
 
+  // ---------- Mata fechada em volta da cidade: duas colunas de cada lado e a borda de baixo ----------
+  for (let y = ZONA_PRACA_Y; y < H; y++) for (const x of [0, 1, W - 2, W - 1]) if (tileAt0(x, y) === '.') set(x, y, 't');
+  for (let x = 0; x < W; x++) for (const y of [H - 2, H - 1]) if (tileAt0(x, y) === '.') set(x, y, 't');
+  // a beirada da mata avança e recua (até 3 tiles para dentro), só onde não encosta em caminho, lote ou água
+  const seguro = (x, y) => tileAt0(x, y) === '.' && ![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1]].some(([i, j]) => ',dyjzuvnl'.includes(tileAt0(x + i, y + j)))
+    && !LOTS.some(l => x >= l.x - 1 && x <= l.x + l.w && y >= l.y - 1 && y <= l.y + l.h + 1);
+  for (let y = ZONA_PRACA_Y + 1; y < H - 2; y++) {
+    const fundo = k => Math.round(1.6 + Math.sin(y / 3.1 + k) * 1.1 + Math.sin(y / 7.3 + k * 2) * 0.9);
+    for (let i = 2; i < 2 + fundo(0); i++) { if (!seguro(i, y)) break; set(i, y, 't'); }
+    for (let i = W - 3; i > W - 3 - fundo(1.7); i--) { if (!seguro(i, y)) break; set(i, y, 't'); }
+  }
+
   // ---------- Postes de luz (acendem à noite) ----------
   for (const [x, y] of [[6, 31], [16, 31], [21, 31], [38, 31], [43, 31], [53, 31], [21, 37], [38, 37], [28, 39], [31, 39],
     [28, 48], [31, 48], [28, 56], [31, 56], [28, 64], [31, 64], [28, 72], [31, 72],
@@ -267,6 +282,15 @@ function build() {
 }
 
 export const MAP = build();
+// mata: as árvores ligadas à borda do mapa (por árvores vizinhas), a partir da fileira atrás dos prédios
+const MATA = (() => {
+  const m = new Set(), fila = [];
+  const pega = (x, y) => { const k = x + ',' + y; if (x < 0 || y < ZONA_PRACA_Y || x >= W || y >= H || m.has(k) || MAP[y][x] !== 't') return; m.add(k); fila.push([x, y]); };
+  for (let y = ZONA_PRACA_Y; y < H; y++) { pega(0, y); pega(W - 1, y); }
+  for (let x = 0; x < W; x++) { pega(x, ZONA_PRACA_Y); pega(x, H - 1); }
+  while (fila.length) { const [x, y] = fila.pop(); pega(x + 1, y); pega(x - 1, y); pega(x, y + 1); pega(x, y - 1); }
+  return m;
+})();
 
 export function tileAt(x, y) {
   if (x < 0 || y < 0 || x >= W || y >= H) return 't';

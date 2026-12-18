@@ -1,7 +1,7 @@
 // Visual Novo em 32x32: desenha a cidade, os interiores, as construções e os enfeites com o tileset 32x32
 // (public/img/tileset32/, gerado por scripts/tileset32.py). A lógica do jogo continua em tiles de 16; aqui cada
 // tile vira 32 pixels de desenho, e o canvas é desenhado na metade do tamanho (o dobro de detalhe na tela).
-import { TILE, W, H, tileAt, areaAt, seatFacing, RUAS, AVENIDA_X } from './map.js';
+import { TILE, W, H, tileAt, areaAt, seatFacing, RUAS, AVENIDA_X, ehMata, ZONA_PRACA_Y } from './map.js';
 
 export const R = 32;               // pixels de desenho por tile
 let img = null, atlas = null;
@@ -69,6 +69,7 @@ function chao(ctx, ch, t, x, y, dx, dy, base, interior) {
     case 'y': autotile(ctx, 'agua_rio', em('yj'), x, y, dx, dy); return;
     case 'j': autotile(ctx, 'agua_rio', em('yj'), x, y, dx, dy); cel(ctx, 'ponte_madeira', t(-1, 0) !== 'j' ? 0 : t(1, 0) !== 'j' ? 2 : 1, 0, dx, dy); return;
     case 'd': autotile(ctx, 'terra_lote', em('d'), x, y, dx, dy); return;
+    case '§': autotile(ctx, 'copa_mata', (ax, ay) => ehMata(x + ax, y + ay), x, y, dx, dy); return;   // mata fechada
     case 'x': // vazio; a fileira logo acima da praça vira mata fechada (aparece atrás dos prédios)
       if (t(0, 1) === 't' || t(0, 1) === 'u') {
         for (let i = 0; i < R; i += 2) for (let j = 0; j < R; j += 2) { ctx.fillStyle = hash(x * 16 + i, y * 16 + j, 5) > 0.5 ? '#1f3d18' : '#28501f'; ctx.fillRect(dx + i, dy + j, 2, 2); }
@@ -190,9 +191,25 @@ export function renderMap32() {
   };
   return desenharGrade(tileAt, W, H, {
     base: baseCidade, onde: (x, y) => { const id = areaAt(x, y).id; return ['igreja', 'salao', 'pastoral'].includes(id) ? id : null; },
-    chaoDe: (ch, x, y) => (ch === ',' && y >= Y_BAIRRO ? '.' : ch),   // no bairro, as ruas são desenhadas em curva (abaixo)
-    depoisDoChao: ruasCurvas,
+    chaoDe: (ch, x, y) => (ch === ',' && y >= Y_BAIRRO ? '.' : (ch === 't' && ehMata(x, y)) || (ch === 'x' && y === ZONA_PRACA_Y - 1) ? '§' : ch),
+    depoisDoChao: ctx => { ruasCurvas(ctx); plantasBaixas(ctx); },
   });
+}
+
+// ------------------------------------------------------------------ plantas baixas na grama (dá para pisar)
+// capim, samambaia, moitinhas, frutinhas, flores do mato, folhagem e pedras com musgo, sorteados por tile;
+// longe dos caminhos (a rua em curva passa um pouco da faixa) e das portas
+const PESO_PLANTAS = [0.24, 0.14, 0.12, 0.08, 0.13, 0.12, 0.11, 0.06];
+function plantasBaixas(ctx) {
+  for (let y = ZONA_PRACA_Y + 1; y < H; y++) for (let x = 0; x < W; x++) {
+    if (tileAt(x, y) !== '.' || hash(x, y, 31) > 0.24) continue;
+    let perto = false;
+    for (let j = -1; j <= 1 && !perto; j++) for (let i = -1; i <= 1; i++) if (',zuj'.includes(tileAt(x + i, y + j))) { perto = true; break; }
+    if (perto) continue;
+    let v = hash(x, y, 32), k = 0;
+    while (k < PESO_PLANTAS.length - 1 && v > PESO_PLANTAS[k]) { v -= PESO_PLANTAS[k]; k++; }
+    cel(ctx, 'plantas_baixas', k, 0, x * R, y * R);
+  }
 }
 
 // ------------------------------------------------------------------ ruas do bairro em curva
@@ -340,9 +357,17 @@ export function altos32() {
     const ch = tileAt(x, y), t = (ax, ay) => tileAt(x + ax, y + ay);
     if (ch === 't') {
       if (t(0, -1) === 'x') continue;                                              // cerca viva (está no chão)
-      if ((t(-1, 0) === 't' && t(1, 0) === 't' && x % 3) || (t(0, -1) === 't' && t(0, 1) === 't' && y % 3)) continue;
-      const v = hash(x, y, 77);
-      const nome = v > 0.72 ? 'arvore_florida' : v > 0.6 ? 'arvore_pequena' : 'arvore_verde';
+      let nome;
+      if (ehMata(x, y)) {
+        // a mata é uma copa só; na beirada de dentro, alguns pinheiros e árvores na frente dela dão profundidade
+        const beira = !ehMata(x + 1, y) || !ehMata(x - 1, y) || !ehMata(x, y + 1);
+        if (!beira || hash(x, y, 78) > 0.45) continue;
+        nome = hash(x, y, 79) > 0.4 ? 'pinheiro' : 'arvore_copa_larga';
+      } else {
+        if ((t(-1, 0) === 't' && t(1, 0) === 't' && x % 3) || (t(0, -1) === 't' && t(0, 1) === 't' && y % 3)) continue;
+        const v = hash(x, y, 77);
+        nome = v > 0.8 ? 'arvore_florida' : v > 0.66 ? 'pinheiro' : v > 0.5 ? 'arvore_copa_larga' : v > 0.4 ? 'arvore_pequena' : 'arvore_verde';
+      }
       const p = atlas[nome];
       lista.push({ ord: y + 0.55, nome, x: x * TILE + TILE / 2 - p.w / 4, y: y * TILE + TILE - p.h / 2 + 2, w: p.w / 2, h: p.h / 2 });
     } else if (ch === 'l') {
