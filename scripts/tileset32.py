@@ -131,11 +131,55 @@ def mat_grama(x, y):
     return cor
 
 
+def _tufos_grama():
+    """Grama da arte: tufos de folhas sobrepostos com luz em cima e sombra embaixo (32x32, emenda nas bordas)."""
+    base = Image.new('RGB', (32, 32), c('#3e6e1e')[:3])
+    px = base.load()
+    tons = [c('#2f5a17'), c('#3a6a1c'), c('#46781f'), c('#548a26'), c('#64992e'), c('#76ab38'), c('#8cc046')]
+    for k in range(70):
+        cx, cy = hashf(k, 1, 81) * 32, hashf(k, 2, 81) * 32
+        r = 2.2 + hashf(k, 3, 81) * 2.6
+        luz = hashf(k, 4, 81)
+        for dy in range(-6, 7):
+            for dx in range(-6, 7):
+                d = math.hypot(dx, dy * 1.25)
+                if d > r:
+                    continue
+                # dentro do tufo: mais claro em cima à esquerda, escuro na borda de baixo
+                v = 0.52 + luz * 0.14 - (dy / r) * 0.2 - (dx / r) * 0.06 - (d / r) ** 3 * 0.18
+                px[int(cx + dx) % 32, int(cy + dy) % 32] = escolhe(tons, max(0, min(0.999, v)))[:3]
+    return base
+
+
+TUFOS = None
+
+
+def mat_grama_tufos(x, y):
+    global TUFOS
+    if TUFOS is None:
+        TUFOS = _tufos_grama().load()
+    return TUFOS[x % 32, y % 32] + (255,)
+
+
 PEDRAS = [c('#a87450'), c('#af7a52'), c('#ba855e'), c('#c18c65'), c('#c8936c')]
 REJUNTE = c('#7a4e30')
 
 
 def mat_pedras(x, y):
+    """Pedras arredondadas com volume (luz em cima à esquerda) e sombra nas juntas, como no calçamento da arte."""
+    fila = (y // 8) % 4
+    off = (fila % 2) * 4
+    col = ((x + off) // 8) % 4
+    lx, ly = (x + off) % 8 - 3.5, y % 8 - 3.5
+    d = math.hypot(lx / 3.6, ly / 3.3)
+    if d > 1:
+        return REJUNTE if d > 1.12 else tom(REJUNTE, 18)
+    base = escolhe(PEDRAS, hashf(col, fila, 11))
+    k = -lx * 5 - ly * 7 - d ** 2 * 16 + (hashf(x % 32, y % 32, 12) - 0.5) * 8
+    return tom(base, k)
+
+
+def mat_pedras_antigo(x, y):
     fila = (y // 8) % 4
     off = (fila % 2) * 4
     col = ((x + off) // 8) % 4
@@ -1811,7 +1855,91 @@ def texturizar(folha, pos):
                 px[x0 + x, y0 + y] = (max(0, min(255, int(r + k))), max(0, min(255, int(g + k))), max(0, min(255, int(b + k * 0.8))), q[3])
 
 
+def _espelhar(im, p):
+    """Bordas espelhadas (p pixels) para o desfoque não puxar cor de fora do tile."""
+    w, h = im.size
+    g = Image.new('RGBA', (w + 2 * p, h + 2 * p))
+    g.paste(im, (p, p))
+    g.paste(im.crop((0, 0, p, h)).transpose(Image.FLIP_LEFT_RIGHT), (0, p))
+    g.paste(im.crop((w - p, 0, w, h)).transpose(Image.FLIP_LEFT_RIGHT), (w + p, p))
+    topo = g.crop((0, p, w + 2 * p, 2 * p)).transpose(Image.FLIP_TOP_BOTTOM)
+    base = g.crop((0, h, w + 2 * p, h + p)).transpose(Image.FLIP_TOP_BOTTOM)
+    g.paste(topo, (0, 0))
+    g.paste(base, (0, h + p))
+    return g
+
+
+def pintura(im, modo=None):
+    """Acabamento pintado da arte: relevo com luz de cima à esquerda, cores suavizadas e granulação leve.
+    modo 'emenda': processa em volta de si mesmo (3x3); 'espelho': bordas espelhadas (tiles de borda e canto)."""
+    w, h = im.size
+    if modo == 'emenda':
+        grande = Image.new('RGBA', (w * 3, h * 3))
+        for j in range(3):
+            for i in range(3):
+                grande.paste(im, (i * w, j * h))
+        return pintura(grande).crop((w, h, 2 * w, 2 * h))
+    if modo == 'espelho':
+        p = 6
+        return pintura(_espelhar(im, p)).crop((p, p, p + w, p + h))
+    E = 3
+    alfa = im.getchannel('A')
+    up = im.resize((w * E, h * E), Image.NEAREST)
+    a_hard = up.getchannel('A')
+    # desfoque "pré-multiplicado": só mistura cores de pixels que existem (nada de puxar para o preto)
+    r, g, b = up.convert('RGB').split()
+    from PIL import ImageChops
+    rb = ImageChops.multiply(r, a_hard).filter(ImageFilter.GaussianBlur(1.3))
+    gb = ImageChops.multiply(g, a_hard).filter(ImageFilter.GaussianBlur(1.3))
+    bb = ImageChops.multiply(b, a_hard).filter(ImageFilter.GaussianBlur(1.3))
+    ab = a_hard.filter(ImageFilter.GaussianBlur(1.3))
+    lum = up.convert('RGB').convert('L').filter(ImageFilter.GaussianBlur(2.2))
+    a_luz = a_hard.filter(ImageFilter.GaussianBlur(2.5))
+    R_, G_, B_, A_, L_, AL = rb.load(), gb.load(), bb.load(), ab.load(), lum.load(), a_luz.load()
+    RO, GO, BO = r.load(), g.load(), b.load()
+    out = Image.new('RGB', up.size)
+    O = out.load()
+    W2, H2 = w * E, h * E
+    for y in range(H2):
+        for x in range(W2):
+            a = A_[x, y]
+            if a > 8:
+                cr, cg, cb = R_[x, y] * 255 / a, G_[x, y] * 255 / a, B_[x, y] * 255 / a
+            else:
+                cr, cg, cb = RO[x, y], GO[x, y], BO[x, y]
+            x0, y0, x1, y1 = max(0, x - 2), max(0, y - 2), min(W2 - 1, x + 2), min(H2 - 1, y + 2)
+            relevo = (L_[x0, y0] - L_[x1, y1]) * 0.5 + (AL[x0, y0] - AL[x1, y1]) * 0.16   # luz de cima à esquerda
+            O[x, y] = (max(0, min(255, int(cr + relevo))), max(0, min(255, int(cg + relevo))), max(0, min(255, int(cb + relevo * 0.85))))
+    down = out.resize((w, h), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1.2, percent=70, threshold=2))
+    res = down.convert('RGBA')
+    res.putalpha(alfa)
+    return res
+
+
+def pintar_pecas(folha, pos):
+    for (grupo, nome, w, h, desc, tipo) in PECAS:
+        if nome in DA_ARTE:
+            continue
+        x0, y0 = pos[nome][0] * T, pos[nome][1] * T
+        caixa = (x0, y0, x0 + w * T, y0 + h * T)
+        pedaco = folha.im.crop(caixa)
+        if nome in EMENDAVEIS:
+            # tile a tile: centro e variações emendam sozinhos; bordas e cantos com borda espelhada
+            novo = Image.new('RGBA', pedaco.size)
+            for j in range(h):
+                for i in range(w):
+                    cel = pedaco.crop((i * T, j * T, (i + 1) * T, (j + 1) * T))
+                    centro = tipo != AUTOTILE or (i, j) in ((1, 1), (3, 0), (3, 1), (3, 2))
+                    novo.paste(pintura(cel, 'emenda' if centro and tipo != 'pecas' else 'espelho'), (i * T, j * T))
+            pedaco = novo
+        else:
+            pedaco = pintura(pedaco)
+        folha.im.paste(pedaco, caixa[:2])
+    folha.px = folha.im.load()
+
+
 def unificar(folha, pos):
+    pintar_pecas(folha, pos)
     texturizar(folha, pos)
     pal = paleta_da_arte()
     rgb = folha.im.convert('RGB').quantize(palette=pal, dither=Image.Dither.NONE).convert('RGB')
@@ -1837,14 +1965,14 @@ def gerar():
     # --- chão de fora
     gr = []
     for v in range(16):
-        tt = textura(mat_grama)
+        tt = textura(mat_grama_tufos)
         detalhe_grama(tt, 0, 0, v)
         gr.append(tt)
     colocar_lista('grama', gr)
-    colocar('caminho_pedra', autotile(mat_pedras, mat_grama, margem=6, contorno=c('#6e4a2c'), detalhe=detalhe_pedras))
-    agua = autotile(mat_agua, mat_grama, margem=7, jitter=2, contorno=c('#5a3a22'), detalhe=detalhe_agua)
+    colocar('caminho_pedra', autotile(mat_pedras, mat_grama_tufos, margem=6, contorno=c('#6e4a2c'), detalhe=detalhe_pedras))
+    agua = autotile(mat_agua, mat_grama_tufos, margem=7, jitter=2, contorno=c('#5a3a22'), detalhe=detalhe_agua)
     colocar('agua_rio', agua)
-    colocar('terra_lote', autotile(mat_terra, mat_grama, margem=5, contorno=c('#4a2e18')))
+    colocar('terra_lote', autotile(mat_terra, mat_grama_tufos, margem=5, contorno=c('#4a2e18')))
     colocar_lista('canteiro_flores', [flor_canteiro(i) for i in range(4)])
     colocar_lista('ponte_madeira', [ponte(i) for i in range(3)])
     colocar_lista('cerca_viva', [cerca_viva(i) for i in range(4)])

@@ -1416,7 +1416,7 @@ function desenharPredios(meu) {
   ctx.globalCompositeOperation = 'multiply';
   ctx.fillStyle = `rgba(255,214,160,${k})`; ctx.fillRect(x0, y0, w, hh);
   const g = ctx.createRadialGradient(x0 + w / 2, y0 + hh / 2, Math.min(w, hh) * 0.25, x0 + w / 2, y0 + hh / 2, Math.max(w, hh) * 0.72);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, `rgba(${255 - 60 * k},${255 - 80 * k},${255 - 95 * k},1)`);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, `rgba(${255 - 30 * k},${255 - 42 * k},${255 - 52 * k},1)`);
   ctx.fillStyle = g; ctx.fillRect(x0, y0, w, hh);
   ctx.globalCompositeOperation = 'lighter';
   for (const [lx, ly, r, f] of luzesDoPredio(meu || ultimoPredio)) {
