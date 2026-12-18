@@ -8,8 +8,8 @@ export const H = 126;
 // Áreas (retângulos externos, incluindo paredes)
 export const AREAS = {
   igreja:   { name: 'Igreja Matriz',      x: 17, y: 2,  w: 25, h: 19 },
-  salao:    { name: 'Salão Paroquial',    x: 3,  y: 27, w: 20, h: 14 },
-  pastoral: { name: 'Centro de Pastoral', x: 37, y: 27, w: 20, h: 14 },
+  salao:    { name: 'Salão Paroquial',    x: 2,  y: 7,  w: 14, h: 14 }, // à esquerda da Igreja, porta para a praça
+  pastoral: { name: 'Centro de Pastoral', x: 43, y: 7,  w: 15, h: 14 }, // à direita da Igreja, porta para a praça
   bairro:   { name: 'Bairro da Paróquia', x: 1,  y: 44, w: 58, h: 80 },
 };
 
@@ -88,8 +88,8 @@ function build() {
   // Caminhos
   rect(2, 23, 56, 2, ',');
   rect(28, 21, 3, 2, ',');
-  rect(12, 25, 2, 2, ',');
-  rect(46, 25, 2, 2, ',');
+  rect(8, 21, 2, 2, ',');         // saída do Salão
+  rect(49, 21, 2, 2, ',');        // saída do Centro de Pastoral
 
   // ---------- Igreja Matriz ----------
   const ig = AREAS.igreja;
@@ -114,47 +114,53 @@ function build() {
   set(41, 13, 'F'); set(41, 14, 'F'); // confessionário embutido na parede da direita
   set(19, 19, 'k');
 
-  // ---------- Salão Paroquial ----------
+  // ---------- Salão Paroquial (x 2..15, y 7..20): palco no fundo, porta embaixo, para a praça ----------
   const sa = AREAS.salao;
   box(sa, 'W', 'h');
-  rect(12, 27, 2, 1, 'D');
-  rect(5, 27, 3, 1, 'B');         // quadro das fases
-  rect(16, 27, 3, 1, 'M');        // mural da Palavra
-  set(9, 27, 'X');
-  // duas mesas lá atrás, perto da porta
-  for (const tx of [5, 19]) { rect(tx, 30, 2, 1, 'T'); rect(tx, 29, 2, 1, 'o'); rect(tx, 31, 2, 1, 'o'); }
-  // fileiras de cadeiras viradas para o palco (como um cinema), com corredor no meio e nos lados
-  for (let y = 32; y <= 35; y++) { rect(5, y, 7, 1, 'o'); rect(14, y, 7, 1, 'o'); }
-  rect(5, 37, 16, 3, 'R');        // palco (com cortinas nas pontas)
-  rect(22, 33, 1, 2, 'Q');        // lousa do quiz (parede lateral direita, no corredor)
-  set(4, 28, 'P'); set(21, 28, 'P'); set(21, 39, 'P'); set(4, 39, 'P');
+  rect(8, 20, 2, 1, 'D');
+  rect(3, 7, 3, 1, 'B');          // quadro das fases
+  rect(11, 7, 3, 1, 'M');         // mural da Palavra
+  set(8, 7, 'X');
+  rect(3, 8, 12, 3, 'R');         // palco (com cortinas nas pontas)
+  // fileiras de cadeiras viradas para o palco, com corredor no meio
+  for (let y = 12; y <= 15; y++) { rect(4, y, 4, 1, 'o'); rect(10, y, 4, 1, 'o'); }
+  rect(15, 12, 1, 2, 'Q');        // lousa do quiz (parede lateral direita)
+  // duas mesas perto da porta
+  for (const tx of [3, 13]) { rect(tx, 18, 2, 1, 'T'); rect(tx, 17, 2, 1, 'o'); rect(tx, 19, 2, 1, 'o'); }
+  set(6, 19, 'P'); set(11, 19, 'P');
 
-  // ---------- Centro de Pastoral ----------
+  // ---------- Centro de Pastoral (x 43..57, y 7..20): porta embaixo, para a praça ----------
   const pa = AREAS.pastoral;
   box(pa, 'W', 'q');
-  rect(46, 27, 2, 1, 'D');
-  set(52, 28, 'N');
-  set(45, 28, 'I');               // livro de intenções
-  set(51, 28, 'k'); set(53, 28, 'k');
-  set(50, 28, 'P'); set(54, 28, 'P');
-  rect(51, 29, 3, 2, 'r');
-  rect(38, 28, 5, 1, 'b');
-  rect(43, 33, 4, 2, 'T');
-  rect(43, 32, 4, 1, 'o');
-  rect(43, 35, 4, 1, 'o');
-  rect(39, 39, 3, 1, 's');
-  rect(38, 36, 1, 3, 'b');
-  set(55, 39, 'P');
-  set(41, 27, 'X');
+  rect(49, 20, 2, 1, 'D');
+  set(46, 7, 'X');
+  set(53, 8, 'N');                // Nossa Senhora (Terço)
+  set(52, 8, 'k'); set(54, 8, 'k');
+  set(51, 8, 'P'); set(55, 8, 'P');
+  rect(52, 9, 3, 2, 'r');
+  set(45, 8, 'I');                // livro de intenções
+  rect(47, 8, 3, 1, 'b');
+  rect(48, 13, 4, 2, 'T');
+  rect(48, 12, 4, 1, 'o');
+  rect(48, 15, 4, 1, 'o');
+  rect(44, 15, 1, 3, 'b');
+  rect(53, 19, 3, 1, 's');
+  set(44, 19, 'P'); set(56, 19, 'P');
 
   // ---------- Praça ----------
   set(22, 21, 'n'); set(23, 21, 'n'); set(35, 21, 'n'); set(36, 21, 'n');
   rect(25, 21, 2, 1, 'v'); rect(32, 21, 2, 1, 'v');
   rect(18, 21, 3, 1, 'v'); rect(38, 21, 3, 1, 'v');
-  for (const [x, y] of [[5, 5], [9, 8], [4, 13], [11, 16], [6, 19], [13, 4], [48, 5], [53, 9], [46, 13],
-    [54, 17], [50, 20], [44, 3], [25, 41], [34, 41], [26, 37], [33, 35], [2, 33], [57, 33], [14, 11]]) set(x, y, 't');
-  rect(7, 11, 2, 1, 'v'); rect(50, 12, 2, 1, 'v'); rect(32, 31, 2, 1, 'v');
+  for (const [x, y] of [[5, 4], [11, 2], [13, 4], [48, 4], [54, 2], [44, 3], [25, 41], [34, 41]]) set(x, y, 't');
+
+  // ---------- Parque (onde ficavam o Salão e o Centro de Pastoral) ----------
+  for (const [x, y] of [[4, 28], [9, 31], [5, 36], [14, 34], [20, 29], [22, 37], [11, 39], [17, 40],
+    [37, 28], [41, 33], [46, 29], [52, 31], [56, 36], [48, 38], [39, 39], [54, 27], [26, 37], [33, 35], [2, 33], [57, 33]]) set(x, y, 't');
+  rect(6, 32, 3, 1, 'v'); rect(16, 30, 2, 1, 'v'); rect(18, 36, 3, 1, 'v'); rect(32, 31, 2, 1, 'v');
+  rect(43, 31, 3, 1, 'v'); rect(50, 35, 3, 1, 'v'); rect(44, 38, 2, 1, 'v');
+  rect(4, 33, 25, 1, ','); rect(31, 33, 25, 1, ',');   // trilhas do parque
   set(10, 26, 'n'); set(16, 26, 'n'); set(44, 26, 'n'); set(50, 26, 'n');
+  set(12, 32, 'n'); set(13, 32, 'n'); set(46, 32, 'n'); set(47, 32, 'n');
 
   // ---------- Bairro da Paróquia ----------
   rect(29, 25, 2, H - 27, ',');               // avenida que desce da praça
@@ -185,7 +191,7 @@ function build() {
     ...LOT_ROWS.slice(4).flatMap(r => [[28, r.y + 2], [31, r.y + 2], [14, r.y + 6], [45, r.y + 6]])]) if (tileAt0(x, y) === '.') set(x, y, 'l');
 
   // ---------- Presépio (praça, ao lado da igreja) e Via Sacra (parede da igreja)
-  set(44, 21, 'Z');               // manjedoura: o presépio é desenhado conforme o tempo litúrgico
+  set(40, 27, 'Z');               // manjedoura: o presépio é desenhado conforme o tempo litúrgico
   set(17, 13, 'V');               // quadro da Via Sacra na parede esquerda da igreja
 
   return g.map(r => r.join(''));
@@ -205,7 +211,11 @@ export const isSeat = (x, y) => SEATS.has(tileAt(x, y));
 export function seatFacing(x, y) {
   const c = tileAt(x, y);
   if (c === 'p') return 3;
-  if (c === 'o') return tileAt(x, y - 1) === 'T' ? 3 : 0;
+  if (c === 'o') {
+    if (tileAt(x, y + 1) === 'T') return 0;
+    if (tileAt(x, y - 1) === 'T') return 3;
+    return areaAt(x, y).id === 'salao' ? 3 : 0; // no Salão, as fileiras olham para o palco (no fundo, em cima)
+  }
   return 0;
 }
 

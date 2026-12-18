@@ -7,7 +7,8 @@ import { lotLiberado } from './map.js';
 import { drawPresepio, drawCoroaAdvento, drawCirio, drawVeuRoxo, drawFloresMaria, drawBandeirinhas, drawBarraca, drawLuzesNatal, drawArvoreNatal } from './art.js';
 import { BUILDINGS, DECORACOES, ACESSORIOS, RODA_VOLTA_MS, RODA_CABINES, cabineDeBaixo, PEIXES } from './city.js';
 import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
-import { renderInterior } from './art.js';
+import { renderInterior, VISUAL_NOVO } from './art.js';
+import { exterior, PREDIOS } from './exteriores.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
 import { sugerirInstalar } from './instalar.js';
@@ -550,6 +551,8 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
   const id = Object.keys(TILE_MISSAO).find(k => TILE_MISSAO[k] === tileAt(x, y));
   if (id && !LUGAR_MISSAO[id]) LUGAR_MISSAO[id] = { x, y };
 }
+const LUGAR_PRESEPIO = LUGAR_MISSAO.novena;   // manjedoura (Z)
+const LUGAR_MARIA = LUGAR_MISSAO.terco;       // imagem de Nossa Senhora (N)
 function missoesPendentes() {
   const s = app.state; if (!s || !app.me) return [];
   const me = s.members.find(m => m.id === app.me.id);
@@ -1200,11 +1203,11 @@ function draw(now) {
   // Jardim que floresce com as fases
   // Enfeites do tempo litúrgico e das festas
   const tl = tempoHoje();
-  if (app.state?.presepio) drawPresepio(ctx, 44, 21, app.state.presepio, now);
+  if (app.state?.presepio) drawPresepio(ctx, LUGAR_PRESEPIO.x, LUGAR_PRESEPIO.y, app.state.presepio, now);
   if (tl.id === 'advento') drawCoroaAdvento(ctx, 19, 6, tl.velas, now);
   if (tl.id === 'quaresma' || tl.id === 'semanaSanta') drawVeuRoxo(ctx, 29, 2);
   if (tl.id === 'pascoa') drawCirio(ctx, 25, 6, now);
-  if (tl.mes?.nome === 'Mês de Maria') drawFloresMaria(ctx, 52, 28, now);
+  if (tl.mes?.nome === 'Mês de Maria') drawFloresMaria(ctx, LUGAR_MARIA.x - 1, LUGAR_MARIA.y, now);
   if (tl.enfeitesNatal) {
     for (const [x0, x1, y] of LUZES_NATAL) drawLuzesNatal(ctx, x0, x1, y, now);
     for (const y of ruasComLuzes()) { drawLuzesNatal(ctx, 2, 28, y, now); drawLuzesNatal(ctx, 31, 58, y, now); }
@@ -1253,10 +1256,14 @@ function draw(now) {
     ctx.strokeRect(clickMark.x * TILE + 2 - k * 2, clickMark.y * TILE + 2 - k * 2, 12 + k * 4, 12 + k * 4);
   }
 
-  // Personagens (ordenados por profundidade)
-  const ents = [...[...players.values()].filter(mesmaCena), ...(C === CIDADE ? npcs : [])].sort((a, b) => a.ry - b.ry);
+  // Personagens (ordenados por profundidade). No visual Novo, quem está dentro de um prédio só é visto por quem está dentro dele.
+  const meu = meuPredio();
+  const ents = [...[...players.values()].filter(mesmaCena), ...(C === CIDADE ? npcs : [])]
+    .filter(e => C !== CIDADE || !VISUAL_NOVO || predioDe(e.rx, e.ry) === meu)
+    .sort((a, b) => a.ry - b.ry);
   for (const e of ents) if (e.at?.tipo !== 'roda') drawEntity(e, now);
   if (C === CIDADE) desenharPassageiros(ents);
+  if (C === CIDADE && VISUAL_NOVO) desenharPredios(meu);
 
   // Dia e noite (dentro das construções a luz está sempre acesa)
   if (C === CIDADE) drawLighting(now, ents);
@@ -1336,6 +1343,63 @@ function draw(now) {
     confetti = confetti.filter(c => c.y < H2 + 20);
   }
 }
+
+// ------------------------------------------------------------------ prédios por fora (visual Novo)
+// Fora: telhado e fachada cobrem a sala. Dentro: o telhado some aos poucos, o lado de fora escurece e a sala ganha luz quente.
+const opacidadeTelhado = { igreja: 1, salao: 1, pastoral: 1 };
+let escuroFora = 0;
+function predioDe(x, y) { const id = areaAt(Math.round(x), Math.round(y)).id; return PREDIOS.includes(id) ? id : null; }
+function meuPredio() { return C === CIDADE && local && VISUAL_NOVO ? predioDe(local.rx, local.ry) : null; }
+function desenharPredios(meu) {
+  for (const id of PREDIOS) {
+    const alvo = id === meu ? 0 : 1;
+    opacidadeTelhado[id] += (alvo - opacidadeTelhado[id]) * 0.18;
+    if (Math.abs(alvo - opacidadeTelhado[id]) < 0.01) opacidadeTelhado[id] = alvo;
+    if (opacidadeTelhado[id] <= 0) continue;
+    const s = exterior(id);
+    ctx.globalAlpha = opacidadeTelhado[id];
+    ctx.drawImage(s.cv, s.x, s.y);
+    ctx.globalAlpha = 1;
+  }
+  escuroFora += ((meu ? 1 : 0) - escuroFora) * 0.15;
+  if (escuroFora < 0.01) { escuroFora = 0; return; }
+  const a = AREAS[meu || ultimoPredio];
+  if (meu) ultimoPredio = meu;
+  if (!a) return;
+  const x0 = a.x * TILE, y0 = a.y * TILE, w = a.w * TILE, hh = a.h * TILE;
+  // lado de fora escuro
+  ctx.fillStyle = `rgba(16,10,6,${0.82 * escuroFora})`;
+  ctx.beginPath(); ctx.rect(camX - 50, camY - 50, viewW + 100, viewH + 100); ctx.rect(x0, y0, w, hh); ctx.fill('evenodd');
+  // luz quente por dentro: tom âmbar em tudo, cantos mais escuros e poças de luz nas velas, janelas e altar
+  const k = escuroFora;
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = `rgba(255,214,160,${k})`; ctx.fillRect(x0, y0, w, hh);
+  const g = ctx.createRadialGradient(x0 + w / 2, y0 + hh / 2, Math.min(w, hh) * 0.25, x0 + w / 2, y0 + hh / 2, Math.max(w, hh) * 0.72);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, `rgba(${255 - 120 * k},${255 - 150 * k},${255 - 170 * k},1)`);
+  ctx.fillStyle = g; ctx.fillRect(x0, y0, w, hh);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [lx, ly, r, f] of luzesDoPredio(meu || ultimoPredio)) {
+    const cx = (lx + 0.5) * TILE, cy = (ly + 0.5) * TILE, rr = r * TILE * (1 + Math.sin(performance.now() / 160 + lx) * 0.03);
+    const gl = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
+    gl.addColorStop(0, `rgba(255,170,70,${f * k})`); gl.addColorStop(1, 'rgba(255,170,70,0)');
+    ctx.fillStyle = gl; ctx.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+// pontos de luz dentro de cada prédio: velas, castiçais, vitrais, altar, sacrário, imagem de Nossa Senhora
+const cacheLuzes = {};
+function luzesDoPredio(id) {
+  if (!id) return [];
+  if (cacheLuzes[id]) return cacheLuzes[id];
+  const a = AREAS[id], out = [];
+  const tipo = { k: [2.6, 0.22], G: [3.2, 0.16], S: [2.4, 0.22], A: [1.6, 0.08], N: [3, 0.2], X: [2, 0.1], L: [2, 0.1], B: [2.2, 0.08], M: [2.2, 0.08] };
+  for (let y = a.y; y < a.y + a.h; y++) for (let x = a.x; x < a.x + a.w; x++) {
+    const t = tipo[tileAt(x, y)];
+    if (t) out.push([x, y + (y === a.y ? 1 : 0), t[0], t[1]]);
+  }
+  return (cacheLuzes[id] = out);
+}
+let ultimoPredio = null;
 
 function desenharCorrenteza(now) {
   const x0 = Math.max(0, Math.floor(camX / TILE)), x1 = Math.min(W - 1, Math.ceil((camX + viewW) / TILE));
@@ -1442,7 +1506,7 @@ const lightCv = document.createElement('canvas');
 const lctx = lightCv.getContext('2d');
 const FIREFLIES = Array.from({ length: 22 }, (_, i) => {
   const left = i % 2 === 0;
-  return { x: (left ? 3 : 43) + ((i * 7.31) % 13), y: 3 + ((i * 5.17) % 18), p: i * 1.7 };
+  return { x: (left ? 3 : 43) + ((i * 7.31) % 13), y: 27 + ((i * 5.17) % 12), p: i * 1.7 }; // no parque
 });
 
 function drawLighting(now, ents) {
@@ -1462,8 +1526,10 @@ function drawLighting(now, ents) {
   L.globalCompositeOperation = 'destination-out';
 
   // luzes acesas dentro da igreja, do salão e do centro de pastoral
+  const meuAgora = meuPredio();
   for (const id of ['igreja', 'salao', 'pastoral']) {
     const a = AREAS[id];
+    if (VISUAL_NOVO && id !== meuAgora) continue; // de fora, só as janelas acendem (mais abaixo)
     const [sx, sy] = toScreen(a.x + 1, a.y + 1);
     L.fillStyle = 'rgba(0,0,0,0.7)';
     L.fillRect(sx, sy, (a.w - 2) * TILE * scale, (a.h - 2) * TILE * scale);
@@ -1478,6 +1544,13 @@ function drawLighting(now, ents) {
     L.fillStyle = g; L.fillRect(sx - rr, sy - rr, rr * 2, rr * 2);
   };
   const flick = (i) => 1 + Math.sin(now / 120 + i * 3) * 0.04;
+  // visual Novo, de fora: as janelas e lampiões da fachada acendem
+  if (VISUAL_NOVO) for (const id of ['igreja', 'salao', 'pastoral']) {
+    if (id === meuAgora) continue;
+    const a = AREAS[id];
+    for (let x = a.x + 1.5; x < a.x + a.w - 1; x += 2.5) hole(x, a.y + a.h - 2.4, 1.6, 0.55);
+    hole(a.x + a.w / 2, a.y + a.h - 0.6, 2.6, 0.75);
+  }
   lamps.forEach(([x, y], i) => hole(x + 0.5, y + 0.3, 3.4 * flick(i)));
   candles.forEach(([x, y], i) => hole(x + 0.5, y, 1.7 * flick(i + 9), 0.85));
   windows.forEach(([x, y]) => hole(x + 0.5, y + 1, 1.6, 0.6));
@@ -1617,8 +1690,8 @@ function celebrate(info) {
 
 // ------------------------------------------------------------------ tempo litúrgico do dia
 // Enfeites de Natal: luzinhas na igreja, no salão e no centro de pastoral, nas ruas do bairro já abertas e a árvore da praça
-const LUZES_NATAL = [[17, 42, 20], [3, 23, 27], [37, 57, 27]];
-const ARVORE_NATAL = { x: 25, y: 33 };
+const LUZES_NATAL = [[17, 42, 20], [2, 16, 20], [43, 58, 20]];
+const ARVORE_NATAL = { x: 42, y: 22 };
 function ruasComLuzes() {
   const fases = app.state?.completedCount ?? 0;
   const ruas = [...new Set(LOTS.filter(l => CIDADE_COMPLETA || lotLiberado(l, fases, predios()).ok).map(l => l.y + 4))];
