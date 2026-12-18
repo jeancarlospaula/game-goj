@@ -3,6 +3,7 @@ import { TILE, W, H, MAP, tileAt, areaAt } from './map.js';
 import { anguloRoda, RODA_CABINES } from './city.js';
 import { VISUAL_NOVO, desenharNovo, casaNova, decorarComTileset } from './art-novo.js';
 import { tilesetPronto, encaixarPeca } from './tileset.js';
+import { desenharPredioArte, desenharLoteArte } from './predios-arte.js';
 export { VISUAL_NOVO };
 export { cabineDeBaixo } from './city.js';
 
@@ -252,7 +253,7 @@ function drawTile(ctx, ch, tx, ty) {
   const same = (dx, dy) => M.tile(tx + dx, ty + dy) === ch;
   const r = s => rnd(tx, ty, s);
   // visual "Novo" (escolhido em Ajustes): desenha por cima do clássico os tiles que ele conhece
-  if (VISUAL_NOVO && desenharNovo(ch, { ctx, p, same, r, tx, ty, ox, oy, tile: (dx, dy) => M.tile(tx + dx, ty + dy), base: M.base(tx, ty), wall: M.wall(tx, ty), draw: c => drawTile(ctx, c, tx, ty) })) return;
+  if (VISUAL_NOVO && desenharNovo(ch, { ctx, p, same, r, tx, ty, ox, oy, interior: M.tile !== tileAt, tile: (dx, dy) => M.tile(tx + dx, ty + dy), base: M.base(tx, ty), wall: M.wall(tx, ty), draw: c => drawTile(ctx, c, tx, ty) })) return;
 
   switch (ch) {
     case '.': {
@@ -768,6 +769,8 @@ export function buildingSprite(type, roofColor) {
   const ellipse = (cx, cy, rx, ry, c) => {
     for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) P(cx + x, cy + y, 1, 1, c);
   };
+  // visual Novo: construções no estilo das artes (peças do tileset + desenho no mesmo estilo)
+  if (VISUAL_NOVO && desenharPredioArte(ctx, type, roofColor)) { spriteCache.set(key, cv); return cv; }
   const grama = () => { P(3, 35, 58, 42, '#5b9e48'); for (let i = 0; i < 40; i++) P(4 + ((i * 37) % 55), 36 + ((i * 23) % 40), 1, 2, i % 2 ? '#4c8a3c' : '#74b85c'); };
 
   const casa = ({ wall, roof, windows = 2, door = '#7a4b2a', top = 24, chimney = false }) => {
@@ -929,6 +932,7 @@ export function drawLot(ctx, lot, b, locked, roofColor, now) {
     for (const d of b.decor || []) desenharDecoracao(ctx, x, y, d, now);
     return;
   }
+  if (VISUAL_NOVO && desenharLoteArte(ctx, x, y, b ? 'obra' : locked ? 'travado' : 'livre', b ? b.progress / b.cost : 0, now)) return;
   if (b) { // canteiro de obras
     const prog = Math.min(1, b.progress / b.cost);
     const h = 4 + Math.round(prog * 26);

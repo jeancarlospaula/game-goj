@@ -203,7 +203,19 @@ function lote(h) {
 }
 
 // ------------------------------------------------------------------ paredes, pisos e móveis
+// parede de dentro das casas e construções do bairro: reboco claro com vigas de madeira, como nas artes
+function reboco(h) {
+  const { tile } = h;
+  const rodape = tile(0, 1) !== 'W' && !'GXDBMQJVEi'.includes(tile(0, 1));
+  pintar(h, (X, Y, x, y) => {
+    if (X % 48 < 3) return X % 48 === 0 ? '#4a2c18' : '#7a4c2c';          // viga
+    if (rodape && y > 10) return y === 11 ? '#4a2c18' : y === 15 ? '#5a3620' : '#8a5a32';
+    if (Y % 16 === 0) return '#7a4c2c';                                   // travessa
+    return hash(X >> 1, Y >> 1, 4) > 0.9 ? '#e6cfa2' : '#f0dcb2';
+  });
+}
 function tijolo(h) {
+  if (h.interior) return reboco(h);
   pintar(h, (X, Y) => {
     const fila = Math.floor(Y / 4), off = (fila % 2) * 4, col = Math.floor((X + off) / 8), lx = (X + off) % 8, ly = Y % 4;
     if (ly === 3 || lx === 7) return '#6e3a26';
@@ -390,11 +402,132 @@ function porta(h) {
   p(0, 0, 16, 2, '#3d2414'); p(0, 7, 16, 1, '#4a2d18');
 }
 
+// ------------------------------------------------------------------ objetos dos interiores no estilo da arte
+// (contorno escuro quente, luz de cima à esquerda, madeira e dourado)
+const OURO = ['#8c6516', '#c8962e', '#e8c14d', '#fff0a8'];
+function degrau(h) {
+  const { p } = h;
+  pintar(h, (X, Y, x, y) => (y === 0 ? '#faf3e2' : y < 7 ? '#e2d5b6' : y === 7 ? '#a8977a' : y === 8 ? '#f3e9d2' : y < 15 ? '#d8c9a8' : '#9a8a6c'));
+  p(0, 6, 16, 1, '#c7b48e');
+}
+function castical(h) {
+  const { p } = h; h.draw(h.base);
+  p(3, 14, 10, 2, 'rgba(0,0,0,0.25)');
+  p(4, 12, 8, 3, OUTL); p(5, 12, 6, 2, OURO[1]); p(5, 12, 3, 1, OURO[3]);
+  p(7, 6, 3, 7, OUTL); p(7, 6, 2, 6, OURO[2]);
+  p(4, 5, 9, 2, OUTL); p(5, 5, 7, 1, OURO[2]);
+  p(6, 1, 5, 5, OUTL); p(7, 1, 3, 4, '#fbf6e6'); p(7, 1, 1, 4, '#ffffff');
+}
+function cadeiraPadre(h) {
+  const { p } = h; h.draw(h.base);
+  p(2, 14, 12, 2, 'rgba(0,0,0,0.25)');
+  p(2, 0, 12, 10, OUTL); p(3, 1, 10, 8, '#7a4626'); p(4, 2, 8, 6, '#a8252f'); p(4, 2, 8, 1, '#c84a54'); p(7, 0, 2, 2, OURO[2]);
+  p(1, 8, 14, 6, OUTL); p(2, 9, 12, 4, '#b8323c'); p(2, 9, 12, 1, '#d8606a');
+  p(2, 13, 2, 3, OUTL); p(12, 13, 2, 3, OUTL); p(1, 8, 1, 5, OURO[1]); p(14, 8, 1, 5, OURO[1]);
+}
+function pia(h) {
+  const { p } = h; h.draw(h.base);
+  p(3, 14, 10, 2, 'rgba(0,0,0,0.25)');
+  p(6, 9, 4, 6, OUTL); p(7, 9, 2, 5, '#d8c7a4');
+  p(1, 3, 14, 7, OUTL); p(2, 3, 12, 6, '#e8dcc0'); p(2, 3, 12, 1, '#faf3e2');
+  p(3, 4, 10, 3, '#2c74b8'); p(4, 4, 4, 1, '#b5e2f7');
+  p(5, 12, 6, 3, OUTL); p(6, 12, 4, 2, '#cdbb96');
+}
+function ambao(h) {
+  const { p } = h; h.draw(h.base);
+  p(3, 14, 10, 2, 'rgba(0,0,0,0.25)');
+  p(4, 7, 8, 8, OUTL); p(5, 7, 6, 7, '#7a4626'); p(5, 7, 2, 7, '#9a6538');
+  p(7, 9, 2, 4, OURO[2]); p(6, 10, 4, 1, OURO[2]);
+  p(1, 2, 14, 6, OUTL); p(2, 3, 12, 4, '#9a6538'); p(2, 3, 12, 1, '#c48a52');
+  p(3, 0, 10, 5, OUTL); p(4, 1, 8, 3, '#fbf6e6'); p(7, 1, 2, 3, '#d9d0bd'); p(9, 3, 1, 3, '#b8323c');
+}
+function sacrario(h) {
+  const { p, ctx, ox, oy } = h; h.draw(h.base);
+  ctx.fillStyle = 'rgba(255,214,120,0.25)'; ctx.beginPath(); ctx.arc(ox + 8, oy + 7, 10, 0, Math.PI * 2); ctx.fill();
+  p(3, 1, 10, 14, OUTL); p(4, 2, 8, 12, OURO[1]); p(4, 2, 2, 12, OURO[2]); p(11, 2, 1, 12, OURO[0]);
+  p(5, 0, 6, 2, OUTL); p(6, 0, 4, 1, OURO[3]);
+  p(6, 4, 4, 8, OURO[3]); p(7, 5, 2, 6, OURO[1]); p(6, 7, 4, 1, OURO[1]);
+  p(2, 14, 12, 2, OUTL); p(3, 14, 10, 1, OURO[1]);
+}
+function balcao(h) {
+  const { p, tx } = h; h.draw('h');
+  p(0, 0, 16, 6, OUTL); p(0, 1, 16, 4, '#c9c4bc'); p(0, 1, 16, 1, '#e8e4dc');
+  p(0, 6, 16, 10, OUTL); p(0, 6, 16, 9, '#8a5a32'); p(1, 7, 6, 7, '#7a4a28'); p(9, 7, 6, 7, '#7a4a28'); p(1, 7, 6, 1, '#a8703f'); p(9, 7, 6, 1, '#a8703f');
+  p(6, 10, 1, 2, OURO[2]); p(9, 10, 1, 2, OURO[2]);
+  if (tx % 3 === 0) { p(4, 1, 7, 3, '#7f8890'); p(5, 2, 5, 1, '#5c666e'); } // pia
+}
+function sofa(h) {
+  const { p, same } = h; h.draw(h.base);
+  const L = !same(-1, 0), R = !same(1, 0);
+  p(0, 15, 16, 1, 'rgba(0,0,0,0.25)');
+  p(0, 1, 16, 7, OUTL); p(0, 2, 16, 5, '#8c3a2c'); p(0, 2, 16, 1, '#b85a44');
+  p(0, 7, 16, 8, OUTL); p(0, 8, 16, 6, '#b85a44'); p(0, 8, 16, 1, '#d87a62');
+  for (let x = 5; x < 16; x += 6) p(x, 8, 1, 6, '#8c3a2c');
+  if (L) { p(0, 2, 3, 13, OUTL); p(1, 3, 2, 11, '#9c4632'); }
+  if (R) { p(13, 2, 3, 13, OUTL); p(13, 3, 2, 11, '#9c4632'); }
+}
+function livroIntencoes(h) {
+  const { p } = h; h.draw(h.base);
+  p(3, 14, 10, 2, 'rgba(0,0,0,0.25)');
+  p(6, 8, 4, 7, OUTL); p(7, 8, 2, 6, '#7a4626');
+  p(1, 3, 14, 6, OUTL); p(2, 4, 12, 4, '#9a6538');
+  p(2, 1, 12, 6, OUTL); p(3, 2, 10, 4, '#fbf6e6'); p(7, 2, 2, 4, '#d9d0bd');
+  p(4, 3, 2, 1, '#9a8f7a'); p(10, 3, 2, 1, '#9a8f7a'); p(9, 5, 1, 4, '#b8323c');
+}
+function viaSacra(h) {
+  const { p } = h; h.draw(h.wall);
+  p(3, 2, 10, 12, OUTL); p(4, 3, 8, 10, '#9a6538'); p(5, 4, 6, 8, '#f1e4c6');
+  p(7, 5, 2, 6, '#7a4626'); p(6, 7, 4, 1, '#7a4626'); p(5, 12, 6, 1, '#c9b48f');
+}
+function palco(h) {
+  const { p, same } = h;
+  pintar(h, (X, Y, x, y) => { const tab = Math.floor(Y / 4); return Y % 4 === 3 ? '#5a3620' : escolhe(['#8a5530', '#94603a', '#9c6640'], hash(tab, Math.floor((X + tab * 7) / 24), 3)); });
+  if (!same(0, 1)) { p(0, 12, 16, 4, OUTL); p(0, 12, 16, 2, '#c48a52'); }
+}
+function confessionario(h) {
+  const { p, tile } = h;
+  const cima = tile(0, -1) !== 'F';
+  h.draw(h.wall);
+  p(1, 0, 14, 16, OUTL); p(2, cima ? 3 : 0, 12, cima ? 13 : 16, '#7a4626');
+  if (cima) { for (let x = 2; x < 14; x++) { const k = Math.abs(x - 7.5); if (k < 6) p(x, 3 - Math.max(0, 2 - Math.floor((6 - k) / 2)), 1, 1, '#7a4626'); } p(7, 4, 2, 6, OURO[2]); p(5, 6, 6, 1, OURO[2]); }
+  else { p(3, 0, 10, 15, '#6a3a8a'); for (let x = 4; x < 13; x += 2) p(x, 0, 1, 15, '#4e2a6a'); p(3, 0, 10, 1, '#8a5aaa'); }
+}
+function lousa(h) {
+  const { p, same } = h;
+  h.draw(h.wall);
+  const vert = same(0, -1) || same(0, 1);
+  if (vert) {
+    const T = !same(0, -1), B = !same(0, 1);
+    p(2, T ? 1 : 0, 12, 16 - (T ? 1 : 0) - (B ? 1 : 0), OUTL); p(3, T ? 2 : 0, 10, 16 - (T ? 2 : 0) - (B ? 2 : 0), '#2f5a3a');
+    if (T) { p(6, 5, 4, 1, '#f2f2e8'); p(9, 6, 1, 2, '#f2f2e8'); p(7, 8, 2, 1, '#f2f2e8'); p(7, 9, 1, 2, '#f2f2e8'); p(7, 12, 1, 1, '#f2f2e8'); }
+    else { p(5, 2, 6, 1, '#d8e0d8'); p(5, 5, 5, 1, '#d8e0d8'); p(4, 13, 8, 1, '#9a6538'); }
+    return;
+  }
+  const L = !same(-1, 0), R = !same(1, 0);
+  p(L ? 1 : 0, 1, 16 - (L ? 1 : 0) - (R ? 1 : 0), 13, OUTL); p(L ? 2 : 0, 2, 16 - (L ? 2 : 0) - (R ? 2 : 0), 10, '#2f5a3a');
+  p(L ? 2 : 0, 12, 16 - (L ? 2 : 0) - (R ? 2 : 0), 1, '#9a6538');
+  p(4, 5, 6, 1, '#d8e0d8'); p(4, 8, 8, 1, '#d8e0d8');
+}
+function placaInfo(h) {
+  const { p } = h; h.draw(h.base);
+  p(7, 8, 2, 8, OUTL); p(2, 2, 12, 8, OUTL); p(3, 3, 10, 6, '#a8703f'); p(3, 3, 10, 1, '#d29a62');
+  p(7, 4, 2, 4, '#3f6fb5'); p(6, 5, 4, 1, '#3f6fb5');
+}
+function saida(h) {
+  const { p } = h; h.draw(h.base);
+  p(1, 4, 14, 11, OUTL); p(2, 5, 12, 9, '#a8252f'); for (let x = 3; x < 13; x += 2) p(x, 6, 1, 7, '#8c1c26');
+  p(6, 7, 4, 1, '#f0c850'); p(5, 8, 6, 1, '#f0c850'); p(7, 9, 2, 3, '#f0c850');
+}
+
 // ------------------------------------------------------------------ despacho
 const NOVOS = {
   '.': grama, u: grama, ',': caminho, z: caminho, y: rio, j: ponte, t: arvore, v: canteiro, l: poste, n: banco, d: lote, Z: grama,
   W: tijolo, w: pedra, h: madeiraPiso, q: carpete, f: pisoIgreja, m: marmore, c: tapeteVermelho, G: vitral,
   p: bancoIgreja, P: planta, b: estante, T: mesa, o: cadeira, Y: cama, r: tapete, D: porta,
+  e: degrau, k: castical, C: cadeiraPadre, U: pia, L: ambao, S: sacrario, K: balcao, s: sofa, I: livroIntencoes,
+  V: viaSacra, R: palco, F: confessionario, Q: lousa, J: lousa, i: placaInfo, E: saida,
+  // só o fundo: a peça da arte é encaixada por cima em decorarComTileset
+  N: h => h.draw('q'), X: h => h.draw(h.wall), B: h => h.draw('W'), M: h => h.draw('W'),
 };
 
 // ------------------------------------------------------------------ com o tileset (peças recortadas da arte)
@@ -448,7 +581,7 @@ export function decorarComTileset(ctx, tile, onde, w, h) {
   const bloco = (x, y, ch) => { let bw = 0, bh = 0; while (tile(x + bw, y) === ch) bw++; while (tile(x, y + bh) === ch) bh++; return [bw, bh]; };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const ch = tile(x, y);
-    if (!'ApbTYOPrR'.includes(ch) || tile(x - 1, y) === ch || tile(x, y - 1) === ch) continue;
+    if (!'ApbTYOPrRNXGBM'.includes(ch) || tile(x - 1, y) === ch || tile(x, y - 1) === ch) continue;
     const [bw, bh] = bloco(x, y, ch), bx = x * T, by = y * T, area = onde(x, y);
     if (ch === 'A') encaixarPeca(ctx, 'altar', bx - 10, by - 22, bw * T + 20, bh * T + 22);
     else if (ch === 'p') for (let i = 0; i < bw * T; i += 64) desenharPeca(ctx, 'banco_igreja', bx + i, by, Math.min(64, bw * T - i), 15);
@@ -463,6 +596,10 @@ export function decorarComTileset(ctx, tile, onde, w, h) {
     else if (ch === 'O') encaixarPeca(ctx, 'fogao', bx, by - T, T, 2 * T);
     else if (ch === 'P') encaixarPeca(ctx, area === 'igreja' ? (x < 29 ? 'imagem_maria' : 'imagem_santo') : 'planta', bx - 2, by - 10, T + 4, T + 10);
     else if (ch === 'r') desenharPeca(ctx, 'tapete_casa', bx, by, bw * T, bh * T);
+    else if (ch === 'N') encaixarPeca(ctx, 'imagem_maria', bx - 3, by - 20, T + 6, T + 20);           // Nossa Senhora do Terço
+    else if (ch === 'X') encaixarPeca(ctx, area === 'igreja' ? 'crucifixo' : 'cruz_parede', bx, by, T, T);
+    else if (ch === 'G' && bh === 1 && tile(x, y + 1) !== 'x' && tile(x, y - 1) !== 'G') encaixarPeca(ctx, 'vitral', bx + 1, by, T - 2, T);
+    else if (ch === 'B' || ch === 'M') encaixarPeca(ctx, 'quadro_avisos', bx, by - 2, bw * T, T + 4);
     else if (ch === 'R') { // cortinas do palco nas pontas
       const a = peca('cortina_palco'), k = (bh * T) / a.h;
       desenharPeca(ctx, 'cortina_palco', bx, by, a.w * k * 0.8, bh * T);
