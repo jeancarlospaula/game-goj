@@ -3,7 +3,7 @@ import { TILE, W, H, MAP, AREAS, INTERACT, GARDEN_SLOTS, LOTS, tileAt, isWalkabl
 import { renderMap, charSheet, npcSheet, drawGardenFlower, drawLot, SHIRTS, cabineRoda } from './art.js';
 import { missaNoMomento, roteiro, atoresNoMomento, faseAtual, momentosDaMissa } from './missa.js';
 import { tempoLiturgico } from './calendario.js';
-import { lotLiberado, portaEm, ZONA_PRACA_Y, FACHADAS, ENFEITES, caminhavelCidade } from './map.js';
+import { lotLiberado, portaEm, ZONA_PRACA_Y, FACHADAS, ENFEITES, caminhavelCidade, SAIDAS } from './map.js';
 import { drawPresepio, drawCoroaAdvento, drawCirio, drawVeuRoxo, drawFloresMaria, drawBandeirinhas, drawBarraca, drawLuzesNatal, drawArvoreNatal } from './art.js';
 import { BUILDINGS, DECORACOES, ACESSORIOS, RODA_VOLTA_MS, RODA_CABINES, cabineDeBaixo, PEIXES } from './city.js';
 import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
@@ -47,7 +47,7 @@ function cenaDe(id) {
   pl.grid.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'k') velas.push([x, y]); }));
   const cena = {
     id, lotId, type: b.type, chave: pl.chave, w: pl.w, h: pl.h, tile: pl.tile, walk: pl.walk, seat: pl.seat, seatFacing: pl.seatFacing, area: () => id,
-    entrada: pl.entrada, canvas: VISUAL_NOVO && pronto32() ? renderInterior32(pl) : renderInterior(pl), velas, nome: def.pessoal ? `Casa de ${b.ownerName}` : def.nome,
+    entrada: pl.entrada, porta: pl.porta, canvas: VISUAL_NOVO && pronto32() ? renderInterior32(pl) : renderInterior(pl), velas, nome: def.pessoal ? `Casa de ${b.ownerName}` : def.nome,
   };
   cenasInteriores.set(id, cena);
   return cena;
@@ -1349,7 +1349,7 @@ function draw(now) {
   }
 
   // Missões que faltam: alfinete vermelho pulando em cima do lugar; fora da tela, uma seta na borda apontando
-  if (C === CIDADE && !local?.at) desenharMarcasMissao(now);
+  if (local && !local.at) desenharMarcasMissao(now);
 
   // Placas das construções e barras de progresso das obras
   ctx.font = `600 ${Math.round(11 * dpr)}px system-ui, sans-serif`;
@@ -1475,9 +1475,31 @@ function desenharCorrenteza(now) {
 }
 
 const NOME_MISSAO = { lectio: 'Lectio', terco: 'Terço', quiz: 'Quiz', novena: 'Novena', viaSacra: 'Via Sacra' };
-function desenharMarcasMissao(now) {
+// Para onde cada marca aponta: a própria missão quando ela fica na mesma sala; senão, a porta do caminho
+// (a saída da sala onde a pessoa está, ou a porta do prédio onde fica a missão). Missões que passam pela mesma
+// porta viram uma marca só.
+const salaDe = (x, y) => (y < ZONA_PRACA_Y ? areaAt(x, y).id : 'fora');
+const meioDaPorta = portas => ({ x: portas.reduce((s, [x]) => s + x, 0) / portas.length, y: portas[0][1] });
+function alvosMissao() {
   // durante a missa, nada de marca dentro da igreja (o ambão é da liturgia)
-  const lista = missoesPendentes().filter(ms => !(missaAtual && areaAt(ms.x, ms.y).id === 'igreja')); if (!lista.length) return;
+  const lista = missoesPendentes().filter(ms => !(missaAtual && areaAt(ms.x, ms.y).id === 'igreja'));
+  const grupos = new Map();
+  for (const ms of lista) {
+    let alvo = ms, via = null;
+    if (C !== CIDADE) { if (!C.porta) continue; alvo = C.porta; via = 'saia'; }
+    else {
+      const eu = salaDe(local.x, local.y), la = salaDe(ms.x, ms.y);
+      if (eu !== la && eu !== 'fora' && SAIDAS[eu]) { alvo = meioDaPorta(SAIDAS[eu]); via = 'saia'; }
+      else if (eu !== la) { const f = FACHADAS.find(f => f.id === la); if (f) { alvo = meioDaPorta(f.porta); via = 'entre'; } }
+    }
+    const k = alvo.x + ',' + alvo.y;
+    if (!grupos.has(k)) grupos.set(k, { x: alvo.x, y: alvo.y, via, nomes: [] });
+    grupos.get(k).nomes.push(NOME_MISSAO[ms.id]);
+  }
+  return [...grupos.values()];
+}
+function desenharMarcasMissao(now) {
+  const lista = alvosMissao(); if (!lista.length) return;
   const W2 = canvas.width, H2 = canvas.height, m = 26 * dpr;
   ctx.font = `800 ${Math.round(11 * dpr)}px system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1493,7 +1515,7 @@ function desenharMarcasMissao(now) {
       ctx.beginPath(); ctx.moveTo(sx - 5 * dpr, sy + 5 * dpr); ctx.lineTo(sx, sy + 13 * dpr); ctx.lineTo(sx + 5 * dpr, sy + 5 * dpr); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.fillText('!', sx, sy + 1);
-      const t = NOME_MISSAO[ms.id], tw = ctx.measureText(t).width + 10 * dpr;
+      const t = ms.nomes.join(' · ') + (ms.via ? ` · ${ms.via} aqui` : ''), tw = ctx.measureText(t).width + 10 * dpr;
       ctx.fillStyle = 'rgba(160,20,20,.9)'; roundRect(sx - tw / 2, sy - r - 18 * dpr, tw, 15 * dpr, 4 * dpr); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.fillText(t, sx, sy - r - 10 * dpr);
     } else {
@@ -1505,7 +1527,7 @@ function desenharMarcasMissao(now) {
       ctx.fillStyle = '#e02020'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * dpr;
       ctx.beginPath(); ctx.moveTo(12 * dpr, 0); ctx.lineTo(-7 * dpr, -9 * dpr); ctx.lineTo(-7 * dpr, 9 * dpr); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.restore();
-      const t = NOME_MISSAO[ms.id], tw = ctx.measureText(t).width + 10 * dpr;
+      const t = ms.nomes.join(' · '), tw = ctx.measureText(t).width + 10 * dpr;
       const lx = ax - Math.cos(ang) * 26 * dpr, ly = ay - Math.sin(ang) * 22 * dpr;
       ctx.globalAlpha = a; ctx.fillStyle = 'rgba(160,20,20,.9)'; roundRect(lx - tw / 2, ly - 7.5 * dpr, tw, 15 * dpr, 4 * dpr); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.fillText(t, lx, ly + 1); ctx.globalAlpha = 1;

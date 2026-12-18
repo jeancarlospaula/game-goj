@@ -58,12 +58,12 @@ export const ENFEITES = [
   { sprite: 'horta', s32: 'horta_canteiros', cx: 728, by: 576, px: 704, py: 540, base: 35, solido: [44, 34, 3, 2] }, // a horta ocupa duas fileiras: as duas são sólidas
 ];
 // Portas: pisar leva para o outro lado. De fora para dentro (porta da fachada) e de dentro para fora (porta da sala).
+export const SAIDAS = { igreja: [[28, 20], [29, 20], [30, 20]], salao: [[8, 20], [9, 20]], pastoral: [[49, 20], [50, 20]] };
 export const PORTAS = (() => {
   const m = {};
-  const saidas = { igreja: [[28, 20], [29, 20], [30, 20]], salao: [[8, 20], [9, 20]], pastoral: [[49, 20], [50, 20]] };
   for (const f of FACHADAS) {
     for (const [x, y] of f.porta) m[x + ',' + y] = { ...f.entra, d: 3 };
-    for (const [x, y] of saidas[f.id]) m[x + ',' + y] = { x: f.porta[0][0], y: f.porta[0][1] + 1, d: 0 };
+    for (const [x, y] of SAIDAS[f.id]) m[x + ',' + y] = { x: f.porta[0][0], y: f.porta[0][1] + 1, d: 0 };
   }
   return m;
 })();
