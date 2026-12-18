@@ -1,6 +1,8 @@
 // Pixel art gerada por código: tiles do mapa e personagens.
 import { TILE, W, H, MAP, tileAt, areaAt } from './map.js';
 import { anguloRoda, RODA_CABINES } from './city.js';
+import { VISUAL_NOVO, desenharNovo, casaNova } from './art-novo.js';
+export { VISUAL_NOVO };
 export { cabineDeBaixo } from './city.js';
 
 // ------------------------------------------------------------------ paletas de avatar
@@ -248,6 +250,8 @@ function drawTile(ctx, ch, tx, ty) {
   const p = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(ox + x, oy + y, w, h); };
   const same = (dx, dy) => M.tile(tx + dx, ty + dy) === ch;
   const r = s => rnd(tx, ty, s);
+  // visual "Novo" (escolhido em Ajustes): desenha por cima do clássico os tiles que ele conhece
+  if (VISUAL_NOVO && desenharNovo(ch, { ctx, p, same, r, tx, ty, ox, oy, tile: (dx, dy) => M.tile(tx + dx, ty + dy), base: M.base(tx, ty), wall: M.wall(tx, ty), draw: c => drawTile(ctx, c, tx, ty) })) return;
 
   switch (ch) {
     case '.': {
@@ -764,6 +768,7 @@ export function buildingSprite(type, roofColor) {
   const grama = () => { P(3, 35, 58, 42, '#5b9e48'); for (let i = 0; i < 40; i++) P(4 + ((i * 37) % 55), 36 + ((i * 23) % 40), 1, 2, i % 2 ? '#4c8a3c' : '#74b85c'); };
 
   const casa = ({ wall, roof, windows = 2, door = '#7a4b2a', top = 24, chimney = false }) => {
+    if (VISUAL_NOVO) return casaNova(P, shade, { wall, roof, windows, door, top, chimney });
     P(4, 77, 56, 2, 'rgba(0,0,0,0.25)');
     if (chimney) { P(46, top - 10, 7, 14, '#8a5a3c'); P(45, top - 11, 9, 2, '#6b4426'); }
     P(4, 50, 56, 27, wall); P(4, 50, 56, 2, shade(wall, -30)); P(4, 73, 56, 4, shade(wall, -25));

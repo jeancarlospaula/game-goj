@@ -1300,6 +1300,16 @@ export async function openPerfil(app, data) {
       h('p', { class: 'muted small' }, restam
         ? `É assim que o grupo te vê na cidade, no chat e no Quadro. Você pode trocar ${tn.max} vezes a cada ${tn.dias} dias (${restam === tn.max ? 'nenhuma troca usada' : `resta ${restam}`}).`
         : `Você já trocou o nome ${tn.max} vezes nos últimos ${tn.dias} dias. Poderá trocar de novo a partir de ${new Date(tn.liberaEm).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}.`),
+      h('h3', {}, '🎨 Visual do jogo'),
+      (() => {
+        const atual = localStorage.getItem('visual') === 'novo' ? 'novo' : 'classico';
+        const trocar = v => { if (v === atual) return; localStorage.setItem('visual', v); location.reload(); };
+        return h('div', {},
+          h('div', { class: 'linha-form' },
+            h('button', { class: 'mini' + (atual === 'classico' ? ' primary' : ''), onclick: () => trocar('classico') }, atual === 'classico' ? '✔ Clássico' : 'Clássico'),
+            h('button', { class: 'mini' + (atual === 'novo' ? ' primary' : ''), onclick: () => trocar('novo') }, atual === 'novo' ? '✔ Novo (teste)' : 'Novo (teste)')),
+          h('p', { class: 'muted small' }, 'O visual novo tem grama, caminhos de pedra, rio, árvores, pisos e casas mais detalhados. Só muda na sua tela; o jogo recarrega ao trocar.'));
+      })(),
       h('h3', {}, '🔔 Avisos no celular'),
       secaoPush(app),
       h('h3', {}, '🎂 Data de nascimento'),
