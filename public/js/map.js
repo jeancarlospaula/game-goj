@@ -3,21 +3,25 @@
 
 export const TILE = 16;
 export const W = 60;
-export const H = 126;
+export const H = 134;
 
 // Áreas (retângulos externos, incluindo paredes)
 export const AREAS = {
   igreja:   { name: 'Igreja Matriz',      x: 17, y: 2,  w: 25, h: 19 },
   salao:    { name: 'Salão Paroquial',    x: 2,  y: 7,  w: 14, h: 14 }, // à esquerda da Igreja, porta para a praça
   pastoral: { name: 'Centro de Pastoral', x: 43, y: 7,  w: 15, h: 14 }, // à direita da Igreja, porta para a praça
-  bairro:   { name: 'Bairro da Paróquia', x: 1,  y: 44, w: 58, h: 80 },
+  bairro:   { name: 'Bairro da Paróquia', x: 1,  y: 44, w: 58, h: 88 },
 };
 
 // Lotes do bairro: área de 4x3 tiles (cercada); a linha de baixo é a calçada.
 // Cada fileira é liberada quando o grupo conclui um certo número de fases.
 // As 4 primeiras fileiras abrem só com fases; da 5ª em diante, a cidade cresce para o sul quando as fileiras
 // de cima estão 75% construídas (e o grupo tem fases suficientes).
-const LOT_ROWS = [0, 3, 7, 12, 18, 25, 32, 40, 50, 60].map((unlock, i) => ({ y: 46 + i * 8, unlock }));
+// Entre a 5ª e a 6ª fileira fica o lago grande do bairro (LAGO_BAIRRO): as fileiras de baixo começam 8 tiles depois.
+const LOT_ROWS = [0, 3, 7, 12, 18, 25, 32, 40, 50, 60].map((unlock, i) => ({ y: 46 + i * 8 + (i >= 5 ? 8 : 0), unlock }));
+// Lago grande no meio dos terrenos: [linha, x inicial, x final] (margem irregular); a avenida passa por uma ponte
+export const LAGO_BAIRRO = [[86, 14, 44], [87, 8, 50], [88, 5, 53], [89, 6, 54], [90, 9, 52], [91, 16, 43]];
+const ILHOTA = [[39, 88], [40, 88], [41, 88], [39, 89], [40, 89], [41, 89]];   // ilhota com uma árvore no meio do lago
 export const OCUPACAO_PARA_CRESCER = 0.75;
 const LOT_XS = [3, 9, 15, 21, 33, 39, 45, 51];
 // Para o bairro não parecer um tabuleiro: cada rua acompanha uma onda suave (os lotes sobem e descem com ela)
@@ -50,7 +54,8 @@ export const RUAS = LOT_ROWS.map((r, ri) => {
   return topo;
 });
 // Avenida que desce da ponte para o bairro, fazendo curvas leves (coluna da esquerda das duas)
-export const AVENIDA_X = y => (y < 46 ? 29 : 29 + Math.round(Math.sin((y - 46) / 7)));
+const avenida0 = y => (y < 46 ? 29 : 29 + Math.round(Math.sin((y - 46) / 7)));
+export const AVENIDA_X = y => avenida0(y < 84 ? y : y <= 93 ? 84 : y - 10);   // reta sobre a ponte do lago, e a curva continua depois
 export const lotById = id => LOTS.find(l => l.id === id);
 // O lote está liberado? Devolve { ok, motivo }
 export function lotLiberado(lot, fases, buildings) {
@@ -236,6 +241,13 @@ function build() {
   for (let y = 38; y < H - 2; y++) { const x = AVENIDA_X(y); set(x, y, ','); set(x + 1, y, ','); }   // avenida da ponte ao bairro
   for (const topo of RUAS) for (let x = topo.ini; x <= topo.fim; x++) { set(x, topo[x], ','); set(x, topo[x] + 1, ','); }   // ruas
   for (const l of LOTS) rect(l.x, l.y, l.w, l.h, 'd');
+  // lago grande: água, e a avenida atravessa por uma ponte de madeira
+  for (const [y, x0, x1] of LAGO_BAIRRO) for (let x = x0; x <= x1; x++) {
+    const ax = AVENIDA_X(y);
+    set(x, y, x === ax || x === ax + 1 ? 'j' : 'y');
+  }
+  for (const [x, y] of ILHOTA) set(x, y, '.');
+  set(40, 88, 't'); set(41, 89, 'v');
   // árvores e canteiros soltos na grama entre as fileiras: nunca na frente de um lote (por onde se entra),
   // nem colados do lado dele, nem a menos de um tile da avenida
   const sorteio = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };

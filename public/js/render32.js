@@ -213,10 +213,12 @@ function plantasBaixas(ctx) {
 }
 
 // ------------------------------------------------------------------ laguinho da praça (água acima do rio), em curva
-const ehLago = (x, y) => y < 40 && y > ZONA_PRACA_Y && tileAt(x, y) === 'y';
+// água parada (laguinho da praça e lago grande do bairro): tudo menos o rio, que corre nas linhas 40 a 46
+const foraDoRio = y => y > ZONA_PRACA_Y && (y < 40 || y > 46);
+const ehLago = (x, y) => foraDoRio(y) && (tileAt(x, y) === 'y' || tileAt(x, y) === 'j');
 function laguinho(ctx) {
   const cels = [];
-  for (let y = ZONA_PRACA_Y + 1; y < 40; y++) for (let x = 0; x < W; x++) if (ehLago(x, y)) cels.push([(x + 0.5) * R, (y + 0.5) * R]);
+  for (let y = ZONA_PRACA_Y + 1; y < H; y++) for (let x = 0; x < W; x++) if (ehLago(x, y)) cels.push([(x + 0.5) * R, (y + 0.5) * R]);
   if (!cels.length) return;
   const p = atlas.agua_rio, t = atlas.terra_caminho;
   const pad = (px, py) => { const c = document.createElement('canvas'); c.width = c.height = R; c.getContext('2d').drawImage(img, px, py, R, R, 0, 0, R, R); return ctx.createPattern(c, 'repeat'); };
@@ -235,6 +237,14 @@ function laguinho(ctx) {
   ctx.strokeStyle = 'rgba(200,235,255,0.55)'; ctx.lineWidth = 2;   // reflexo na beira de cima
   for (const [x, y] of cels) if (!cels.some(([a, b]) => a === x && b === y - R)) { ctx.beginPath(); ctx.arc(x, y, R * 0.78 - 3, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
   ctx.restore();
+  // ponte de madeira por cima (a avenida do bairro), passando um pouco da margem nas duas pontas
+  for (let y = ZONA_PRACA_Y + 1; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!foraDoRio(y) || tileAt(x, y) !== 'j') continue;
+    const i = tileAt(x - 1, y) !== 'j' ? 0 : tileAt(x + 1, y) !== 'j' ? 2 : 1;
+    if (tileAt(x, y - 1) !== 'j') cel(ctx, 'ponte_madeira', i, 0, x * R, y * R - 12);
+    if (tileAt(x, y + 1) !== 'j') cel(ctx, 'ponte_madeira', i, 0, x * R, y * R + 12);
+    cel(ctx, 'ponte_madeira', i, 0, x * R, y * R);
+  }
 }
 
 // ------------------------------------------------------------------ água: vitórias-régias e pedras na margem
@@ -243,12 +253,13 @@ function enfeitesAgua(ctx) {
   const agua = (x, y) => tileAt(x, y) === 'y';
   for (let y = ZONA_PRACA_Y + 1; y < H; y++) for (let x = 0; x < W; x++) {
     if (!agua(x, y)) continue;
-    const lago = y < 40;
+    const lago = foraDoRio(y);
+    if (lago && [[-1, 0], [1, 0], [-2, 0], [2, 0]].some(([i, j]) => tileAt(x + i, y + j) === 'j')) continue;   // perto da ponte, nada
     const beiraCima = !agua(x, y - 1) && tileAt(x, y - 1) !== 'j', beiraBaixo = !agua(x, y + 1) && tileAt(x, y + 1) !== 'j';
-    if ((lago || !beiraCima) && hash(x, y, 51) < (lago ? 0.4 : 0.07)) cel(ctx, 'vitoria_regia', Math.floor(hash(x, y, 52) * 3), 0, x * R, y * R);
+    if ((lago || !beiraCima) && hash(x, y, 51) < (y < 40 ? 0.4 : lago ? 0.1 : 0.07)) cel(ctx, 'vitoria_regia', Math.floor(hash(x, y, 52) * 3), 0, x * R, y * R);
     if (lago) {                                    // no laguinho: pedras em volta, onde a margem faz curva
       const fora = [[0, -1], [1, 0], [0, 1], [-1, 0]].filter(([i, j]) => !agua(x + i, y + j));
-      fora.forEach(([i, j], k) => { if (hash(x, y, 57 + k) < 0.4) cel(ctx, 'pedras_margem', Math.floor(hash(x, y, 60 + k) * 3), 0, x * R + i * 20, y * R + j * 20); });
+      fora.forEach(([i, j], k) => { if (hash(x, y, 57 + k) < (y < 40 ? 0.4 : 0.22)) cel(ctx, 'pedras_margem', Math.floor(hash(x, y, 60 + k) * 3), 0, x * R + i * 20, y * R + j * 20); });
       continue;
     }
     if (beiraCima && hash(x, y, 53) < 0.24) cel(ctx, 'pedras_margem', Math.floor(hash(x, y, 54) * 3), 0, x * R, y * R - 12);
