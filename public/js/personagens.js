@@ -11,6 +11,7 @@ const CHAVE_ROUPA = ['camiseta', 'xadrez', 'moletom', 'vestido'];
 
 const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255, 255]; };
 const tom = (c, k) => [Math.max(0, Math.min(255, c[0] + k)), Math.max(0, Math.min(255, c[1] + k)), Math.max(0, Math.min(255, c[2] + k)), c[3] ?? 255];
+const mistura = (a, b, k) => a.map((v, i) => Math.round(v * (1 - k) + b[i] * k));
 const tons = h => { const b = hex(h); return { esc: tom(b, -48), som: tom(b, -24), base: b, luz: tom(b, 26), brilho: tom(b, 48) }; };
 const CONT = hex('#2b1c14');
 const OURO = ['#8c6516', '#c8962e', '#e8c14d', '#fff0a8'].map(hex);
@@ -36,12 +37,34 @@ class Tela {
       if (v <= 1) this.p(i, j, borda && v > 1 - 2.2 / Math.max(rx, ry) ? borda : c);
     }
   }
+  // contorno de 1 px em volta de tudo o que já foi desenhado
+  contorno(c) {
+    const a = (x, y) => x >= 0 && y >= 0 && x < this.w && y < this.h && this.d[(y * this.w + x) * 4 + 3] > 0;
+    const marca = [];
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (!a(x, y) && (a(x - 1, y) || a(x + 1, y) || a(x, y - 1) || a(x, y + 1))) marca.push([x, y]);
+    for (const [x, y] of marca) this.p(x, y, c);
+  }
+  sobre(o) { for (let i = 0; i < o.d.length; i += 4) if (o.d[i + 3]) { this.d[i] = o.d[i]; this.d[i + 1] = o.d[i + 1]; this.d[i + 2] = o.d[i + 2]; this.d[i + 3] = 255; } }
   sombra(cx, cy, rx, ry, a) { for (let j = Math.floor(cy - ry); j <= cy + ry; j++) for (let i = Math.floor(cx - rx); i <= cx + rx; i++) if (((i - cx) / rx) ** 2 + ((j - cy) / ry) ** 2 <= 1) this.p(i, j, [20, 12, 6, a]); }
 }
 
+// cápsula afinando de (ax,ay) raio ra até (bx,by) raio rb; pinta(x, y, h ao longo 0..1, v de -1 (lado da luz) a 1)
+function capsula(ax, ay, bx, by, ra, rb, pinta) {
+  const ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey, L = Math.sqrt(L2) || 1;
+  let nx = L2 ? -ey / L : 1, ny = L2 ? ex / L : 0;
+  if (nx < 0 || (nx === 0 && ny < 0)) { nx = -nx; ny = -ny; }
+  const R = Math.max(ra, rb) + 1;
+  for (let y = Math.floor(Math.min(ay, by) - R); y <= Math.max(ay, by) + R; y++)
+    for (let x = Math.floor(Math.min(ax, bx) - R); x <= Math.max(ax, bx) + R; x++) {
+      const px = x + 0.5 - ax, py = y + 0.5 - ay;
+      const h = L2 ? Math.max(0, Math.min(1, (px * ex + py * ey) / L2)) : 0;
+      const qx = px - h * ex, qy = py - h * ey, r = ra + (rb - ra) * h;
+      if (qx * qx + qy * qy <= r * r) pinta(x, y, h, (qx * nx + qy * ny) / r);
+    }
+}
+
 // ---------------------------------------------------------------- um quadro
-function quadro({ pele = 0, cabelo = 0, penteado = 'curto', camisa = 1, roupa = 'camiseta', calca = 0, acc = null, veste = null }, direcao, q, pose) {
-  const t = new Tela(PW, PH);
+export function quadro({ pele = 0, cabelo = 0, penteado = 'curto', camisa = 1, roupa = 'camiseta', calca = 0, acc = null, veste = null }, direcao, q, pose) {
   const P = tons(SKINS[pele] || SKINS[0]);
   const CB = tons(HAIRS[cabelo] || HAIRS[0]);
   const CM = tons(SHIRTS[camisa] || SHIRTS[0]);
@@ -52,131 +75,169 @@ function quadro({ pele = 0, cabelo = 0, penteado = 'curto', camisa = 1, roupa = 
   const sent = pose === 'sentado';
   const oy = bob + (sent ? 6 : 0);
   const cx = 16;
-  t.sombra(cx, 61, 9, 2, 70);
-
-  // pernas
-  const perna = (x, y0, comp, cor, dx = 0) => {
-    t.r(x - 1, y0, 6, comp + 1, CONT);
-    t.r(x, y0, 4, comp, cor.base); t.r(x, y0, 1, comp, cor.luz); t.r(x + 3, y0, 1, comp, cor.som);
-    t.r(x - 1 + dx, y0 + comp - 1, 7, 4, CONT);
-    t.r(x + dx, y0 + comp, 5, 2, SAPATO[0]); t.r(x + dx, y0 + comp, 5, 1, SAPATO[1]);
+  const d = direcao === 'direita' ? 1 : direcao === 'esquerda' ? -1 : 0;
+  // O corpo é desenhado numa camada própria, em formas arredondadas (cápsulas), e ganha um contorno único em volta
+  // da silhueta inteira no fim: assim braço, tronco e perna se juntam sem caixas nem linhas retas por dentro.
+  const b = new Tela(PW, PH);
+  const ty0 = 31 + oy;
+  const ccx = cx + (lado ? d * 0.5 : 0);
+  const quadril = ty0 + 15.5, chao = 58.5;
+  // meia-largura do tronco por linha: ombro arredondado, peito, cintura um pouco mais fina, quadril
+  const T = lado ? [3.6, 4.8, 5.4, 5.6, 5.6, 5.5, 5.3, 5.1, 5, 4.9, 4.9, 4.9, 4.9, 5, 5.1, 5.2, 5.2]
+    : [4.2, 5.6, 6.2, 6.4, 6.4, 6.3, 6.1, 5.9, 5.7, 5.5, 5.4, 5.4, 5.4, 5.5, 5.7, 5.9, 6];
+  const sombreia = (k, v) => (v < -0.35 ? k.luz : v > 0.45 ? k.som : k.base);
+  const membro = (ax, ay, bx, by, ra, rb, cor, op = {}) => capsula(ax, ay, bx, by, ra, rb, (x, y, h, v) => {
+    let c = op.longe ? (v < -0.2 ? cor.base : cor.som) : sombreia(cor, v);
+    if (op.borda && Math.abs(v) > 0.7 && (op.borda === 2 || Math.sign(v) === op.borda)) c = mistura(cor.esc, CONT, 0.5);
+    b.p(x, y, c);
+  });
+  // tronco/veste: preenche linha a linha; extra(k) alarga, curva arredonda a barra, barra pinta a última linha
+  const tronco = (cor, ate, { extra = () => 0, curva = 0, barra = null, xadrez = false } = {}) => {
+    for (let y = ty0; y <= ate; y++) {
+      const k = y - ty0, hw = T[Math.min(k, 16)] + extra(k);
+      for (let x = Math.floor(ccx - hw - 1); x <= ccx + hw + 1; x++) {
+        const rel = (x + 0.5 - ccx) / hw;
+        if (Math.abs(rel) > 1) continue;
+        const fundo = ate - rel * rel * curva;
+        if (y > fundo) continue;
+        let c = rel < -0.62 ? cor.luz : rel > 0.5 ? cor.som : cor.base;
+        if (xadrez) {
+          if (((x >> 1) + (y >> 1)) % 2 === 0) c = rel < -0.62 ? cor.base : cor.som;
+          if (x % 4 === 0 && y % 4 === 0) c = cor.esc;
+        }
+        if (k === 1 && rel > -0.6 && rel < 0.1) c = cor.brilho;
+        if (barra && y > fundo - 1) c = barra;
+        b.p(x, y, c);
+      }
+    }
   };
-  if (!veste && !sent) {
+  const faixa = (y, extra, cor) => { const hw = T[Math.min(y - ty0, 16)] + extra; for (let x = Math.floor(ccx - hw); x <= ccx + hw; x++) if (Math.abs((x + 0.5 - ccx) / hw) <= 1) b.p(x, y, cor); };
+
+  // ---------------- pernas e sapatos
+  const SAP = { esc: tom(SAPATO[0], -20), som: SAPATO[0], base: SAPATO[0], luz: SAPATO[1] };
+  const sapato = (fx, fy, longe) => (lado ? membro(fx - d * 0.8, fy, fx + d * 1.6, fy, 1.9, 1.7, SAP, { longe }) : membro(fx - 1, fy, fx + 1, fy, 1.9, 1.9, SAP, { longe }));
+  const perna = (hx, fx, fy, longe) => { membro(hx, quadril, fx, fy - 1.5, 2.7, 2.1, CL, { longe }); sapato(fx, fy, longe); };
+  if (veste) {
+    if (lado) sapato(ccx + d * 0.5, chao); else { sapato(cx - 3, chao); sapato(cx + 3, chao); }
+  } else if (sent) {
     if (lado) {
-      const d = direcao === 'direita' ? 1 : -1;
-      perna(cx - 3 - passo * 3 * d, 48 + oy, 10, CL, d);
-      perna(cx - 1 + passo * 3 * d, 48 + oy, 10, CL, d);
-    } else {
-      perna(cx - 6, 48 + oy - (passo > 0 ? 2 : 0), 10, CL);
-      perna(cx + 2, 48 + oy - (passo < 0 ? 2 : 0), 10, CL);
+      membro(ccx, quadril, ccx + 5 * d, quadril + 0.5, 2.8, 2.6, CL);
+      membro(ccx + 5 * d, quadril + 0.5, ccx + 5 * d, chao - 1.5, 2.4, 2.1, CL); sapato(ccx + 5 * d, chao);
+    } else for (const s of [-1, 1]) {
+      membro(cx + s * 3, quadril, cx + s * 3, quadril + 2.5, 2.9, 3, CL);
+      membro(cx + s * 3, quadril + 2.5, cx + s * 3, chao - 1.5, 2.4, 2.1, CL); sapato(cx + s * 3, chao);
     }
-  } else if (sent && !veste) {
-    for (const x of [cx - 6, cx + 2]) {
-      t.r(x - 1, 44 + oy, 6, 6, CONT); t.r(x, 44 + oy, 4, 5, CL.base); t.r(x, 44 + oy, 4, 1, CL.luz);
-      t.r(x - 1, 48 + oy, 6, 6, CONT); t.r(x, 48 + oy, 4, 5, CL.som);
-      t.r(x - 1, 53 + oy, 7, 3, CONT); t.r(x, 53 + oy, 5, 2, SAPATO[0]);
-    }
+  } else if (lado) {
+    const pf = passo * d * 3.5;
+    perna(ccx - d * 0.5, ccx - (passo ? pf : d), chao, true);          // perna de trás, mais escura
+    perna(ccx - d * 0.5, ccx + (passo ? pf : d * 0.5), chao, false);
+  } else {
+    const ordem = passo > 0 ? [1, -1] : [-1, 1];                       // a perna que vem para a frente é desenhada por cima
+    for (const s of ordem) perna(cx + s * 2.8, cx + s * 2.9, chao + (passo === -s ? 1 : passo === s ? -1.5 : 0), false);
   }
 
-  // tronco
-  const ty0 = 31 + oy;
-  const larg = lado ? 12 : 16;
-  const x0 = cx - larg / 2;
+  // ---------------- braços (pele, manga por cima, mão redonda)
+  const padre = veste?.tipo === 'padre';
+  const corVeste = veste && (veste.tipo === 'padre' || veste.tipo === 'diacono') ? tons(veste.cor) : null;
+  const curta = !veste && (roupa === 'camiseta' || roupa === 'vestido');
+  const manga = veste ? corVeste || tons('#fbfbf7') : CM;
+  const braco = (sx, sy, ex, ey, hx, hy2, op = {}) => {
+    membro(sx, sy, ex, ey, 2.0, 1.8, P, op); membro(ex, ey, hx, hy2, 1.8, 1.6, P, op);
+    if (curta) membro(sx, sy, sx + (ex - sx) * 0.85, sy + (ey - sy) * 0.85, 2.5, 2.4, manga, op);
+    else {
+      membro(sx, sy, ex, ey, 2.2, 2.1, manga, op);
+      membro(ex, ey, ex + (hx - ex) * 0.85, ey + (hy2 - ey) * 0.85, 2.1, veste ? 2.7 : 2.0, manga, op);
+    }
+    if (!op.semMao) membro(hx, hy2, hx, hy2 + (op.maoDy ?? 1.2), 1.75, 1.6, P, { longe: op.longe });
+  };
+  const reto = (sx, sy, hx, hy2, op) => braco(sx, sy, (sx + hx) / 2, (sy + hy2) / 2, hx, hy2, op);
+  const ombro = s => [ccx + s * 5.8, ty0 + 3.2];
+  const ombroLado = [ccx - d * 0.3, ty0 + 3.4];
+  if (lado && passo && !pose) reto(...ombroLado, ccx - passo * d * 3.6, ty0 + 12.8, { longe: true });   // braço do outro lado
+
+  // ---------------- tronco: roupa ou vestes
   if (veste) {
     const alva = tons('#f4f1ea');
-    const fim = sent ? 58 : 61;
-    for (let y = ty0; y < fim; y++) {
-      const hw = Math.floor(larg / 2 + (y - ty0) / (fim - ty0) * 3);
-      t.r(cx - hw - 1, y, hw * 2 + 2, 1, CONT); t.r(cx - hw, y, hw * 2, 1, alva.base); t.p(cx - hw, y, alva.luz); t.p(cx + hw - 1, y, alva.som);
-    }
-    t.r(cx - 6, fim - 2, 12, 2, SAPATO[0]);
-    if (veste.tipo === 'padre') {
-      const cas = tons(veste.cor);
-      for (let y = ty0; y < 54; y++) {
-        const hw = Math.floor(larg / 2 + 2 + (y - ty0) / (54 - ty0) * 3);
-        t.r(cx - hw - 1, y, hw * 2 + 2, 1, CONT); t.r(cx - hw, y, hw * 2, 1, cas.base);
-        t.p(cx - hw, y, cas.luz); t.p(cx - hw + 1, y, cas.luz); t.p(cx + hw - 1, y, cas.som);
-        if (y === ty0 + 1 || y === 53) t.r(cx - hw, y, hw * 2, 1, OURO[1]);
-      }
-      t.r(cx - 1, ty0 + 2, 2, 20, OURO[2]); t.r(cx - 5, ty0 + 6, 10, 2, OURO[2]); t.r(cx - 1, ty0 + 2, 1, 20, OURO[3]);
-    } else if (veste.tipo === 'diacono') {
-      const dal = tons(veste.cor);
-      for (let y = ty0; y < 52; y++) { t.r(x0 - 3, y, larg + 6, 1, CONT); t.r(x0 - 2, y, larg + 4, 1, dal.base); t.p(x0 - 2, y, dal.luz); }
-      t.r(x0 - 2, ty0 + 8, larg + 4, 2, OURO[2]); t.r(x0 - 2, ty0 + 16, larg + 4, 2, OURO[2]);
-      t.r(cx - 7, ty0, 2, 18, tom(dal.base, 30));
-    } else if (veste.tipo === 'coroinha') {
-      const bat = tons('#a4232d');
-      for (let y = ty0; y < 59; y++) { const hw = Math.floor(larg / 2 + (y - ty0) / (59 - ty0) * 2); t.r(cx - hw - 1, y, hw * 2 + 2, 1, CONT); t.r(cx - hw, y, hw * 2, 1, bat.base); t.p(cx - hw, y, bat.luz); }
-      const sob = tons('#fbfbf7');
-      for (let y = ty0; y < ty0 + 15; y++) { const hw = Math.floor(larg / 2 + 1 + (y - ty0) / 15 * 3); t.r(cx - hw - 1, y, hw * 2 + 2, 1, CONT); t.r(cx - hw, y, hw * 2, 1, sob.base); t.p(cx + hw - 1, y, sob.som); }
-    } else if (veste.tipo === 'acolito') {
-      t.r(x0, ty0 + 13, larg, 2, hex('#c8962e'));             // cíngulo dourado na alva
+    const fimAlva = sent ? 57 : 59;
+    const evase = (k, quanto) => (k > 16 ? (k - 16) / (fimAlva - ty0 - 16) * quanto : 0);
+    if (veste.tipo === 'coroinha') {
+      tronco(tons('#a4232d'), fimAlva, { extra: k => 0.3 + evase(k, 1.8) });
+      tronco(tons('#fbfbf7'), ty0 + 15, { extra: k => 0.8 + k * 0.15, curva: 1, barra: hex('#d8d0c0') });
+    } else {
+      tronco(alva, fimAlva, { extra: k => 0.3 + evase(k, 2.6) });
+      if (padre) {
+        const fim = Math.min(fimAlva - 4, ty0 + 22);
+        tronco(corVeste, fim, { extra: k => 1.3 + (k > 8 ? (k - 8) * 0.22 : 0), curva: 2.5, barra: OURO[1] });
+        const bx = lado ? Math.floor(ccx + d * 2) : cx - 1;
+        b.r(bx, ty0 + 1, lado ? 1 : 2, fim - ty0 - 2, OURO[2]); b.r(bx, ty0 + 1, 1, fim - ty0 - 2, OURO[3]);
+        if (!lado) b.r(cx - 5, ty0 + 6, 10, 2, OURO[2]);
+      } else if (veste.tipo === 'diacono') {
+        const fim = Math.min(fimAlva - 6, ty0 + 21);
+        tronco(corVeste, fim, { extra: () => 1.5 });
+        faixa(ty0 + 8, 1.5, OURO[2]); faixa(ty0 + 16, 1.5, OURO[2]);
+        if (!lado) for (let i = 0; i < 14; i++) b.r(Math.round(ccx - 5 + i * 0.75), ty0 + 1 + i, 2, 1, tom(corVeste.base, 34));
+      } else if (veste.tipo === 'acolito') { faixa(ty0 + 13, 0.3, OURO[1]); faixa(ty0 + 14, 0.3, OURO[0]); }
     }
   } else {
-    t.r(x0 - 1, ty0, larg + 2, 18, CONT);
-    for (let y = ty0 + 1; y < ty0 + 17; y++) for (let x = x0; x < x0 + larg; x++) {
-      let cor = CM.base;
-      if (roupa === 'xadrez') {
-        if (((x >> 1) + (y >> 1)) % 2 === 0) cor = CM.som;
-        if (x % 4 === 0 && y % 4 === 0) cor = CM.esc;
-      }
-      if (x === x0) cor = CM.luz;
-      if (x >= x0 + larg - 2) cor = CM.som;
-      t.p(x, y, cor);
-    }
-    t.r(x0 + 1, ty0 + 1, larg - 2, 1, CM.brilho);
-    t.apaga(x0 - 1, ty0); t.apaga(x0 + larg, ty0); t.p(x0, ty0, CONT); t.p(x0 + larg - 1, ty0, CONT);
-    t.r(x0, ty0 + 12, larg, 1, CM.som);
-    if (!lado && direcao !== 'costas') {
+    tronco(CM, ty0 + 16, { xadrez: roupa === 'xadrez' });
+    faixa(ty0 + 16, -0.4, CM.som);                                                             // barra da camisa
+    if (direcao === 'frente') {
       if (roupa === 'moletom') {
-        t.r(x0 + 3, ty0 + 11, larg - 6, 4, CM.som); t.r(x0 + 3, ty0 + 11, larg - 6, 1, CM.esc);
-        t.r(cx - 4, ty0 + 1, 8, 3, CM.som); t.r(cx - 3, ty0 + 1, 6, 1, CM.esc);
-        t.p(cx - 2, ty0 + 5, BRANCO); t.p(cx + 1, ty0 + 5, BRANCO);
-      } else { t.r(cx - 3, ty0 + 1, 6, 2, P.base); t.r(cx - 2, ty0 + 3, 4, 1, P.som); }
-    }
-    if (roupa === 'moletom' && direcao === 'costas') t.r(x0 + 2, ty0, larg - 4, 4, CM.som);
+        b.r(cx - 4, ty0, 8, 2, CM.som); b.r(cx - 3, ty0, 6, 1, CM.esc);                         // capuz em volta do pescoço
+        b.p(cx - 2, ty0 + 2, BRANCO); b.p(cx - 2, ty0 + 3, BRANCO); b.p(cx + 1, ty0 + 2, BRANCO); b.p(cx + 1, ty0 + 3, BRANCO);
+        b.r(cx - 4, ty0 + 10, 8, 4, CM.som); b.r(cx - 4, ty0 + 10, 8, 1, CM.esc);               // bolso canguru
+      } else { b.r(cx - 2, ty0, 4, 1, P.som); b.r(cx - 1, ty0 + 1, 2, 1, P.som); }              // gola
+    } else if (direcao === 'costas' && roupa === 'moletom') { b.r(cx - 4, ty0, 8, 4, CM.som); b.r(cx - 3, ty0 + 3, 6, 1, CM.esc); }
+    else if (lado && roupa === 'moletom') b.r(Math.floor(ccx - d * 3) - 1, ty0, 3, 4, CM.som);
     if (roupa === 'vestido') {
-      const fim = (sent ? 54 : 56) + oy - (sent ? 6 : 0);
-      for (let y = ty0 + 15; y < fim; y++) {
-        const hw = Math.floor(larg / 2 + (y - ty0 - 15) / Math.max(1, fim - ty0 - 15) * 4);
-        t.r(cx - hw - 1, y, hw * 2 + 2, 1, CONT); t.r(cx - hw, y, hw * 2, 1, CM.base); t.p(cx - hw, y, CM.luz); t.p(cx + hw - 1, y, CM.som);
-        if (y % 4 === 0) { t.p(cx - (hw >> 1), y, CM.som); t.p(cx + (hw >> 1), y, CM.som); }
+      const fim = sent ? ty0 + 19 : 55, ini = ty0 + 13;
+      for (let y = ini; y <= fim; y++) {
+        const hw = 6.4 * (lado ? 0.8 : 1) + (y - ini) / (fim - ini) * (lado ? 2.4 : 3.2);
+        for (let x = Math.floor(ccx - hw - 1); x <= ccx + hw + 1; x++) {
+          const rel = (x + 0.5 - ccx) / hw;
+          if (Math.abs(rel) > 1 || y > fim - rel * rel * 1.5) continue;
+          let c = rel < -0.6 ? CM.luz : rel > 0.5 ? CM.som : CM.base;
+          if (y > ini + 4 && c === CM.base && (x - cx + 30) % 3 === 0) c = CM.som;            // pregas
+          b.p(x, y, c);
+        }
       }
-      t.r(x0, ty0 + 14, larg, 2, CM.esc);
+      faixa(ty0 + 13, -0.2, CM.esc); faixa(ty0 + 14, -0.2, CM.som);                            // cinto
     }
   }
-  if (acc === 'terco' && !veste && direcao !== 'costas') {    // terço no peito
-    for (let i = 0; i < 9; i++) { const a = Math.PI * (0.15 + i * 0.085); t.p(cx + Math.cos(a) * 5, ty0 + 1 + Math.sin(a) * 7, i % 3 ? hex('#8a5a32') : hex('#f4efe4')); }
-    t.r(cx, ty0 + 9, 1, 4, OURO[2]); t.r(cx - 1, ty0 + 10, 3, 1, OURO[2]);
+  if (acc === 'terco' && !veste && direcao === 'frente') {
+    for (let i = 0; i < 9; i++) { const a = Math.PI * (0.15 + i * 0.085); b.p(cx + Math.cos(a) * 5, ty0 + 1 + Math.sin(a) * 7, i % 3 ? hex('#8a5a32') : hex('#f4efe4')); }
+    b.r(cx, ty0 + 9, 1, 4, OURO[2]); b.r(cx - 1, ty0 + 10, 3, 1, OURO[2]);
   }
 
-  // braços
-  const curta = !veste && (roupa === 'camiseta' || roupa === 'vestido');
-  const braco = (x, y0, comp, cm, mao = true) => {
-    t.r(x - 1, y0, 5, comp + 1, CONT);
-    t.r(x, y0, 3, comp, cm.base); t.r(x, y0, 1, comp, cm.luz);
-    if (curta) { t.r(x - 1, y0 + 5, 5, 1, CONT); t.r(x, y0 + 6, 3, comp - 6, P.base); t.r(x, y0 + 6, 1, comp - 6, P.luz); t.r(x + 2, y0 + 6, 1, comp - 6, P.som); }
-    if (mao) { t.r(x - 1, y0 + comp - 1, 5, 4, CONT); t.r(x, y0 + comp, 3, 2, P.base); t.p(x, y0 + comp, P.luz); }
-  };
-  const manga = veste ? (veste.tipo === 'padre' || veste.tipo === 'diacono' ? tons(veste.cor) : tons('#fbfbf7')) : CM;
+  // braços por cima do tronco
   if (pose === 'rezando') {
-    for (const x of [cx - 7, cx + 4]) braco(x, ty0 + 1, 7, manga, false);
-    t.r(cx - 3, ty0 + 6, 6, 7, CONT); t.r(cx - 2, ty0 + 6, 4, 6, P.base); t.r(cx - 2, ty0 + 6, 1, 6, P.luz); t.r(cx, ty0 + 6, 1, 6, P.som);
+    if (lado) {
+      braco(...ombroLado, ccx - d * 0.5, ty0 + 10.5, ccx + d * 4, ty0 + 7.5, { semMao: true, borda: 2 });
+      membro(ccx + d * 4, ty0 + 4.8, ccx + d * 4.4, ty0 + 8.2, 1.8, 1.6, P);
+    } else for (const s of [-1, 1]) {
+      if (direcao === 'costas') reto(...ombro(s), ccx + s * 6.6, ty0 + 10.5, { semMao: true, borda: -s });
+      else braco(...ombro(s), ccx + s * 6.4, ty0 + 10.5, ccx + s * 1.6, ty0 + 8.5, { semMao: true, borda: -s });
+    }
+    if (direcao === 'frente') { membro(cx, ty0 + 4.6, cx, ty0 + 9, 2.1, 1.9, P); b.r(cx - 1, ty0 + 5, 1, 5, P.som); }
   } else if (pose === 'acenando') {
-    braco(x0 - 3, ty0 + 1, 12, manga);
-    t.r(x0 + larg - 1, ty0 - 8, 5, 10, CONT); t.r(x0 + larg, ty0 - 8, 3, 9, manga.base);
-    t.r(x0 + larg - 1, ty0 - 13, 6, 6, CONT); t.r(x0 + larg, ty0 - 12, 4, 4, P.base); t.p(x0 + larg, ty0 - 12, P.luz);
+    if (lado) braco(...ombroLado, ccx + d * 3.5, ty0 + 2, ccx + d * 4.5, ty0 - 4, { maoDy: -1.4, borda: 2 });
+    else {
+      reto(...ombro(-1), ccx - 7.7, ty0 + 13.4, { borda: 1 });
+      braco(...ombro(1), ccx + 9, ty0 + 1, ccx + 9.8, ty0 - 4.5, { maoDy: -1.4, borda: -1 });
+    }
   } else if (lado) {
-    const d = direcao === 'direita' ? 1 : -1;
-    braco(cx - 1 + passo * d * 3, ty0 + 1, 12, manga);
-  } else {
-    braco(x0 - 3, ty0 + 1 + Math.max(0, passo) * 2, 12 - Math.max(0, passo), manga);
-    braco(x0 + larg, ty0 + 1 + Math.max(0, -passo) * 2, 12 - Math.max(0, -passo), manga);
+    reto(...ombroLado, ccx + (passo ? passo * d * 3.6 : -d * 0.3), ty0 + 13.4 - Math.abs(passo) * 0.6, { borda: 2 });
+  } else for (const s of [-1, 1]) {
+    const frente = passo === s, tras = passo === -s;                    // braço oposto à perna que avança
+    reto(...ombro(s), ccx + s * (frente ? 7.2 : tras ? 7.9 : 7.7), ty0 + (frente ? 14 : tras ? 12.2 : 13.4), { borda: -s });
   }
 
+  b.contorno(CONT);
+  const t = new Tela(PW, PH);
+  t.sombra(cx, 61, 9, 2, 70);
+  t.sobre(b);
   // cabeça
   const hy = 12 + oy;
-  const d = direcao === 'direita' ? 1 : direcao === 'esquerda' ? -1 : 0;
   const hcx = cx + d, RX = 9.0, RY = 9.6;
   const cab = (x, y) => {
     let dx = (x + 0.5 - hcx) / RX; const dy = (y + 0.5 - (hy + RY)) / RY;
@@ -212,7 +273,6 @@ function quadro({ pele = 0, cabelo = 0, penteado = 'curto', camisa = 1, roupa = 
   }
 
   // cabelo
-  const padre = veste?.tipo === 'padre';
   const pinta = (alt, franja) => {
     for (let y = hy - 2; y < hy + 22; y++) for (let x = hcx - 12; x < hcx + 12; x++) {
       const v = cab(x, y); if (v > 1.06) continue;
