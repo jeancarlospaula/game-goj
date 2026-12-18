@@ -1,5 +1,6 @@
 // Interface (DOM): login, avatar, missões, quadro, mural, HUD, chat e avisos.
-import { charSheet, SKINS, HAIRS, HAIR_STYLES, SHIRTS, PANTS } from './art.js';
+import { charSheet, SKINS, HAIRS, HAIR_STYLES, SHIRTS, PANTS, VISUAL_NOVO } from './art.js';
+import { folhaPersonagem, PENTEADOS, ROUPAS, PW, PH } from './personagens.js';
 import { misteriosDoDia, sequenciaDoTerco } from './prayers.js';
 import { BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MIN, DESCANSOS_POR_MES, MEDALHAS, TITULOS, ACESSORIOS, DECORACOES, multiplicadorSequencia, PEIXES } from './city.js';
 import { lotById, lotLiberado } from './map.js';
@@ -33,7 +34,15 @@ export function formatDate(iso, withWeekday = true) {
 }
 
 // ------------------------------------------------------------------ avatar
-export function avatarThumb(avatar, scale = 3, dir = 0) {
+export function avatarThumb(avatar, scale = 3, dir = 0, corpoInteiro = false) {
+  if (VISUAL_NOVO) { // personagem novo: na miniatura, rosto e peito; no editor, o corpo inteiro
+    const alt = corpoInteiro ? PH : 36;
+    const cv = h('canvas', { class: 'thumb' + (corpoInteiro ? ' inteiro' : ''), width: PW * scale / 2, height: alt * scale / 2 });
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(folhaPersonagem(avatar), 0, dir * PH + (corpoInteiro ? 0 : 6), PW, alt, 0, 0, PW * scale / 2, alt * scale / 2);
+    return cv;
+  }
   const cv = h('canvas', { class: 'thumb', width: 16 * scale, height: 16 * scale });
   const ctx = cv.getContext('2d');
   ctx.imageSmoothingEnabled = false;
@@ -42,10 +51,10 @@ export function avatarThumb(avatar, scale = 3, dir = 0) {
 }
 
 export function avatarEditor(initial, onChange) {
-  const av = { skin: 0, hair: 0, style: 0, shirt: 0, pants: 0, ...initial };
+  const av = { skin: 0, hair: 0, style: 0, shirt: 0, pants: 0, roupa: 0, ...initial };
   const preview = h('div', { class: 'av-preview' });
   let dir = 0;
-  const redraw = () => { preview.replaceChildren(avatarThumb(av, 6, dir)); onChange?.({ ...av }); };
+  const redraw = () => { preview.replaceChildren(avatarThumb(av, VISUAL_NOVO ? 4 : 6, dir, true)); onChange?.({ ...av }); };
   const timer = setInterval(() => { if (!preview.isConnected) return clearInterval(timer); dir = (dir + 1) % 4; redraw(); }, 1200);
 
   const row = (label, key, colors) => h('div', { class: 'av-row' },
@@ -55,16 +64,19 @@ export function avatarEditor(initial, onChange) {
       b.onclick = () => { av[key] = i; b.parentElement.querySelectorAll('.swatch').forEach(x => x.classList.remove('on')); b.classList.add('on'); redraw(); };
       return b;
     })));
-  const styleRow = h('div', { class: 'av-row' }, h('span', { class: 'av-label' }, 'Cabelo'),
-    h('div', { class: 'swatches' }, HAIR_STYLES.map((s, i) => {
-      const b = h('button', { type: 'button', class: 'chip' + (av.style === i ? ' on' : '') }, s);
-      b.onclick = () => { av.style = i; b.parentElement.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); redraw(); };
+  const chips = (label, key, nomes) => h('div', { class: 'av-row' }, h('span', { class: 'av-label' }, label),
+    h('div', { class: 'swatches' }, nomes.map((s, i) => {
+      const b = h('button', { type: 'button', class: 'chip' + (av[key] === i ? ' on' : '') }, s);
+      b.onclick = () => { av[key] = i; b.parentElement.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); redraw(); };
       return b;
     })));
+  // no visual Novo há mais penteados e a escolha da roupa
+  const styleRow = chips('Cabelo', 'style', VISUAL_NOVO ? PENTEADOS : HAIR_STYLES);
+  const roupaRow = VISUAL_NOVO ? chips('Roupa', 'roupa', ROUPAS) : '';
   redraw();
   return {
     el: h('div', { class: 'av-editor' }, preview, h('div', { class: 'av-rows' },
-      row('Pele', 'skin', SKINS), row('Cor do cabelo', 'hair', HAIRS), styleRow, row('Camisa', 'shirt', SHIRTS), row('Calça', 'pants', PANTS))),
+      row('Pele', 'skin', SKINS), row('Cor do cabelo', 'hair', HAIRS), styleRow, roupaRow, row(VISUAL_NOVO ? 'Cor da roupa' : 'Camisa', 'shirt', SHIRTS), row('Calça', 'pants', PANTS))),
     get value() { return { ...av }; },
   };
 }

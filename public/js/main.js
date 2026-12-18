@@ -10,6 +10,7 @@ import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './interiores.js';
 import { renderInterior, VISUAL_NOVO } from './art.js';
 import { PREDIOS } from './exteriores.js';
 import { carregarTileset, tilesetPronto, desenharPeca } from './tileset.js';
+import { folhaPersonagem, folhaMinistro, colunaQuadro, PW, PH } from './personagens.js';
 import { carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32, altos32, desenharAlto } from './render32.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
@@ -1117,7 +1118,17 @@ function screenToWorld(sx, sy) {
   return { x: (sx * dpr / scale + camX) / TILE, y: (sy * dpr / scale + camY) / TILE };
 }
 
+// Personagem do visual Novo: 1 tile de largura por 2 de altura (folha de 32x64 por quadro)
+function drawEntity32(e, now, folha) {
+  const px = e.rx * TILE, py = e.ry * TILE + TILE - PH / 2 - 3;     // os pés no mesmo lugar do personagem antigo
+  if (e.prop === 'cruz') drawProp(e, px, e.ry * TILE - 3, now);
+  const col = colunaQuadro(e, now);
+  ctx.drawImage(folha, col * PW, e.d * PH, PW, PH, Math.round(px * scale) / scale, Math.round(py * scale) / scale, PW / 2, PH / 2);
+  if (e.prop && e.prop !== 'cruz') drawProp(e, px, e.ry * TILE - 3 + (e.sit && !e.moving ? 3 : 0), now);
+}
+
 function drawEntity(e, now) {
+  if (VISUAL_NOVO) { const f = e.npc ? e.sheet32 : folhaPersonagem(e.avatar); if (f) return drawEntity32(e, now, f); }
   const sheet = e.sheet || charSheet(e.avatar);
   const px = e.rx * TILE, py = e.ry * TILE - 3;
   const sentado = e.sit && !e.moving;
@@ -1373,7 +1384,7 @@ function draw(now) {
   for (const e of ents) {
     // nome dos ministros só aparece de perto (não polui a procissão); as falas aparecem sempre
     const mostraNome = !e.npc || (local && !e.moving && Math.max(Math.abs(e.rx - local.x), Math.abs(e.ry - local.y)) <= 2.5);
-    const [sx, sy] = toScreen(e.rx + 0.5, e.ry - 0.25);
+    const [sx, sy] = toScreen(e.rx + 0.5, e.ry - (VISUAL_NOVO ? 1.2 : 0.25));
     const m = app.state?.members.find(x => x.id === e.id);
     const label = (m?.titulo ? m.titulo.emoji + ' ' : '') + e.name + (m?.done ? ' 🙏' : '') + (m?.aniversarioHoje ? ' 🎂' : '') + (m?.descansando ? ' 😴' : '') + (falando.has(e.id) ? ' 🔊' : '');
     if (mostraNome) {
@@ -1663,7 +1674,7 @@ function updateBubbles(ents, now) {
   const presos = [];
   for (const e of ents) {
     if (!e.bubble || e.bubble.until <= now) continue;
-    const [sxd, syd] = toScreen(e.rx + 0.5, e.ry - 0.25);
+    const [sxd, syd] = toScreen(e.rx + 0.5, e.ry - (VISUAL_NOVO ? 1.2 : 0.25));
     let x = sxd / dpr, y = syd / dpr - 14;                        // ponta do balão (CSS px)
     const fixar = !!(e.npc && naIgreja);
     const fora = x < 0 || x > W || y < topoMin || y > baseMax;
@@ -1773,6 +1784,7 @@ function updateMissa(now) {
     return {
       id: a.id, name: a.nome, npc: true, tipo: a.tipo,
       sheet: npcSheet(a.tipo, liturgiaMissa?.cor, VARIANTE[a.id.slice(4)] || 0),
+      sheet32: VISUAL_NOVO ? folhaMinistro(a.tipo, liturgiaMissa?.cor, VARIANTE[a.id.slice(4)] || 0) : null,
       rx: a.x, ry: a.y, x: Math.round(a.x), y: Math.round(a.y), d: a.d, moving: a.moving, sit: a.sentado,
       prop: a.objeto, bubble: fala ? { text: fala, until: now + 500 } : null,
     };
