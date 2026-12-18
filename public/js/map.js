@@ -55,7 +55,7 @@ export const ENFEITES = [
   { sprite: 'maria_praca', s32: 'imagem_maria_praca', cx: 480, by: 592, px: 441, py: 532, base: 36, solido: [28, 34, 4, 3] },
   { sprite: 'quadro_avisos', s32: 'quadro_avisos_praca', cx: 384, by: 576, px: 360, py: 534, base: 35, solido: [23, 35, 2, 1] },
   { sprite: 'gruta', s32: 'gruta', cx: 120, by: 608, px: 96, py: 528, base: 37, solido: [6, 35, 3, 3] },
-  { sprite: 'horta', s32: 'horta_canteiros', cx: 728, by: 576, px: 704, py: 540, base: 35, solido: [44, 34, 3, 1] },
+  { sprite: 'horta', s32: 'horta_canteiros', cx: 728, by: 576, px: 704, py: 540, base: 35, solido: [44, 34, 3, 2] }, // a horta ocupa duas fileiras: as duas são sólidas
 ];
 // Portas: pisar leva para o outro lado. De fora para dentro (porta da fachada) e de dentro para fora (porta da sala).
 export const PORTAS = (() => {
@@ -188,12 +188,13 @@ function build() {
   rect(22, 31, 16, 7, ',');                         // praça de pedra em volta da imagem de Nossa Senhora
   rect(9, 36, 13, 1, ','); rect(38, 36, 12, 1, ',');  // trilhas para a gruta e para a horta
   rect(12, 37, 2, 4, ',');                          // descida para a ponte da esquerda
-  for (const d of ENFEITES) if (d.solido) rect(d.solido[0], d.solido[1], d.solido[2], d.solido[3], 'u');
   for (const [x, y] of [[3, 32], [8, 31], [15, 33], [4, 38], [17, 38], [19, 34], [42, 32], [48, 31], [54, 33], [52, 38], [56, 36], [40, 38],
     [2, 35], [57, 39], [10, 39], [24, 39], [35, 39], [45, 40]]) if (tileAt0(x, y) === '.') set(x, y, 't');
   rect(18, 32, 3, 1, 'v'); rect(39, 32, 3, 1, 'v'); rect(14, 35, 3, 1, 'v'); rect(43, 35, 3, 1, 'v'); rect(26, 38, 2, 1, 'v'); rect(32, 38, 2, 1, 'v');
   for (const [x, y] of [[10, 37], [17, 33], [40, 33], [47, 38]]) { set(x, y, 'n'); set(x + 1, y, 'n'); }
   set(35, 35, 'Z');                                 // manjedoura: o presépio é desenhado conforme o tempo litúrgico
+  // por último: a área de cada enfeite grande fica sólida (nada colocado antes pode deixá-la livre)
+  for (const d of ENFEITES) if (d.solido) rect(d.solido[0], d.solido[1], d.solido[2], d.solido[3], 'u');
 
   // ---------- Bairro da Paróquia ----------
   rect(29, 38, 2, H - 40, ',');               // avenida que desce da praça para a ponte e o bairro
