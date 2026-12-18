@@ -345,6 +345,79 @@ def detalhe_pedras(t, ox, oy, var, lados, canto, dmap):
         t.p(ox + 8, oy + 22, c('#d8a040')); t.p(ox + 9, oy + 22, c('#c08030')); t.p(ox + 9, oy + 23, c('#a06020'))
 
 
+def autotile_rio():
+    """Rio com margens que têm profundidade: em cima, barranco de terra descendo até a água (com sombra na água);
+    embaixo, espuma e beira molhada antes da grama; dos lados, barranco estreito. Emenda ao longo do rio."""
+    bloco = Tela(128, 128)
+    FACE = 11         # altura do barranco de cima
+    for cj, linha in enumerate(CELULAS):
+        for ci, cel in enumerate(linha):
+            ox, oy = ci * 32, cj * 32
+            var = int(cel[1]) if cel in ('v1', 'v2', 'v3') else 0
+            lados = (0, 0, 0, 0) if isinstance(cel, str) or cel[0] == 'd' else cel
+            canto = cel[1] if not isinstance(cel, str) and cel[0] == 'd' else None
+            cima, dir_, baixo, esq = lados
+            g = lambda x: 5 + int(round((ruido(x, 0, 32, 8, 41) - 0.5) * 4))      # onde acaba a grama (em cima)
+            b = lambda x: 5 + int(round((ruido(x, 0, 32, 8, 42) - 0.5) * 4))      # onde começa a grama (embaixo)
+            sl = lambda y: 4 + int(round((ruido(y, 0, 32, 8, 43) - 0.5) * 4))     # lados
+            for y in range(32):
+                for x in range(32):
+                    cat, prof = 'agua', 99
+                    # distâncias até a terra em cada lado (negativo = terra)
+                    if cima:
+                        d = y - g(x)
+                        if d < 0: cat = 'grama'
+                        elif d < FACE and cat != 'grama': cat, prof = 'face', d
+                        elif cat == 'agua': prof = min(prof, d - FACE + 10)
+                    if baixo and cat != 'grama':
+                        d = (31 - y) - b(x)
+                        if d < 0: cat = 'grama_beira'
+                        elif d < 2: cat = 'molhado'
+                        elif d < 4 and cat == 'agua': cat = 'espuma'
+                    for (tem, d) in ((esq, x - sl(y)), (dir_, (31 - x) - sl(y))):
+                        if tem and cat in ('agua', 'face', 'espuma'):
+                            if d < 0: cat = 'grama'
+                            elif d < 3 and cat == 'agua': cat, prof = 'face_lado', d
+                            elif cat == 'agua': prof = min(prof, d - 3 + 12)
+                    if canto and cat == 'agua':
+                        cx = 0 if canto[1] == 'e' else 31
+                        cy = 0 if canto[0] == 's' else 31
+                        d = math.hypot(x - cx, y - cy) - 6
+                        if d < 0: cat = 'grama' if canto[0] == 's' else 'grama_beira'
+                        elif d < (FACE if canto[0] == 's' else 2): cat, prof = ('face', d) if canto[0] == 's' else ('molhado', 0)
+                        elif canto[0] == 's': prof = min(prof, d - FACE + 10)
+                    X, Y = ox + x, oy + y
+                    if cat in ('grama', 'grama_beira'):
+                        cor_ = mat_grama_tufos(x, y)
+                        # beirada da grama: claro no topo da borda, escuro logo antes do barranco
+                        if cat == 'grama' and cima and y == g(x) - 1:
+                            cor_ = c('#2f5a17')
+                        elif cat == 'grama' and cima and y == g(x) - 2:
+                            cor_ = c('#8cc046')
+                        if cat == 'grama_beira' and baixo and (31 - y) - b(x) == -1:
+                            cor_ = c('#9cd052')
+                    elif cat == 'face':
+                        k = prof / FACE
+                        cor_ = escolhe([c('#9a6a40'), c('#8a5a32'), c('#6e4626'), c('#5a3620'), c('#3a2414')], k)
+                        if hashf(x, y, 51) > 0.86:
+                            cor_ = c('#a8977a') if k < 0.6 else c('#7a6a54')            # pedrinhas no barranco
+                        if prof >= FACE - 1:
+                            cor_ = c('#24160c')                                         # linha molhada
+                    elif cat == 'face_lado':
+                        cor_ = [c('#7a4e2c'), c('#5a3620'), c('#2e1c10')][min(2, prof)]
+                    elif cat == 'molhado':
+                        cor_ = c('#4a3220') if (x + y) % 3 else c('#3a2616')
+                    elif cat == 'espuma':
+                        cor_ = c('#d8f0fb') if (x + int(ruido(x, 0, 32, 4, 44) * 3)) % 3 else c('#9ccfe8')
+                    else:
+                        cor_ = mat_agua(x, y)
+                        if prof < 7:
+                            cor_ = tom(cor_, -58 + prof * 8)                            # sombra do barranco na água
+                    bloco.p(X, Y, cor_)
+            detalhe_agua(bloco, ox, oy, var, lados, canto, None)
+    return bloco
+
+
 def detalhe_agua(t, ox, oy, var, lados, canto, dmap):
     if var in (1, 3):  # vitória-régia
         cx, cy = (12, 16) if var == 1 else (20, 12)
@@ -2481,8 +2554,7 @@ def gerar():
         gr.append(tt)
     colocar_lista('grama', gr)
     colocar('caminho_pedra', autotile(mat_pedras, mat_grama_tufos, margem=6, contorno=c('#6e4a2c'), detalhe=detalhe_pedras))
-    agua = autotile(mat_agua, mat_grama_tufos, margem=7, jitter=2, contorno=c('#5a3a22'), detalhe=detalhe_agua)
-    colocar('agua_rio', agua)
+    colocar('agua_rio', autotile_rio())
     colocar('terra_lote', autotile(mat_terra, mat_grama_tufos, margem=5, contorno=c('#4a2e18')))
     colocar_lista('canteiro_flores', [flor_canteiro(i) for i in range(4)])
     colocar_lista('ponte_madeira', [ponte(i) for i in range(3)])
