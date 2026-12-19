@@ -11,7 +11,7 @@ import { renderInterior, VISUAL_NOVO } from './art.js';
 import { PREDIOS } from './exteriores.js';
 import { carregarTileset, tilesetPronto, desenharPeca } from './tileset.js';
 import { folhaPersonagem, folhaMinistro, colunaQuadro, PW, PH } from './personagens.js';
-import { predio32, carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32, altos32, desenharAlto, altarNaFrente, encostoCadeira32, luzesFachada32, guirlanda32 } from './render32.js';
+import { predio32, carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32, altos32, desenharAlto, altarNaFrente, encostoCadeira32, luzesFachada32, guirlanda32, luzesPonte32, PONTES32 } from './render32.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
 import { sugerirInstalar } from './instalar.js';
@@ -1302,6 +1302,7 @@ function draw(now) {
     const luzes = (x0, x1, y) => (v32 && luzesNatal32(ctx, x0, x1, y)) || drawLuzesNatal(ctx, x0, x1, y, now);
     if (!v32) for (const [x0, x1, y] of LUZES_NATAL) luzes(x0, x1, y);   // no visual Novo, vão junto com cada prédio
     for (const [x0, x1, y] of ruasComLuzes()) luzes(x0, x1, y);
+    if (v32) for (const p of PONTES32) luzesPonte32(ctx, p, now);                  // luzinhas nas grades das pontes
     if (!(v32 && arvoreNatal32(ctx, ARVORE_NATAL.x, ARVORE_NATAL.y, now))) drawArvoreNatal(ctx, ARVORE_NATAL.x, ARVORE_NATAL.y, now);
   }
   if (app.state?.festa) {
@@ -1686,7 +1687,8 @@ function drawLighting(now, ents) {
   windows.forEach(([x, y]) => hole(x + 0.5, y + 1, 1.6, 0.6));
   const tlL = tempoHoje();
   if (tlL.enfeitesNatal) {
-    for (const [x0, x1, y] of [...LUZES_NATAL, ...ruasComLuzes()]) for (let x = x0; x < x1; x += 3) hole(x + 0.5, y + 0.2, 1.2, 0.5);
+    for (const [x0, x1, y] of [...LUZES_NATAL, ...ruasComLuzes()]) for (let x = x0; x < x1; x += 2) hole(x + 0.5, y + 0.2, 1.6, 0.7);
+    if (VISUAL_NOVO) for (const p of PONTES32) for (let y = p.y0; y <= p.y1; y++) { hole(p.x0 + 0.1, y + 0.5, 1.4, 0.6); hole(p.x1 + 0.9, y + 0.5, 1.4, 0.6); }
     hole(ARVORE_NATAL.x + 0.5, ARVORE_NATAL.y - 1.2, 2.6, 0.9);
   }
   if (app.state?.presepio) hole(46, 21, 3, 0.9);
@@ -1695,6 +1697,14 @@ function drawLighting(now, ents) {
   builtLots.filter(l => predios()[l.id].type === 'roda').forEach(l => hole(l.x + 2, l.y + 0.3, 2.6, 0.9));
   for (const e of ents) hole(e.rx + 0.5, e.ry + 0.5, 2, 0.6);   // lanterninha de cada um
   ctx.drawImage(lightCv, 0, 0);
+
+  // luzinhas de Natal por cima do escuro: acesas de verdade, com halo colorido (prédios da praça e pontes)
+  if (tlL.enfeitesNatal && VISUAL_NOVO && !sala && dark > 0.15) {
+    ctx.save(); ctx.setTransform(scale, 0, 0, scale, -camX * scale, -camY * scale);
+    FACHADAS.forEach((f, i) => luzesFachada32(ctx, LUZES_NATAL[i][0], LUZES_NATAL[i][1], LUZES_NATAL[i][2] * TILE - 4, now, true));
+    for (const p of PONTES32) luzesPonte32(ctx, p, now, true);
+    ctx.restore();
+  }
 
   // brilho quente das luzes
   ctx.globalCompositeOperation = 'lighter';

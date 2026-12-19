@@ -464,7 +464,7 @@ export function arvoreNatal32(ctx, tx, ty, now) {
 // Luzinhas de Natal penduradas num prédio (x0, x1 em tiles; y em pixels do mundo): o fio faz curvinhas e as
 // lâmpadas, maiores e coloridas, piscam em grupos. Para ser visto de longe, não um pontilhado.
 const CORES_LUZ = ['#ff4a4a', '#ffd84a', '#4ad16a', '#4aa8ff', '#ff8ad8'];
-export function luzesFachada32(ctx, x0, x1, y, now = 0) {
+export function luzesFachada32(ctx, x0, x1, y, now = 0, brilho = false) {
   const a = x0 * TILE, b = x1 * TILE, vao = 22, queda = 5;
   ctx.save();
   ctx.strokeStyle = 'rgba(30,22,16,0.85)'; ctx.lineWidth = 1;
@@ -477,13 +477,47 @@ export function luzesFachada32(ctx, x0, x1, y, now = 0) {
     for (let k = 1; k <= 4; k++, i++) {
       const t = k / 5, px = x + (fim - x) * t, py = y + queda * 2 * 2 * t * (1 - t) + 1.5;
       const acesa = (Math.floor(now / 500) + i) % 3 !== 0;
-      ctx.fillStyle = CORES_LUZ[i % CORES_LUZ.length];
-      ctx.globalAlpha = acesa ? 1 : 0.45;
-      ctx.fillRect(Math.round(px) - 1, Math.round(py), 3, 3);
-      if (acesa) { ctx.globalAlpha = 0.35; ctx.fillRect(Math.round(px) - 2, Math.round(py) - 1, 5, 5); }
+      lampada(ctx, px, py, CORES_LUZ[i % CORES_LUZ.length], acesa, brilho);
     }
   }
   ctx.restore();
+}
+// uma lampadinha (de dia, só a cor; à noite, com um halo colorido em volta, somando luz)
+function lampada(ctx, px, py, cor, acesa, brilho) {
+  const x = Math.round(px), y = Math.round(py);
+  if (brilho && acesa) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x + 0.5, y + 1.5, 0, x + 0.5, y + 1.5, 7);
+    g.addColorStop(0, cor + 'aa'); g.addColorStop(1, cor + '00');
+    ctx.fillStyle = g; ctx.fillRect(x - 7, y - 6, 15, 15);
+    ctx.restore();
+  }
+  ctx.fillStyle = cor; ctx.globalAlpha = acesa ? 1 : 0.45; ctx.fillRect(x - 1, y, 3, 3);
+  if (acesa) { ctx.globalAlpha = brilho ? 1 : 0.35; ctx.fillStyle = brilho ? '#ffffff' : cor; ctx.fillRect(x, y + 1, 1, 1); if (!brilho) ctx.fillRect(x - 2, y - 1, 5, 5); }
+  ctx.globalAlpha = 1;
+}
+// Pontes (de madeira, sobre o rio e os lagos): [{ x0, x1, y0, y1 }] em tiles, achadas no mapa
+export const PONTES32 = (() => {
+  const vistos = new Set(), lista = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (tileAt(x, y) !== 'j' || vistos.has(x + ',' + y)) continue;
+    let x1 = x; while (tileAt(x1 + 1, y) === 'j') x1++;
+    let y1 = y; while (tileAt(x, y1 + 1) === 'j') y1++;
+    for (let j = y; j <= y1; j++) for (let i = x; i <= x1; i++) vistos.add(i + ',' + j);
+    lista.push({ x0: x, x1, y0: y, y1 });
+  }
+  return lista;
+})();
+// Luzinhas de Natal nas duas grades de uma ponte (fio ondulando de leve ao longo da grade)
+export function luzesPonte32(ctx, p, now = 0, brilho = false) {
+  const ya = p.y0 * TILE - 6, yb = (p.y1 + 1) * TILE + 6;
+  [p.x0 * TILE + 1, (p.x1 + 1) * TILE - 2].forEach((gx, lado) => {
+    ctx.save(); ctx.strokeStyle = 'rgba(30,22,16,0.8)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let y = ya; y <= yb; y += 2) { const x = gx + Math.sin(y / 6) * 1.2; y === ya ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    ctx.stroke(); ctx.restore();
+    let i = lado * 2;
+    for (let y = ya + 2; y < yb; y += 6, i++) lampada(ctx, gx + Math.sin(y / 6) * 1.2, y - 1, CORES_LUZ[i % CORES_LUZ.length], (Math.floor(now / 500) + i) % 3 !== 0, brilho);
+  });
 }
 // Guirlanda de Natal com laço vermelho (x, y: centro, em pixels do mundo)
 export function guirlanda32(ctx, x, y, r = 7) {
