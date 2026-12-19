@@ -1300,7 +1300,7 @@ function draw(now) {
   if (tl.mes?.nome === 'Mês de Maria') drawFloresMaria(ctx, LUGAR_MARIA.x - 1, LUGAR_MARIA.y, now);
   if (tl.enfeitesNatal) {
     const luzes = (x0, x1, y) => (v32 && luzesNatal32(ctx, x0, x1, y)) || drawLuzesNatal(ctx, x0, x1, y, now);
-    for (const [x0, x1, y] of LUZES_NATAL) luzes(x0, x1, y);
+    if (!v32) for (const [x0, x1, y] of LUZES_NATAL) luzes(x0, x1, y);   // no visual Novo, vão junto com cada prédio
     for (const [x0, x1, y] of ruasComLuzes()) luzes(x0, x1, y);
     if (!(v32 && arvoreNatal32(ctx, ARVORE_NATAL.x, ARVORE_NATAL.y, now))) drawArvoreNatal(ctx, ARVORE_NATAL.x, ARVORE_NATAL.y, now);
   }
@@ -1355,7 +1355,10 @@ function draw(now) {
   // prédios e enfeites da praça entram na mesma ordem de profundidade (quem passa atrás fica escondido)
   const fundo = C === CIDADE && pronto32() ? [
     // a linha de baixo do prédio é a da porta, onde dá para ficar parado: quem está nela aparece na frente do prédio
-    ...FACHADAS.map(f => ({ ord: f.y1 - 0.4, f: () => desenharNaPraca(ctx, f.s32, f.cx, f.by) })),
+    ...FACHADAS.map((f, i) => ({ ord: f.y1 - 0.4, f: () => {
+      desenharNaPraca(ctx, f.s32, f.cx, f.by);
+      if (tempoHoje().enfeitesNatal) luzesNatal32(ctx, ...LUZES_NATAL[i]);   // luzinhas de Natal na beirada do telhado
+    } })),
     ...ENFEITES.map(d => ({ ord: d.base + 0.6, f: () => desenharNaPraca(ctx, d.s32, d.cx, d.by) })),
     ...lotesComProfundidade,
     ...[altarNaFrente(ctx)].filter(Boolean),
@@ -1816,7 +1819,10 @@ function celebrate(info) {
 
 // ------------------------------------------------------------------ tempo litúrgico do dia
 // Enfeites de Natal: luzinhas na igreja, no salão e no centro de pastoral, nas ruas do bairro já abertas e a árvore da praça
-const LUZES_NATAL = [[4, 12, 27.4], [25, 35, 28.6], [46, 56, 27.4]];
+// luzinhas de Natal penduradas na beirada do telhado dos prédios da praça: [x inicial, x final, linha]
+// (a altura da parede de cada fachada, no desenho de 32 px, vem do tileset: igreja 132, salão 104, centro de pastoral 90)
+const PAREDE_FACHADA = { igreja: 132, salao: 104, pastoral: 90 };
+const LUZES_NATAL = FACHADAS.map(f => [f.x0, f.x1 + 1, (f.by - PAREDE_FACHADA[f.id] / 2 + 6) / TILE]);
 const ARVORE_NATAL = { x: 37, y: 32 };
 function ruasComLuzes() {
   const fases = app.state?.completedCount ?? 0;
