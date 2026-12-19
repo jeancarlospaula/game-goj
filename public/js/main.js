@@ -11,7 +11,7 @@ import { renderInterior, VISUAL_NOVO } from './art.js';
 import { PREDIOS } from './exteriores.js';
 import { carregarTileset, tilesetPronto, desenharPeca } from './tileset.js';
 import { folhaPersonagem, folhaMinistro, colunaQuadro, PW, PH } from './personagens.js';
-import { predio32, carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32, altos32, desenharAlto, altarNaFrente, encostoCadeira32 } from './render32.js';
+import { predio32, carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32, altos32, desenharAlto, altarNaFrente, encostoCadeira32, luzesFachada32, guirlanda32 } from './render32.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
 import { sugerirInstalar } from './instalar.js';
@@ -1357,7 +1357,10 @@ function draw(now) {
     // a linha de baixo do prédio é a da porta, onde dá para ficar parado: quem está nela aparece na frente do prédio
     ...FACHADAS.map((f, i) => ({ ord: f.y1 - 0.4, f: () => {
       desenharNaPraca(ctx, f.s32, f.cx, f.by);
-      if (tempoHoje().enfeitesNatal) luzesNatal32(ctx, ...LUZES_NATAL[i]);   // luzinhas de Natal na beirada do telhado
+      if (tempoHoje().enfeitesNatal) {                                        // luzinhas na beirada do telhado e guirlanda na porta
+        luzesFachada32(ctx, LUZES_NATAL[i][0], LUZES_NATAL[i][1], LUZES_NATAL[i][2] * TILE - 4, performance.now());
+        guirlanda32(ctx, f.cx, f.by - PORTA_FACHADA[f.id] / 2 - 6);
+      }
     } })),
     ...ENFEITES.map(d => ({ ord: d.base + 0.6, f: () => desenharNaPraca(ctx, d.s32, d.cx, d.by) })),
     ...lotesComProfundidade,
@@ -1822,6 +1825,7 @@ function celebrate(info) {
 // luzinhas de Natal penduradas na beirada do telhado dos prédios da praça: [x inicial, x final, linha]
 // (a altura da parede de cada fachada, no desenho de 32 px, vem do tileset: igreja 132, salão 104, centro de pastoral 90)
 const PAREDE_FACHADA = { igreja: 132, salao: 104, pastoral: 90 };
+const PORTA_FACHADA = { igreja: 96, salao: 72, pastoral: 62 };   // altura da porta no desenho de 32 px (a guirlanda fica em cima dela)
 const LUZES_NATAL = FACHADAS.map(f => [f.x0, f.x1 + 1, (f.by - PAREDE_FACHADA[f.id] / 2 + 6) / TILE]);
 const ARVORE_NATAL = { x: 37, y: 32 };
 function ruasComLuzes() {

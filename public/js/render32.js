@@ -461,6 +461,42 @@ export function arvoreNatal32(ctx, tx, ty, now) {
   ctx.fillStyle = `rgba(255,240,170,${0.25 + g * 0.35})`; ctx.beginPath(); ctx.arc(tx * TILE + 8, ty * TILE - 29, 5, 0, Math.PI * 2); ctx.fill();
   return true;
 }
+// Luzinhas de Natal penduradas num prédio (x0, x1 em tiles; y em pixels do mundo): o fio faz curvinhas e as
+// lâmpadas, maiores e coloridas, piscam em grupos. Para ser visto de longe, não um pontilhado.
+const CORES_LUZ = ['#ff4a4a', '#ffd84a', '#4ad16a', '#4aa8ff', '#ff8ad8'];
+export function luzesFachada32(ctx, x0, x1, y, now = 0) {
+  const a = x0 * TILE, b = x1 * TILE, vao = 22, queda = 5;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(30,22,16,0.85)'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = a; x < b; x += vao) { const fim = Math.min(b, x + vao); ctx.moveTo(x, y); ctx.quadraticCurveTo((x + fim) / 2, y + queda * 2, fim, y); }
+  ctx.stroke();
+  let i = 0;
+  for (let x = a; x < b; x += vao) {
+    const fim = Math.min(b, x + vao);
+    for (let k = 1; k <= 4; k++, i++) {
+      const t = k / 5, px = x + (fim - x) * t, py = y + queda * 2 * 2 * t * (1 - t) + 1.5;
+      const acesa = (Math.floor(now / 500) + i) % 3 !== 0;
+      ctx.fillStyle = CORES_LUZ[i % CORES_LUZ.length];
+      ctx.globalAlpha = acesa ? 1 : 0.45;
+      ctx.fillRect(Math.round(px) - 1, Math.round(py), 3, 3);
+      if (acesa) { ctx.globalAlpha = 0.35; ctx.fillRect(Math.round(px) - 2, Math.round(py) - 1, 5, 5); }
+    }
+  }
+  ctx.restore();
+}
+// Guirlanda de Natal com laço vermelho (x, y: centro, em pixels do mundo)
+export function guirlanda32(ctx, x, y, r = 7) {
+  ctx.save();
+  for (let k = 0; k < 28; k++) {
+    const ang = (k / 28) * Math.PI * 2, px = x + Math.cos(ang) * r, py = y + Math.sin(ang) * r;
+    ctx.fillStyle = k % 3 ? '#2f7a3a' : '#4a9a4a'; ctx.fillRect(Math.round(px) - 2, Math.round(py) - 2, 4, 4);
+  }
+  for (const [dx, dy] of [[-4, -5], [5, -3], [-6, 3], [3, 5], [6, 1]]) { ctx.fillStyle = '#e03030'; ctx.fillRect(x + dx, y + dy, 2, 2); }   // frutinhas
+  ctx.fillStyle = '#c81e2e'; ctx.fillRect(x - 4, y + r - 2, 3, 3); ctx.fillRect(x + 1, y + r - 2, 3, 3); ctx.fillRect(x - 1, y + r - 1, 2, 2);   // laço
+  ctx.fillRect(x - 3, y + r + 1, 2, 4); ctx.fillRect(x + 1, y + r + 1, 2, 4);
+  ctx.restore();
+}
 export function luzesNatal32(ctx, x0, x1, ty) {
   if (!pronto32()) return false;
   for (let x = x0; x < x1; x += 2) meia(ctx, 'luzes_natal', x * TILE, ty * TILE - 6, 0, 0, Math.min(2, x1 - x), 1);
