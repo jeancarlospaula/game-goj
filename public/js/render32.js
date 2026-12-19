@@ -378,6 +378,13 @@ const meia = (ctx, nome, x, y, cx = 0, cy = 0, w, h) => { // célula/peça desen
   ctx.drawImage(img, p.x + cx * R, p.y + cy * R, sw, sh, Math.round(x), Math.round(y), sw / 2, sh / 2);
 };
 // Presépio: o estábulo desde o Advento; as figuras chegam com a novena (info.pecas), o Menino no Natal, os Reis no dia 6
+// O altar redesenhado por cima de quem está atrás dele (o padre celebra atrás da mesa): na ordem de profundidade,
+// entra logo depois da linha de trás, então a mesa cobre quem está ali e quem está na frente aparece por cima.
+const ALTAR = (() => { for (let y = 0; y < H; y++) { const x = [...Array(W).keys()].find(x => tileAt(x, y) === 'A'); if (x != null) { let w = 0; while (tileAt(x + w, y) === 'A') w++; return { x, y, w }; } } return null; })();
+export function altarNaFrente(ctx) {
+  if (!pronto32() || !ALTAR) return null;
+  return { ord: ALTAR.y - 0.4, f: () => peca32(ctx, 'altar', ALTAR.x * TILE, (ALTAR.y - 1) * TILE, ALTAR.w * TILE, 2 * TILE) };
+}
 export function presepio32(ctx, tx, ty, info, now) {
   if (!pronto32() || !info) return false;
   const x = tx * TILE - 16, y = ty * TILE - 16, n = info.pecas || 0;

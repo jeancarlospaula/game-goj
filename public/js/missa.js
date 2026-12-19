@@ -162,14 +162,14 @@ function construir(lit) {
   const tH = 520;
   fase(tH, 'homilia', 'Homilia');
   senta('P', tH - 6, false);
-  t = andar('P', tH - 6, [[36, 5], [23, 5], [22, 5]], 0.35); parar('P', t, 0);
+  t = andar('P', tH - 6, [[36, 5], [34, 6], [25, 6], [23, 5], [22, 5]], 0.35);   // contorna o altar pela frente parar('P', t, 0);
   const frase = trE[0] || 'a Palavra de Deus';
   diz('P', tH + 6, 'Queridos irmãos e irmãs, a Palavra de hoje fala ao nosso coração.', 9);
   diz('P', tH + 30, `Ouvimos: “${curto(frase, 110)}”`, 12);
   diz('P', tH + 70, 'Deus não se cansa de nos procurar. Ele nos chama a acolher sua Palavra e vivê-la no dia a dia.', 11);
   diz('P', tH + 110, 'Que a Lectio Divina e o Terço de cada dia nos ajudem a escutar a voz do Senhor.', 10);
   diz('P', tH + 150, 'E que, como Maria, saibamos guardar tudo isso no coração.', 9);
-  t = andar('P', tH + 175, [[23, 5], [36, 5], [36, 4]], 0.35); parar('P', t, 0); senta('P', t + 0.5);
+  t = andar('P', tH + 175, [[23, 5], [25, 6], [34, 6], [36, 5], [36, 4]], 0.35); parar('P', t, 0); senta('P', t + 0.5);
 
   // Creio e oração dos fiéis
   fase(730, 'creio', 'Profissão de fé · Creio');
@@ -178,7 +178,7 @@ function construir(lit) {
   diz('C1', 745, '…e em Jesus Cristo, seu único Filho, nosso Senhor…', 9);
   diz('C2', 760, '…creio no Espírito Santo, na santa Igreja Católica… Amém.', 9);
   fase(780, 'preces', 'Oração dos fiéis');
-  t = andar('D', 778, [[35, 5], [23, 5], [22, 5]], 0.4); parar('D', t, 0);
+  t = andar('D', 778, [[35, 5], [34, 6], [25, 6], [23, 5], [22, 5]], 0.4); parar('D', t, 0);
   diz('P', 782, 'Irmãos e irmãs, elevemos a Deus as nossas preces.', 6);
   diz('D', 792, 'Pela santa Igreja, pelo Papa, pelos bispos e por todo o povo de Deus, rezemos ao Senhor.', 9);
   diz('A2', 803, 'Senhor, escutai a nossa prece.', 4);
