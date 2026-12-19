@@ -266,16 +266,17 @@ function construir(lit) {
   t = andar('P', 1452, [[34, 5], [32, 6], [32, 4], [30, 4]], 0.6); parar('P', t, 0); diz('P', t, '✝', 3);
   t = andar('D', 1452, [[34, 4], [28, 4]], 0.6); parar('D', t, 0); diz('D', t, '✝', 3);
   segura('C1', 1458, 'turibulo'); segura('A1', 1458, 'cruz'); segura('A2', 1458, 'vela'); segura('C2', 1458, 'vela');
-  const linha = { C1: [29, 9], A2: [28, 10], A1: [29, 10], C2: [30, 10], D: [29, 11], P: [29, 12] };
-  andar('C1', 1458, [[21, 7], [26, 8], [29, 9]], 0.6);
-  andar('A1', 1458, [[37, 7], [31, 8], [29, 10]], 0.5);
-  andar('A2', 1458, [[20, 7], [26, 8], [28, 10]], 0.6);
-  andar('C2', 1458, [[38, 7], [32, 8], [30, 10]], 0.5);
+  // formação da saída com 2 tiles entre as fileiras (os personagens têm 2 tiles de altura: com 1 só, um cobre o outro)
+  const linha = { C1: [29, 7], A2: [28, 9], A1: [29, 9], C2: [30, 9], D: [29, 11], P: [29, 13] };
+  andar('C1', 1458, [[21, 7], [29, 7]], 0.6);
+  andar('A1', 1458, [[37, 7], [31, 8], [29, 9]], 0.5);
+  andar('A2', 1458, [[20, 7], [26, 8], [28, 9]], 0.6);
+  andar('C2', 1458, [[38, 7], [32, 8], [30, 9]], 0.5);
   andar('D', 1470, [[26, 4], [26, 6], [27, 7], [27, 11], [29, 11]], 0.6);   // pela lateral: não atravessa a fila
-  andar('P', 1472, [[32, 6], [31, 7], [31, 12], [29, 12]], 0.6);
+  andar('P', 1472, [[32, 6], [31, 7], [31, 13], [29, 13]], 0.6);
   // Saída em fila indiana pelo corredor central e pela lateral até a sacristia: cada um entra no corredor
   // (em x = 29, na altura do padre) quando o da frente já está 1,6 tile adiante, então ninguém anda dentro do outro.
-  const tSai = 1490, sptSai = 0.8, espaco = 1.6, ordemSai = ['P', 'D', 'A1', 'A2', 'C2', 'C1'];
+  const tSai = 1490, sptSai = 0.8, espaco = 2.2, ordemSai = ['P', 'D', 'A1', 'A2', 'C2', 'C1'];
   // na volta, quem chega primeiro vai para o fundo do canto (quem vem depois não precisa passar por ele)
   const FIM_SAIDA = { P: [39, 5], D: [40, 5], A1: [40, 6], A2: [39, 6], C2: [39, 7], C1: [40, 7] };
   const yJunta = linha.P[1];
