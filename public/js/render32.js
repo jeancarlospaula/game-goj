@@ -2,6 +2,7 @@
 // (public/img/tileset32/, gerado por scripts/tileset32.py). A lógica do jogo continua em tiles de 16; aqui cada
 // tile vira 32 pixels de desenho, e o canvas é desenhado na metade do tamanho (o dobro de detalhe na tela).
 import { TILE, W, H, tileAt, areaAt, seatFacing, RUAS, AVENIDA_X, ehMata, ZONA_PRACA_Y, OBJETOS_PRACA } from './map.js';
+import { CORES_CASA } from './city.js';
 
 export const R = 32;               // pixels de desenho por tile
 let img = null, atlas = null;
@@ -338,8 +339,53 @@ const PECA_PREDIO = {
   jardim: 'jardim_maria', campinho: 'campinho',
 };
 const cachePredio = new Map();
-export function predio32(type, corTelhado) {
+// casa pintada pelo dono: parte do desenho de telhado vermelho e troca a cor do telhado e da parede (máscara),
+// mantendo a luz e a sombra de cada pixel
+const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+function rgbHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+function hslRgb(h, s, l) {
+  if (!s) return [l * 255, l * 255, l * 255];
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255];
+}
+export function casaPintada(cor) {
+  const telhado = CORES_CASA.telhados[cor?.telhado]?.[1], parede = CORES_CASA.paredes[cor?.parede]?.[1];
+  if (!pronto32() || !telhado || !parede || !atlas.casa_mascara) return null;
+  const chave = 'pintada:' + cor.telhado + ':' + cor.parede;
+  if (cachePredio.has(chave)) return cachePredio.get(chave);
+  const p = atlas.casa_telhado_vermelho;
+  const cv = document.createElement('canvas'); cv.width = p.w; cv.height = p.h;
+  const g = cv.getContext('2d');
+  peca32(g, 'casa_mascara', 0, 0);
+  const mascara = g.getImageData(0, 0, p.w, p.h).data;
+  g.clearRect(0, 0, p.w, p.h);
+  peca32(g, 'casa_telhado_vermelho', 0, 0);
+  const img = g.getImageData(0, 0, p.w, p.h), d = img.data;
+  const parte = i => { const r = mascara[i], gg = mascara[i + 1], b = mascara[i + 2]; return !mascara[i + 3] ? 0 : r > gg + 50 && r > b + 50 ? 1 : gg > r + 40 && gg > b + 40 ? 2 : 0; };
+  const media = [0, 0, 0], conta = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) { const k = parte(i); if (k) { media[k] += rgbHsl(d[i], d[i + 1], d[i + 2])[2]; conta[k]++; } }
+  const alvo = [null, rgbHsl(...hexRgb(telhado)), rgbHsl(...hexRgb(parede))];
+  for (let i = 0; i < d.length; i += 4) {
+    const k = parte(i); if (!k) continue;
+    const l = rgbHsl(d[i], d[i + 1], d[i + 2])[2], [h, sat, la] = alvo[k];
+    const novo = hslRgb(h, sat, Math.max(0.04, Math.min(0.97, la + (l - media[k] / conta[k]) * (k === 1 ? 1.1 : 0.9))));
+    d[i] = novo[0]; d[i + 1] = novo[1]; d[i + 2] = novo[2];
+  }
+  g.putImageData(img, 0, 0);
+  cachePredio.set(chave, cv);
+  return cv;
+}
+export function predio32(type, corTelhado, cor = null) {
   if (!pronto32()) return null;
+  if (type === 'casa' && cor) { const pintada = casaPintada(cor); if (pintada) return pintada; }
   let nome = PECA_PREDIO[type];
   if (type === 'casa') {
     const n = parseInt((corTelhado || '#b5523b').slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;

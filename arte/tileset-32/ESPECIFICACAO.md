@@ -1,6 +1,6 @@
 # Tileset 32x32 do Servos: especificação
 
-Uma folha única de **512 px de largura** (16 tiles de 32x32) e **4224 px de altura**, fundo **transparente**, com cada peça no lugar marcado em `guia.png`. O jogo recorta a folha usando `tileset32.json` (mesmas posições do guia). Se uma peça não ficar pronta, o jogo usa o desenho atual no lugar dela.
+Uma folha única de **512 px de largura** (16 tiles de 32x32) e **4256 px de altura**, fundo **transparente**, com cada peça no lugar marcado em `guia.png`. O jogo recorta a folha usando `tileset32.json` (mesmas posições do guia). Se uma peça não ficar pronta, o jogo usa o desenho atual no lugar dela.
 
 ![Guia](guia.png)
 
@@ -172,26 +172,27 @@ O centro e as 3 variações precisam emendar entre si em qualquer combinação. 
 | `casa_telhado_azul` | 6x5 | 6, 78 | Casa de morador (telhado azul). |
 | `casa_telhado_preto` | 6x5 | 0, 83 | Casa de morador (telhado preto). |
 | `casa_telhado_branco` | 6x5 | 6, 83 | Casa de morador (telhado branco). |
-| `padaria` | 6x5 | 0, 88 | Padaria (toldo listrado, placa de pão). |
-| `catequese` | 6x5 | 6, 88 | Sala de Catequese (placa com livro). |
-| `biblioteca` | 6x5 | 0, 93 | Biblioteca. |
-| `acolhida` | 6x5 | 6, 93 | Casa de Acolhida (placa com coração). |
-| `saude` | 6x5 | 0, 98 | Pastoral da Saúde (cruz verde). |
-| `capela` | 6x5 | 6, 98 | Capela de Adoração. |
-| `torre_sino` | 6x5 | 0, 103 | Torre do Sino. |
-| `santuario` | 6x5 | 6, 103 | Santuário (o maior e mais bonito). |
-| `coreto` | 6x5 | 0, 108 | Coreto. |
-| `fonte` | 6x5 | 6, 108 | Fonte de água. |
-| `poco` | 6x5 | 0, 113 | Poço com telhadinho. |
-| `horta_comunitaria` | 6x5 | 6, 113 | Horta Comunitária com espantalho. |
-| `jardim_maria` | 6x5 | 0, 118 | Jardim de Maria (canteiros e imagenzinha). |
-| `campinho` | 6x5 | 6, 118 | Campinho de futebol. |
-| `lago_pesca` | 6x5 | 0, 123 | Lago da Pesca com píer. |
-| `roda_gigante_base` | 4x5 | 6, 123 | Base e estrutura da roda-gigante (o aro gira; desenhar o aro numa peça separada). |
-| `roda_gigante_aro` | 4x4 | 10, 123 | Aro da roda-gigante (o jogo gira) e 1 cabine na célula de baixo à esquerda. |
-| `obra_1` | 4x3 | 0, 128 | Obra começando (fundação, andaime, tijolos). |
-| `obra_2` | 4x3 | 4, 128 | Obra no meio (paredes subindo). |
-| `obra_3` | 4x3 | 8, 128 | Obra quase pronta. |
+| `casa_mascara` | 6x5 | 0, 88 | Máscara da casa para pintar: vermelho = telhado, verde = parede (o jogo usa para trocar as cores). |
+| `padaria` | 6x5 | 6, 88 | Padaria (toldo listrado, placa de pão). |
+| `catequese` | 6x5 | 0, 93 | Sala de Catequese (placa com livro). |
+| `biblioteca` | 6x5 | 6, 93 | Biblioteca. |
+| `acolhida` | 6x5 | 0, 98 | Casa de Acolhida (placa com coração). |
+| `saude` | 6x5 | 6, 98 | Pastoral da Saúde (cruz verde). |
+| `capela` | 6x5 | 0, 103 | Capela de Adoração. |
+| `torre_sino` | 6x5 | 6, 103 | Torre do Sino. |
+| `santuario` | 6x5 | 0, 108 | Santuário (o maior e mais bonito). |
+| `coreto` | 6x5 | 6, 108 | Coreto. |
+| `fonte` | 6x5 | 0, 113 | Fonte de água. |
+| `poco` | 6x5 | 6, 113 | Poço com telhadinho. |
+| `horta_comunitaria` | 6x5 | 0, 118 | Horta Comunitária com espantalho. |
+| `jardim_maria` | 6x5 | 6, 118 | Jardim de Maria (canteiros e imagenzinha). |
+| `campinho` | 6x5 | 0, 123 | Campinho de futebol. |
+| `lago_pesca` | 6x5 | 6, 123 | Lago da Pesca com píer. |
+| `roda_gigante_base` | 4x5 | 12, 123 | Base e estrutura da roda-gigante (o aro gira; desenhar o aro numa peça separada). |
+| `roda_gigante_aro` | 4x4 | 0, 128 | Aro da roda-gigante (o jogo gira) e 1 cabine na célula de baixo à esquerda. |
+| `obra_1` | 4x3 | 4, 128 | Obra começando (fundação, andaime, tijolos). |
+| `obra_2` | 4x3 | 8, 128 | Obra no meio (paredes subindo). |
+| `obra_3` | 4x3 | 12, 128 | Obra quase pronta. |
 
 ## Como pedir a folha
 

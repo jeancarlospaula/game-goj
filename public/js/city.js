@@ -147,6 +147,15 @@ export const DECORACOES = {
   arvore:  { nome: 'Árvore no quintal', custo: 20 },
 };
 
+// Pintura da casa: o dono escolhe a cor do telhado e a da parede (custa tijolos a cada vez que pinta)
+export const CORES_CASA = {
+  custo: 10,
+  telhados: { vermelho: ['Vermelho', '#b5523b'], terracota: ['Terracota', '#c8743c'], azul: ['Azul', '#3f6fb5'], verde: ['Verde', '#4f8a3a'],
+    roxo: ['Roxo', '#7a4a9a'], marrom: ['Marrom', '#7a5034'], cinza: ['Cinza', '#8a8a94'], preto: ['Preto', '#3a3a44'] },
+  paredes: { creme: ['Creme', '#ecd3a4'], branco: ['Branco', '#f2efe8'], rosa: ['Rosa', '#f2c2c8'], azul: ['Azul-claro', '#bcd6ee'],
+    verde: ['Verde-claro', '#cfe4b8'], amarelo: ['Amarelo', '#f4e08a'], lilas: ['Lilás', '#d8c8ee'], pessego: ['Pêssego', '#f4c8a0'] },
+};
+
 // Meta coletiva do mês (gira a cada mês)
 export const TIPOS_META = ['tercos', 'lectios', 'missas', 'obras'];
 export function metaDoMes(mes /* AAAA-MM */, ativos) {

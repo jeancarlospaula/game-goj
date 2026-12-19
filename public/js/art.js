@@ -929,7 +929,7 @@ export function drawLot(ctx, lot, b, locked, roofColor, now) {
   if (b?.done && b.type === 'roda') return drawRoda(ctx, lot, now);
   if (b?.done && b.type === 'lago') return drawLago(ctx, lot, now);
   if (b?.done) {
-    const s32 = VISUAL_NOVO && predio32(b.type, roofColor);
+    const s32 = VISUAL_NOVO && predio32(b.type, roofColor, b.cor);
     if (s32) { gramaLote32(ctx, x, y); ctx.drawImage(s32, x + 32 - s32.width / 4, y - 32, s32.width / 2, s32.height / 2); objetosLote32(ctx, lot, b.type); } // na escala da igreja: mais largo que o lote
     else ctx.drawImage(buildingSprite(b.type, roofColor), x, y - 32, 64, 80);
     for (const d of b.decor || []) desenharDecoracao(ctx, x, y, d, now);

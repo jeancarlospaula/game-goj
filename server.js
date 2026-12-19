@@ -15,7 +15,7 @@ import { planta, entraveis, loteDaCena, MOVEIS_CASA } from './public/js/interior
 import {
   BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MIN, DESCANSOS_POR_MES, pessoasParaFase, porcentagemDaFase, DIAS_SUMIDO,
   multiplicadorSequencia, tituloDe, MEDALHAS, ACESSORIOS, DECORACOES, metaDoMes,
-  PEIXES, RODA_VOLTA_MS, cabineDeBaixo,
+  PEIXES, RODA_VOLTA_MS, cabineDeBaixo, CORES_CASA,
 } from './public/js/city.js';
 import { tempoLiturgico, addDias, deIso, dataIso, NOVENA_INICIO } from './public/js/calendario.js';
 import { missaNoMomento, momentosDaMissa, DURACAO } from './public/js/missa.js';
@@ -1463,6 +1463,14 @@ const handlers = {
       if (b.decor.includes(m.item)) return;
       if ((u.bricks || 0) < it.custo) return erro(ws, `Faltam ${it.custo - u.bricks} tijolos.`);
       u.bricks -= it.custo; b.decor.push(m.item);
+    } else if (m.tipo === 'pintura') {
+      // pintar a casa: só o dono; telhado e parede de uma lista fixa de cores
+      const b = db.buildings[m.lotId];
+      if (!b?.done || b.type !== 'casa' || b.ownerId !== u.id) return;
+      if (!CORES_CASA.telhados[m.telhado] || !CORES_CASA.paredes[m.parede]) return;
+      if (b.cor?.telhado === m.telhado && b.cor?.parede === m.parede) return erro(ws, 'A casa já está com essas cores.');
+      if ((u.bricks || 0) < CORES_CASA.custo) return erro(ws, `Faltam ${CORES_CASA.custo - (u.bricks || 0)} tijolos.`);
+      u.bricks -= CORES_CASA.custo; b.cor = { telhado: m.telhado, parede: m.parede };
     } else return;
     save();
     broadcastState();

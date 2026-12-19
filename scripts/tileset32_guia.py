@@ -146,6 +146,7 @@ PECAS = [
     ('bairro', 'casa_telhado_azul', 6, 5, 'Casa de morador (telhado azul).', 'peca'),
     ('bairro', 'casa_telhado_preto', 6, 5, 'Casa de morador (telhado preto).', 'peca'),
     ('bairro', 'casa_telhado_branco', 6, 5, 'Casa de morador (telhado branco).', 'peca'),
+    ('bairro', 'casa_mascara', 6, 5, 'Máscara da casa para pintar: vermelho = telhado, verde = parede (o jogo usa para trocar as cores).', 'peca'),
     ('bairro', 'padaria', 6, 5, 'Padaria (toldo listrado, placa de pão).', 'peca'),
     ('bairro', 'catequese', 6, 5, 'Sala de Catequese (placa com livro).', 'peca'),
     ('bairro', 'biblioteca', 6, 5, 'Biblioteca.', 'peca'),

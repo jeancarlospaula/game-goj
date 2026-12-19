@@ -2328,6 +2328,29 @@ def casa_desenhada(telha='vermelho', letreiro=None, toldo=False, janelas=2, cham
     return t
 
 
+def casa_mascara():
+    """Onde fica o telhado e onde fica a parede na casa de morador: desenha a casa de novo trocando só o telhado
+    (o que muda é telhado) e só o reboco (o que muda é parede). Vermelho = telhado, verde = parede."""
+    global REBOCO
+    base = predio('casa_telhado_vermelho').im
+    outro_telhado = predio('casa_telhado_azul').im
+    antigo = REBOCO
+    REBOCO = [c('#203040'), c('#304050'), c('#405060'), c('#506070')]
+    outra_parede = predio('casa_telhado_vermelho').im
+    REBOCO = antigo
+    t = Tela(base.width, base.height)
+    a, b2, c2 = base.load(), outro_telhado.load(), outra_parede.load()
+    for y in range(base.height):
+        for x in range(base.width):
+            if not a[x, y][3]:
+                continue
+            if a[x, y][:3] != b2[x, y][:3]:
+                t.p(x, y, (255, 0, 0, 255))
+            elif a[x, y][:3] != c2[x, y][:3]:
+                t.p(x, y, (0, 255, 0, 255))
+    return t
+
+
 def torre_desenhada(t, tx, tw, ttop, base, ouro=False):
     reboco(t, tx, ttop + 36, tw, base - ttop - 36, pal=[c('#d8b888'), c('#e6c99a'), c('#f0d7a8'), c('#f6e2bd')])
     t.r(tx, ttop + 36, 2, base - ttop - 36, OUT); t.r(tx + tw - 2, ttop + 36, 2, base - ttop - 36, OUT)
@@ -2785,7 +2808,7 @@ def vitral_desenhado():
 
 # ============================================================ unificar paleta e textura
 # peças que já vêm da arte (só passam pela paleta); as outras ganham a granulação, a luz e o tom quente da arte
-DA_ARTE = set()  # nenhuma peça vem de recorte: tudo é desenhado pixel a pixel
+DA_ARTE = {'casa_mascara'}  # nenhuma peça vem de recorte; a máscara da casa não passa pelo acabamento pintado
 EMENDAVEIS = {'grama', 'copa_mata', 'terra_caminho', 'caminho_pedra', 'agua_rio', 'terra_lote', 'canteiro_flores', 'cerca_viva', 'piso_pedra_igreja', 'marmore_presbiterio',
               'degrau_presbiterio', 'madeira_salao', 'madeira_palco', 'tapete_vermelho', 'carpete_pastoral', 'tapete_sala',
               'parede_pedra_igreja', 'parede_tijolo', 'parede_reboco', 'ponte_madeira'}
@@ -3099,6 +3122,7 @@ def gerar():
         tt = predio(nome)
         if tt:
             colocar(nome, tt)
+    colocar('casa_mascara', casa_mascara())
 
     unificar(folha, pos)
     destino = os.path.join(RAIZ, 'public', 'img', 'tileset32')

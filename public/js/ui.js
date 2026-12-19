@@ -2,7 +2,8 @@
 import { charSheet, SKINS, HAIRS, HAIR_STYLES, SHIRTS, PANTS, VISUAL_NOVO } from './art.js';
 import { folhaPersonagem, PENTEADOS, ROUPAS, PW, PH } from './personagens.js';
 import { misteriosDoDia, sequenciaDoTerco } from './prayers.js';
-import { BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MIN, DESCANSOS_POR_MES, MEDALHAS, TITULOS, ACESSORIOS, DECORACOES, multiplicadorSequencia, PEIXES } from './city.js';
+import { BUILDINGS, RECOMPENSAS, MAX_OBRAS_POR_PESSOA, DONO_PAGA_MAX, MUTIRAO_MIN, DESCANSOS_POR_MES, MEDALHAS, TITULOS, ACESSORIOS, DECORACOES, multiplicadorSequencia, PEIXES, CORES_CASA } from './city.js';
+import { casaPintada } from './render32.js';
 import { lotById, lotLiberado } from './map.js';
 import { MOVEIS_CASA } from './interiores.js';
 import { podeOferecer, abrirInstalar } from './instalar.js';
@@ -11,6 +12,7 @@ import { tempoLiturgico, NOVENA, NOVENA_INICIO, ORACAO_NOVENA, PECAS_PRESEPIO, E
 
 export const $ = sel => document.querySelector(sel);
 
+const escolhaPintura = {};   // cores escolhidas no painel de pintura da casa, por lote (até pintar ou trocar de novo)
 export function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -1065,6 +1067,23 @@ export function openLote(app, lotId) {
             onclick: () => { if (confirm(`Comprar ${it.nome} por ${it.custo} tijolos?`)) app.send({ t: 'comprar', tipo: 'decoracao', item, lotId }); } },
           h('span', { class: 'e' }, { cerca: '🏡', flores: '🌼', luzes: '💡', arvore: '🌳' }[item]), h('b', {}, it.nome), h('small', {}, tem ? '✔ Já tem' : `${it.custo} 🧱`));
         }))) : '';
+      // pintura da casa: o dono escolhe telhado e parede, vê a prévia e paga em tijolos
+      const pintura = minha && b.type === 'casa' && VISUAL_NOVO ? (() => {
+        // a escolha sobrevive quando o painel é redesenhado (ele se refaz a cada atualização do jogo)
+        const sel = (escolhaPintura[lotId] ||= { telhado: b.cor?.telhado || 'vermelho', parede: b.cor?.parede || 'creme' });
+        const previa = h('canvas', { width: 192, height: 160, class: 'previa-casa' });
+        const desenhar = () => { const g = previa.getContext('2d'); g.clearRect(0, 0, 192, 160); const cv = casaPintada(sel); if (cv) g.drawImage(cv, 0, 0); };
+        const botao = h('button', { class: 'primary', onclick: () => { if (confirm(`Pintar a casa por ${CORES_CASA.custo} tijolos?`)) app.send({ t: 'comprar', tipo: 'pintura', lotId, ...sel }); } }, `Pintar por ${CORES_CASA.custo} 🧱`);
+        const atualizar = () => { botao.disabled = (b.cor?.telhado === sel.telhado && b.cor?.parede === sel.parede) || bricks < CORES_CASA.custo; };
+        const linha = (tipo, cores) => h('div', { class: 'cores-casa' }, Object.entries(cores).map(([k, [nome, cor]]) => h('button', {
+          class: 'cor-casa' + (sel[tipo] === k ? ' on' : ''), title: nome, 'aria-label': nome, style: `background:${cor}`,
+          onclick: ev => { sel[tipo] = k; ev.currentTarget.parentNode.querySelectorAll('.cor-casa').forEach(x => x.classList.toggle('on', x === ev.currentTarget)); desenhar(); atualizar(); },
+        })));
+        setTimeout(desenhar); atualizar();
+        return h('div', { class: 'pintar-casa' }, h('h3', {}, '🖌️ Pintar a casa'), previa,
+          h('p', { class: 'muted small' }, 'Telhado'), linha('telhado', CORES_CASA.telhados),
+          h('p', { class: 'muted small' }, 'Parede'), linha('parede', CORES_CASA.paredes), botao);
+      })() : '';
       // mobília da casa: o dono compra; os irmãos podem dar de presente
       const moveis = b.type === 'casa' ? h('div', {}, h('h3', {}, '🛋️ Mobília'),
         h('p', { class: 'muted small' }, minha ? 'A casa começa vazia. Compre os móveis com tijolos; eles aparecem no lugar certo lá dentro.' : `Quer ajudar? Dê um móvel de presente para a casa de ${b.ownerName}.`),
@@ -1076,7 +1095,7 @@ export function openLote(app, lotId) {
         }))) : '';
       body = h('div', {}, h('p', { class: 'muted' }, d.desc),
         h('p', {}, `Ficou pronta em ${new Date(b.completedAt).toLocaleDateString('pt-BR')}. Obra iniciada por ${b.startedByName}.`),
-        moveis, h('h3', {}, 'Quem construiu'), lista, loja);
+        pintura, moveis, h('h3', {}, 'Quem construiu'), lista, loja);
     } else {
       const falta = b.cost - b.progress;
       const pct = Math.round((b.progress / b.cost) * 100);
@@ -1136,8 +1155,11 @@ export function openLote(app, lotId) {
           : '');
     }
   }
+  // redesenhado com o mesmo lote aberto (atualização do jogo): continua na mesma altura da rolagem
+  const antes = $('#modal .panel')?.dataset.lot === lotId ? $('#modal .panel-body')?.scrollTop : 0;
   const panel = openModal(titulo, body, { wide: !b && lib.ok || (b?.done && (b.ownerId === app.me.id || b.type === 'casa')) });
   panel.dataset.lot = lotId;
+  if (antes) panel.querySelector('.panel-body').scrollTop = antes;
 }
 
 // ------------------------------------------------------------------ Livro de Intenções
