@@ -599,7 +599,13 @@ function irParaMissao(id) {
   if (C !== CIDADE || local.at) return UI.toast('Saia daqui primeiro: a missão fica na cidade 🙂');
   if (local.sit) standUp();
   const alvo = INTERACT[tileAt(lugar.x, lugar.y)];
-  if (andarAteObjeto(lugar.x, lugar.y, alvo)) spawnClickMark(lugar.x, lugar.y);
+  if (andarAteObjeto(lugar.x, lugar.y, alvo)) return spawnClickMark(lugar.x, lugar.y);
+  // a missão fica em outra sala: vai até a porta do caminho (entra ou sai pelo botão)
+  const eu = salaDe(local.x, local.y), la = salaDe(lugar.x, lugar.y);
+  const portas = eu !== 'fora' ? SAIDAS[eu] : FACHADAS.find(f => f.id === la)?.porta;
+  let best = null;
+  for (const [x, y] of portas || []) { const p = findPath(local.x, local.y, x, y); if (p && (!best || p.length < best.length)) best = p; }
+  if (best) { path = best; pendingInteract = null; const [x, y] = best[best.length - 1] || [local.x, local.y]; spawnClickMark(x, y); UI.toast(eu !== 'fora' ? 'Chegando na porta: toque em "Sair" 🙂' : 'Chegando na porta: toque em "Entrar" 🙂'); }
 }
 
 // ------------------------------------------------------------------ minimapa
@@ -796,13 +802,6 @@ function findPath(sx, sy, tx, ty) {
     if (cur === goal) break;
     if (c > dist[cur]) continue;
     const cx = cur % W, cy = (cur / W) | 0;
-    // porta de prédio da praça: passagem direta para o outro lado (dentro/fora)
-    const porta = C === CIDADE && portaEm(cx, cy);
-    if (porta) {
-      const n = porta.y * W + porta.x, nc = c + 1;
-      if (nc < dist[n]) { dist[n] = nc; prev[n] = cur; push(nc, n); }
-      continue; // quem pisa na porta é levado: não anda para os lados dela
-    }
     for (const [dx, dy] of DIRS8) {
       const nx = cx + dx, ny = cy + dy;
       if (nx < 0 || ny < 0 || nx >= W || ny >= H || !canStep(cx, cy, dx, dy)) continue;
@@ -849,6 +848,13 @@ canvas.addEventListener('pointerdown', e => {
     let best = null;
     for (const [x, y] of alvos) { const p = findPath(local.x, local.y, x, y); if (p && (!best || p.length < best.length)) best = p; }
     if (best) { path = best; pendingInteract = { sit: [tx, ty] }; }
+    return;
+  }
+  const fach = C === CIDADE && FACHADAS.find(f => tx >= f.x0 && tx <= f.x1 && ty >= f.y0 && ty <= f.y1);
+  if (fach && !portaEm(tx, ty)) {                      // tocou no prédio: vai até a porta (entra pelo botão)
+    let best = null;
+    for (const [x, y] of fach.porta) { const p = findPath(local.x, local.y, x, y); if (p && (!best || p.length < best.length)) best = p; }
+    if (best?.length) { path = best; pendingInteract = null; spawnClickMark(...best[best.length - 1]); }
     return;
   }
   let alvo = C === CIDADE ? INTERACT[c] : INTERACT_INTERIOR[c] && { ...INTERACT_INTERIOR[c], arg: C.lotId };
@@ -906,6 +912,8 @@ function nearbyInteract() {
       if (c === 'E') return { id: 'sair', label: 'Sair', x, y };
     }
   }
+  const pp = portaPerto();
+  if (pp) return pp;
   for (const [dx, dy] of C === CIDADE ? order : []) {
     const x = local.x + dx, y = local.y + dy;
     const c = tileAt(x, y);
@@ -945,6 +953,7 @@ function doInteract() {
   if (it.id === 'sentar') return sitAt(it.x, it.y);
   if (it.id === 'entrar') { face(it.x, it.y); return entrarNo(it.arg); }
   if (it.id === 'sair') return sairDa();
+  if (it.id === 'porta') return atravessarPorta(it.x, it.y);
   if (it.id === 'comunhao') {
     app.send({ t: 'missaComunhao' });
     face(it.x, it.y);
@@ -1047,19 +1056,32 @@ function finishStepIfDone(now) {
   local.chainAt = undefined;
   if (local.moving && now - local.t0 >= (local.dur || STEP_MS)) {
     local.moving = false;
-    atravessarPorta();
     const end = local.t0 + local.dur;
     if (now - end < 60) local.chainAt = end; // emenda o próximo passo exatamente no fim do anterior
   }
 }
 
-// Terminou o passo em cima da porta de um prédio: aparece do outro lado (o servidor faz o mesmo)
-function atravessarPorta() {
-  const porta = C === CIDADE && !local.sit && portaEm(local.x, local.y);
+// Porta de um prédio da praça: só pelo botão (Entrar / Sair); aparece do outro lado na hora e o servidor confirma
+function atravessarPorta(x, y) {
+  const porta = C === CIDADE && portaEm(x, y);
   if (!porta) return;
+  path = []; pendingInteract = null; local.sit = false;
   Object.assign(local, { x: porta.x, y: porta.y, rx: porta.x, ry: porta.y, fx: porta.x, fy: porta.y, d: porta.d, moving: false });
   local.chainAt = undefined;
-  if (path.length && path[0][0] === porta.x && path[0][1] === porta.y) path.shift(); // a rota já contava com o outro lado
+  app.send({ t: 'usarPorta', x, y });
+}
+// a porta (da praça) em que a pessoa está ou que fica do lado dela, com o nome do prédio
+function portaPerto() {
+  if (C !== CIDADE || !local) return null;
+  const [fx, fy] = DIRS[local.d];
+  for (const [dx, dy] of [[0, 0], [fx, fy], ...DIRS]) {
+    const x = local.x + dx, y = local.y + dy;
+    if (Math.abs(dx) + Math.abs(dy) > 1 || !portaEm(x, y)) continue;
+    const dentro = y < ZONA_PRACA_Y;
+    const f = FACHADAS.find(f => (dentro ? SAIDAS[f.id] : f.porta).some(([a, b]) => a === x && b === y));
+    return { id: 'porta', x, y, label: dentro ? `Sair para a praça` : `Entrar: ${f?.nome || 'prédio'}` };
+  }
+  return null;
 }
 
 function updateLocal(now) {

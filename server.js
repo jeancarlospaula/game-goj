@@ -874,14 +874,21 @@ const handlers = {
     const levantou = c.sit, estavaNoSalao = noSalao(c);
     if (c.atividade) definirAtividade(ws, c, null); // andou: desce da roda / larga a vara
     c.x = x; c.y = y; c.d = (m.d | 0) & 3; c.sit = false;
-    // porta de um prédio da praça (ou a de dentro, para sair): vai para o outro lado
-    const porta = (c.cena || 'cidade') === 'cidade' && portaEm(x, y);
-    if (porta) {
-      c.x = porta.x; c.y = porta.y; c.d = porta.d;
-      send(ws, { t: 'porta', x: c.x, y: c.y, d: c.d });
-    }
-    broadcast({ t: 'move', id: c.uid, x: c.x, y: c.y, d: c.d, s: 0, tp: !!porta }, ws);
+    broadcast({ t: 'move', id: c.uid, x: c.x, y: c.y, d: c.d, s: 0 }, ws);
     if (levantou || estavaNoSalao !== noSalao(c)) atualizarVoz(); // levantou, entrou ou saiu do Salão
+  },
+
+  // portas da Igreja, do Salão e do Centro de Pastoral: só pelo botão (Entrar / Sair), estando na porta ou do lado dela
+  usarPorta(ws, m) {
+    const c = conns.get(ws); if (!c?.uid || (c.cena || 'cidade') !== 'cidade') return;
+    const x = m.x | 0, y = m.y | 0, porta = portaEm(x, y);
+    if (!porta || Math.abs(x - c.x) + Math.abs(y - c.y) > 1) return;
+    const estavaNoSalao = noSalao(c);
+    if (c.atividade) definirAtividade(ws, c, null);
+    c.x = porta.x; c.y = porta.y; c.d = porta.d; c.sit = false;
+    send(ws, { t: 'porta', x: c.x, y: c.y, d: c.d });
+    broadcast({ t: 'move', id: c.uid, x: c.x, y: c.y, d: c.d, s: 0, tp: true }, ws);
+    if (estavaNoSalao !== noSalao(c)) atualizarVoz();
   },
 
   sit(ws, m) {
