@@ -1,10 +1,10 @@
 // Visual "Novo": uma segunda pele para a pixel art, mais rica (luz quente, texturas, telhados de telha).
 // Não muda o mapa nem as regras: só como cada tile é desenhado. O visual clássico continua em art.js.
-// Escolhido por cada jogador em Ajustes (localStorage 'visual' = 'novo').
+// Padrão para todos; quem preferir escolhe o Clássico em Ajustes (localStorage 'visual' = 'classico').
 
 import { tilesetPronto, desenharTextura, desenharPeca, encaixarPeca, peca } from './tileset.js';
 
-export const VISUAL_NOVO = typeof localStorage !== 'undefined' && localStorage.getItem('visual') === 'novo';
+export const VISUAL_NOVO = typeof localStorage !== 'undefined' && localStorage.getItem('visual') !== 'classico';   // o Novo é o padrão; o Clássico fica em Ajustes
 
 // ------------------------------------------------------------------ ruído e cores
 const hash = (x, y, s = 0) => {

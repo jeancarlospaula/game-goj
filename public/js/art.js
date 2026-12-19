@@ -702,8 +702,9 @@ function drawTile(ctx, ch, tx, ty) {
       p(6, 3, 4, 1, '#f2c94c'); p(5, 4, 6, 1, '#f2c94c'); p(7, 5, 2, 3, '#f2c94c'); // seta para baixo
       break;
     }
+    case 'z': drawTile(ctx, ',', tx, ty); break;          // porta dos prédios da praça (visual Novo): calçada
     default:
-      p(0, 0, 16, 16, '#ff00ff');
+      drawTile(ctx, '.', tx, ty);                          // peça que o Clássico não conhece (do mapa novo): grama, não rosa
   }
 }
 

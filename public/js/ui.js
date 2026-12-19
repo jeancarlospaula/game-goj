@@ -1359,7 +1359,7 @@ export async function openPerfil(app, data) {
         : `Você já trocou o nome ${tn.max} vezes nos últimos ${tn.dias} dias. Poderá trocar de novo a partir de ${new Date(tn.liberaEm).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}.`),
       h('h3', {}, '🎨 Visual do jogo'),
       (() => {
-        const atual = localStorage.getItem('visual') === 'novo' ? 'novo' : 'classico';
+        const atual = localStorage.getItem('visual') === 'classico' ? 'classico' : 'novo';
         const trocar = v => { if (v === atual) return; localStorage.setItem('visual', v); location.reload(); };
         return h('div', {},
           h('div', { class: 'linha-form' },
