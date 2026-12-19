@@ -12,14 +12,17 @@ const ASSENTOS = new Set(['o', 's', 'p']);
 const PLANTAS = {
   // a casa nasce vazia: os móveis são comprados com tijolos (MOVEIS_CASA)
   casa: [
-    'WWWGWWWWGWWW',
-    'WhhhhhhhhhhW',
-    'WhhhhhhhhhhW',
-    'WhhhhhhhhhhW',
-    'WhhhhhhhhhhW',
-    'WhhhhhhhhhhW',
-    'WhhhhhhhhhiW',
-    'WWWWWEWWWWWW',
+    'WWWGWWWWWWWWGWWW',
+    'WhhhhhhhhhhhhhhW',
+    'WhhhhhhhhhhhhhhW',
+    'WhhhhhhhhhhhhhhW',
+    'WhhhhhhhhhhhhhhW',
+    'WhhhhhhhhhhhhhhW',
+    'WhhhhhhhhhhhhhhW',
+    'WhhhhhhhhhhhhhhW',
+    'WhhhhhhhhhhhhhhW',
+    'WhhhhhhhhhhhhhiW',
+    'WWWWWWWEWWWWWWWW',
   ],
   padaria: [
     'WWWGWWWWGWWW',
@@ -111,15 +114,15 @@ const PISO = { casa: 'h', padaria: 'h', catequese: 'h', biblioteca: 'h', acolhid
 
 // Móveis da casa: cada um tem preço em tijolos e lugar fixo na planta (x, y, tile)
 export const MOVEIS_CASA = {
-  cama:      { nome: 'Cama', emoji: '🛏️', custo: 15, tiles: [[9, 1, 'Y'], [10, 1, 'Y']] },
-  cozinha:   { nome: 'Cozinha (balcão e fogão)', emoji: '🍳', custo: 20, tiles: [[5, 1, 'K'], [6, 1, 'K'], [7, 1, 'O']] },
-  mesa:      { nome: 'Mesa com cadeiras', emoji: '🪑', custo: 15, tiles: [[8, 3, 'T'], [9, 3, 'T'], [8, 4, 'o'], [9, 4, 'o']] },
-  sofa:      { nome: 'Sofá', emoji: '🛋️', custo: 15, tiles: [[1, 3, 's'], [2, 3, 's']] },
-  estante:   { nome: 'Estante de livros', emoji: '📚', custo: 10, tiles: [[1, 1, 'b'], [2, 1, 'b']] },
-  oratorio:  { nome: 'Oratório com vela', emoji: '🕯️', custo: 12, tiles: [[4, 1, 'k']] },
-  crucifixo: { nome: 'Crucifixo na parede', emoji: '✝️', custo: 8, tiles: [[6, 0, 'X']] },
-  tapete:    { nome: 'Tapete', emoji: '🟥', custo: 8, tiles: [[3, 4, 'r'], [4, 4, 'r'], [5, 4, 'r'], [3, 5, 'r'], [4, 5, 'r'], [5, 5, 'r']] },
-  plantas:   { nome: 'Vasos de plantas', emoji: '🪴', custo: 6, tiles: [[10, 4, 'P'], [1, 6, 'P']] },
+  cama:      { nome: 'Cama', emoji: '🛏️', custo: 15, tiles: [[12, 1, 'Y'], [13, 1, 'Y']] },
+  cozinha:   { nome: 'Cozinha (balcão e fogão)', emoji: '🍳', custo: 20, tiles: [[1, 1, 'K'], [2, 1, 'K'], [3, 1, 'O']] },
+  mesa:      { nome: 'Mesa com cadeiras', emoji: '🪑', custo: 15, tiles: [[2, 4, 'T'], [3, 4, 'T'], [2, 5, 'o'], [3, 5, 'o']] },
+  sofa:      { nome: 'Sofá', emoji: '🛋️', custo: 15, tiles: [[11, 6, 's'], [12, 6, 's']] },
+  estante:   { nome: 'Estante de livros', emoji: '📚', custo: 10, tiles: [[6, 1, 'b'], [7, 1, 'b']] },
+  oratorio:  { nome: 'Oratório com vela', emoji: '🕯️', custo: 12, tiles: [[9, 1, 'k']] },
+  crucifixo: { nome: 'Crucifixo na parede', emoji: '✝️', custo: 8, tiles: [[8, 0, 'X']] },
+  tapete:    { nome: 'Tapete', emoji: '🟥', custo: 8, tiles: [[6, 5, 'r'], [7, 5, 'r'], [8, 5, 'r'], [9, 5, 'r'], [6, 6, 'r'], [7, 6, 'r'], [8, 6, 'r'], [9, 6, 'r'], [6, 7, 'r'], [7, 7, 'r'], [8, 7, 'r'], [9, 7, 'r']] },
+  plantas:   { nome: 'Vasos de plantas', emoji: '🪴', custo: 6, tiles: [[14, 4, 'P'], [1, 9, 'P'], [14, 1, 'P']] },
 };
 
 export const entraveis = type => !!PLANTAS[type];
