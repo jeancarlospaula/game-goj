@@ -1010,8 +1010,7 @@ function tryMove(dx, dy, start = performance.now()) {
   local.dur = STEP_MS * (dx && dy ? Math.SQRT2 : 1);
   local.t0 = start; local.moving = true;
   app.send({ t: 'move', x: local.x, y: local.y, d });
-  // pisou na porta de saída de uma construção
-  if (C !== CIDADE && C.tile(local.x, local.y) === 'E' && !saindo) { saindo = true; path = []; setTimeout(sairDa, local.dur); }
+  // a porta de saída das construções do bairro só funciona pelo botão "Sair" (pisar nela não tira ninguém)
   return true;
 }
 
