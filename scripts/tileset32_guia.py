@@ -77,6 +77,7 @@ PECAS = [
     ('igreja', 'cadeira_presidencial', 1, 1, 'Cadeira do padre, de veludo vermelho e madeira.', 'peca'),
     ('igreja', 'cadeira_acolito', 1, 1, 'Cadeira simples de madeira (acólitos e coroinhas).', 'peca'),
     ('igreja', 'banco_igreja', 3, 1, 'Banco comprido da nave: ponta esquerda, meio (repete), ponta direita.', 'pecas'),
+    ('igreja', 'banco_igreja_alto', 3, 2, 'Banco da nave na escala dos personagens, visto de trás (encosto alto na frente de quem senta): ponta esquerda, meio, ponta direita.', 'pecas'),
     ('igreja', 'pia_batismal', 1, 1, 'Pia batismal de pedra com água.', 'peca'),
     ('igreja', 'confessionario', 1, 2, 'Confessionário embutido na parede da direita: arco com cruz em cima, cortina roxa embaixo.', 'peca'),
     ('igreja', 'imagem_nossa_senhora', 1, 2, 'Imagem de Nossa Senhora (manto azul) num pedestal.', 'peca'),

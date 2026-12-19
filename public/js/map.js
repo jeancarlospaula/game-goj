@@ -273,6 +273,25 @@ function build() {
     for (let j = 0; j < 2; j++) for (let i = -1; i <= 1; i++) set(l.ilha + i, l.yIlha + j, '.');
     set(l.ilha, l.yIlha, 't'); set(l.ilha + 1, l.yIlha + 1, 'v');
   }
+  // Bancos de 2 lugares em todas as fileiras (as que já existem e as que forem abrindo): na grama logo acima da
+  // rua, entre um lote e outro, olhando para a rua; um na metade esquerda e outro na direita, alternando o lugar
+  const naFrenteDeLote = (x, y) => LOTS.some(l => y === l.y + l.h && x >= l.x && x <= l.x + l.w - 1);   // a entrada de cada lote fica livre
+  RUAS.forEach((topo, ri) => {
+    const vagas = [];
+    for (let x = topo.ini + 1; x < topo.fim - 1; x++) {
+      const y = topo[x] - 1;
+      if (topo[x + 1] - 1 !== y || tileAt0(x, y) !== '.' || tileAt0(x + 1, y) !== '.') continue;
+      if (naFrenteDeLote(x, y) || naFrenteDeLote(x + 1, y) || lotAt(x, y) || lotAt(x + 1, y)) continue;
+      if (Math.abs(x - AVENIDA_X(y)) < 3) continue;
+      vagas.push([x, y]);
+    }
+    for (const lado of [0, 1]) {
+      const minhas = vagas.filter(([x]) => (lado ? x > 32 : x < 26));
+      if (!minhas.length) continue;
+      const [x, y] = minhas[(ri * 3 + lado * 5) % minhas.length];
+      set(x, y, 'n'); set(x + 1, y, 'n');
+    }
+  });
   // árvores e canteiros soltos na grama entre as fileiras: nunca na frente de um lote (por onde se entra),
   // nem colados do lado dele, nem a menos de um tile da avenida
   const sorteio = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -285,12 +304,6 @@ function build() {
     const r = sorteio(x, y);
     if (r < 0.2) set(x, y, 't'); else if (r < 0.26) set(x, y, 'v');
   }
-  // Bancos de 2 lugares pelo bairro (x, y = lugar da esquerda)
-  for (const [x, y] of [
-    [25, 49], [31, 57], [25, 65], [31, 73],          // junto à avenida
-    [39, 52], [21, 60], [51, 68],                    // nas calçadas das ruas
-    ...LOT_ROWS.slice(4).map((r, i) => [i % 2 ? 31 : 25, r.y + 3]), // nas fileiras novas
-  ]) if (tileAt0(x, y) === '.' && tileAt0(x + 1, y) === '.') { set(x, y, 'n'); set(x + 1, y, 'n'); }
 
   // ---------- Rio entre a paróquia e o bairro, com pontes ----------
   // corre de um lado ao outro um pouco ondulado (3 tiles de largura); as pontes deixam passar

@@ -106,7 +106,7 @@ function objeto(ctx, ch, t, x, y, dx, dy, onde, interior) {
     case 'v': return cel(ctx, 'canteiro_flores', Math.floor(hash(x, y, 2) * 4), 0, dx, dy);
     case 'n': if (t(1, 0) === 'n' && t(-1, 0) !== 'n') peca32(ctx, 'banco_praca', dx, dy); return;
     case 'l': return; // poste: na camada com profundidade (altos32)
-    case 'p': return cel(ctx, 'banco_igreja', t(-1, 0) !== 'p' ? 0 : t(1, 0) !== 'p' ? 2 : 1, 0, dx, dy);
+    case 'p': return cel(ctx, 'banco_igreja_alto', t(-1, 0) !== 'p' ? 0 : t(1, 0) !== 'p' ? 2 : 1, 0, dx, dy - R, 1, 2);   // encosto alto passa do tile
     case 'A': if (primeiro()) peca32(ctx, 'altar', dx, dy - R, corrida() * R, 2 * R); return;
     case 'S': return peca32(ctx, 'sacrario', dx, dy);
     case 'L': return peca32(ctx, 'ambao', dx, dy);
@@ -385,10 +385,12 @@ export function altarNaFrente(ctx) {
   if (!pronto32() || !ALTAR) return null;
   return { ord: ALTAR.y - 0.4, f: () => peca32(ctx, 'altar', ALTAR.x * TILE, (ALTAR.y - 1) * TILE, ALTAR.w * TILE, 2 * TILE) };
 }
-// encosto da cadeira por cima de quem senta de costas para a tela (virado para o palco ou para a mesa)
-export function encostoCadeira32(ctx, tx, ty) {
-  const p = atlas?.cadeira_alta; if (!p) return;
-  ctx.drawImage(img, p.x + R, p.y, R, 2 * R, tx * TILE, (ty - 1) * TILE, TILE, 2 * TILE);
+// encosto da cadeira ou do banco da igreja por cima de quem senta de costas para a tela (virado para o altar,
+// o palco ou a mesa). tile: 'o' cadeira, 'p' banco; t(dx): letra do vizinho na mesma linha (pontas do banco)
+export function encostoCadeira32(ctx, tx, ty, tile = 'o', t = () => null) {
+  const p = atlas?.[tile === 'p' ? 'banco_igreja_alto' : 'cadeira_alta']; if (!p) return;
+  const col = tile === 'p' ? (t(-1) !== 'p' ? 0 : t(1) !== 'p' ? 2 : 1) : 1;
+  ctx.drawImage(img, p.x + col * R, p.y, R, 2 * R, tx * TILE, (ty - 1) * TILE, TILE, 2 * TILE);
 }
 export function presepio32(ctx, tx, ty, info, now) {
   if (!pronto32() || !info) return false;

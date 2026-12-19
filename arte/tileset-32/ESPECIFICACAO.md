@@ -83,11 +83,12 @@ O centro e as 3 variações precisam emendar entre si em qualquer combinação. 
 | `cadeira_presidencial` | 1x1 | 9, 20 | Cadeira do padre, de veludo vermelho e madeira. |
 | `cadeira_acolito` | 1x1 | 10, 20 | Cadeira simples de madeira (acólitos e coroinhas). |
 | `banco_igreja` | 3x1 | 11, 20 | Banco comprido da nave: ponta esquerda, meio (repete), ponta direita. |
-| `pia_batismal` | 1x1 | 14, 20 | Pia batismal de pedra com água. |
-| `confessionario` | 1x2 | 15, 20 | Confessionário embutido na parede da direita: arco com cruz em cima, cortina roxa embaixo. |
-| `imagem_nossa_senhora` | 1x2 | 0, 22 | Imagem de Nossa Senhora (manto azul) num pedestal. |
-| `imagem_santo` | 1x2 | 1, 22 | Imagem de um santo (São José) num pedestal. |
-| `vaso_flores_altar` | 1x1 | 2, 22 | Vaso de flores brancas e vermelhas perto do altar. |
+| `banco_igreja_alto` | 3x2 | 0, 22 | Banco da nave na escala dos personagens, visto de trás (encosto alto na frente de quem senta): ponta esquerda, meio, ponta direita. |
+| `pia_batismal` | 1x1 | 3, 22 | Pia batismal de pedra com água. |
+| `confessionario` | 1x2 | 4, 22 | Confessionário embutido na parede da direita: arco com cruz em cima, cortina roxa embaixo. |
+| `imagem_nossa_senhora` | 1x2 | 5, 22 | Imagem de Nossa Senhora (manto azul) num pedestal. |
+| `imagem_santo` | 1x2 | 6, 22 | Imagem de um santo (São José) num pedestal. |
+| `vaso_flores_altar` | 1x1 | 7, 22 | Vaso de flores brancas e vermelhas perto do altar. |
 
 ## Salão, Centro de Pastoral e casas (móveis)
 

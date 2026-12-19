@@ -1349,6 +1349,30 @@ def banco_igreja():
     return t
 
 
+def banco_igreja_alto(ci):
+    """Banco da nave visto de trás, na escala dos personagens (32x64, desenho nos 40 de baixo): o encosto de
+    tábuas fica na frente de quem senta; nas pontas, a lateral recortada mais alta. ci: 0 esquerda, 1 meio, 2 direita."""
+    t = Tela(32, 64)
+    t.r(0, 60, 32, 3, (20, 12, 6, 70))                                  # sombra no chão
+    t.r(0, 35, 32, 3, MAD[2]); t.r(0, 35, 32, 1, MAD[4])                  # beirada do assento (lá atrás)
+    for y in range(38, 51):                                             # encosto de tábuas
+        for x in range(32):
+            cor_ = MAD[3] if y < 40 else MAD[2] if (y - 40) % 4 else MAD[1]
+            if y == 38:
+                cor_ = MAD[5]
+            t.p(x, y, cor_)
+    t.r(0, 49, 32, 2, MAD[1])
+    for x in (7, 24):                                                   # pés
+        t.r(x, 51, 3, 10, MAD[1]); t.r(x, 51, 1, 10, MAD[2])
+    if ci in (0, 2):                                                    # lateral da ponta, mais alta e arredondada
+        x0 = 0 if ci == 0 else 25
+        t.r(x0, 33, 7, 29, MAD[1]); t.r(x0 + (0 if ci == 0 else 6), 33, 1, 29, MAD[3])
+        t.r(x0 + 1, 31, 5, 2, MAD[2]); t.r(x0 + 2, 30, 3, 1, MAD[3])
+        t.r(x0 + 2, 39, 3, 9, MAD[2])                                  # almofada entalhada
+    t.im = contorno_fino(t.im, OUT); t.px = t.im.load()
+    return t
+
+
 def poste():
     t = Tela(32, 64)
     t.sombra_chao(16, 62, 8, 2)
@@ -3002,6 +3026,7 @@ def gerar():
     colocar('cadeira_presidencial', cadeira_presidencial())
     colocar('cadeira_acolito', cadeira('frente'))
     colocar('banco_igreja', banco_igreja())
+    colocar_lista('banco_igreja_alto', [banco_igreja_alto(i) for i in range(3)])
     colocar('pia_batismal', pia_batismal())
     colocar('confessionario', confessionario())
     colocar('imagem_nossa_senhora', imagem())

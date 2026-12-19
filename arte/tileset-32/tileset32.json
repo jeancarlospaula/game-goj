@@ -307,24 +307,32 @@
    "tipo": "pecas",
    "grupo": "igreja"
   },
+  "banco_igreja_alto": {
+   "x": 0,
+   "y": 704,
+   "w": 96,
+   "h": 64,
+   "tipo": "pecas",
+   "grupo": "igreja"
+  },
   "pia_batismal": {
-   "x": 448,
-   "y": 640,
+   "x": 96,
+   "y": 704,
    "w": 32,
    "h": 32,
    "tipo": "peca",
    "grupo": "igreja"
   },
   "confessionario": {
-   "x": 480,
-   "y": 640,
+   "x": 128,
+   "y": 704,
    "w": 32,
    "h": 64,
    "tipo": "peca",
    "grupo": "igreja"
   },
   "imagem_nossa_senhora": {
-   "x": 0,
+   "x": 160,
    "y": 704,
    "w": 32,
    "h": 64,
@@ -332,7 +340,7 @@
    "grupo": "igreja"
   },
   "imagem_santo": {
-   "x": 32,
+   "x": 192,
    "y": 704,
    "w": 32,
    "h": 64,
@@ -340,7 +348,7 @@
    "grupo": "igreja"
   },
   "vaso_flores_altar": {
-   "x": 64,
+   "x": 224,
    "y": 704,
    "w": 32,
    "h": 32,
