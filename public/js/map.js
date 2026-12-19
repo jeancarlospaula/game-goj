@@ -7,7 +7,7 @@ export const H = 150;
 
 // Áreas (retângulos externos, incluindo paredes)
 export const AREAS = {
-  igreja:   { name: 'Igreja Matriz',      x: 17, y: 2,  w: 25, h: 19 },
+  igreja:   { name: 'Igreja Matriz',      x: 17, y: 1,  w: 25, h: 20 }, // a parede do fundo tem 2 tiles (cabe a cruz grande do altar)
   salao:    { name: 'Salão Paroquial',    x: 2,  y: 7,  w: 14, h: 14 }, // à esquerda da Igreja, porta para a praça
   pastoral: { name: 'Centro de Pastoral', x: 43, y: 7,  w: 15, h: 14 }, // à direita da Igreja, porta para a praça
   bairro:   { name: 'Bairro da Paróquia', x: 1,  y: 44, w: 58, h: 104 },
@@ -179,8 +179,9 @@ function build() {
   rect(0, 0, W, ZONA_PRACA_Y, 'x');
 
   // ---------- Igreja Matriz ----------
-  const ig = AREAS.igreja;
+  const ig = { ...AREAS.igreja, y: AREAS.igreja.y + 1, h: AREAS.igreja.h - 1 };   // nave e presbitério (linha 2 em diante)
   box(ig, 'w', 'f');
+  rect(ig.x, ig.y - 1, ig.w, 1, 'w');                                               // parede do fundo mais alta
   rect(18, 3, 23, 5, 'm');        // presbitério
   rect(18, 8, 23, 1, 'e');        // degraus
   rect(28, 9, 3, 11, 'c');        // corredor central
