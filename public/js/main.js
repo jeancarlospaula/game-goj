@@ -833,8 +833,10 @@ canvas.addEventListener('pointerdown', e => {
   if (lot) {
     const b = predios()[lot.id];
     const entrar = b?.done && entraveis(b.type);
+    // terreno ainda bloqueado: tocar só leva até ele; o aviso abre pelo botão amarelo
+    const bloqueado = !b && !lotLiberado(lot, app.state?.completedCount ?? 0, predios()).ok;
     const adj = adjacentToLot(lot, local.x, local.y);
-    if (adj) { face(adj[0], adj[1]); if (entrar) entrarNo(lot.id); else app.openPanel('lote', lot.id); return; }
+    if (adj) { face(adj[0], adj[1]); if (bloqueado) return; if (entrar) entrarNo(lot.id); else app.openPanel('lote', lot.id); return; }
     if (entrar) { // vai até a porta (calçada em frente) e entra
       for (const [x, y] of [[lot.x + 1, lot.y + lot.h], [lot.x + 2, lot.y + lot.h]]) {
         const p = isWalkable(x, y) && findPath(local.x, local.y, x, y);
@@ -847,7 +849,7 @@ canvas.addEventListener('pointerdown', e => {
       const p = findPath(local.x, local.y, x, y);
       if (p && (!best || p.length < best.length)) best = p;
     }
-    if (best) { path = best; pendingInteract = entrar ? { entrar: lot.id } : { lot: lot.id }; }
+    if (best) { path = best; pendingInteract = bloqueado ? null : entrar ? { entrar: lot.id } : { lot: lot.id }; }
     return;
   }
   if (C.seat(tx, ty) && !(local.sit && local.x === tx && local.y === ty)) {
