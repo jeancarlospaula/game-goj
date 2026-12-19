@@ -1128,7 +1128,11 @@ function resize() {
   canvas.height = Math.floor(innerHeight * dpr);
   canvas.style.width = innerWidth + 'px';
   canvas.style.height = innerHeight + 'px';
-  const zoom = Math.max(2, Math.floor(Math.min(innerWidth / (TILE * 18), innerHeight / (TILE * 12))));
+  // celular: pelo menos 18x12 tiles na tela (zoom inteiro); computador: cerca de 28x16 tiles (em passos de meio),
+  // para não ficar com a câmera colada demais numa tela grande
+  const zoom = innerWidth > 700
+    ? Math.max(2, Math.floor(Math.min(innerWidth / (TILE * 28), innerHeight / (TILE * 16)) * 2) / 2)
+    : Math.max(2, Math.floor(Math.min(innerWidth / (TILE * 18), innerHeight / (TILE * 12))));
   escalaBase = zoom * dpr;
   scale = escalaBase;
   viewW = canvas.width / scale; viewH = canvas.height / scale;
