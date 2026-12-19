@@ -11,7 +11,7 @@ import { renderInterior, VISUAL_NOVO } from './art.js';
 import { PREDIOS } from './exteriores.js';
 import { carregarTileset, tilesetPronto, desenharPeca } from './tileset.js';
 import { folhaPersonagem, folhaMinistro, colunaQuadro, PW, PH } from './personagens.js';
-import { predio32, carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32, altos32, desenharAlto, altarNaFrente } from './render32.js';
+import { predio32, carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32, altos32, desenharAlto, altarNaFrente, encostoCadeira32 } from './render32.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
 import { sugerirInstalar } from './instalar.js';
@@ -1366,7 +1366,10 @@ function draw(now) {
     ...(VISUAL_NOVO && pronto32() ? altos32().filter(a => a.x + a.w > camX - 8 && a.x < camX + viewW + 8 && a.y + a.h > camY - 8 && a.y < camY + viewH + 8)
       .map(a => ({ ord: a.ord, f: () => desenharAlto(ctx, a) })) : []),
   ] : [];
-  const camada = [...ents.map(e => ({ ord: e.ry, e })), ...fundo].sort((a, b) => a.ord - b.ord);
+  // quem está sentado de costas numa cadeira fica com o encosto na frente (desenhado logo depois da pessoa)
+  const encostos = VISUAL_NOVO && pronto32() ? ents.filter(e => e.sit && !e.moving && C.tile(e.x, e.y) === 'o' && C.seatFacing(e.x, e.y) === 3)
+    .map(e => ({ ord: e.ry + 0.01, f: () => encostoCadeira32(ctx, e.x, e.y) })) : [];
+  const camada = [...ents.map(e => ({ ord: e.ry, e })), ...fundo, ...encostos].sort((a, b) => a.ord - b.ord);
   for (const it of camada) { if (it.e) { if (it.e.at?.tipo !== 'roda') drawEntity(it.e, now); } else it.f(); }
   if (C === CIDADE) desenharPassageiros(ents);
   if (C === CIDADE && VISUAL_NOVO) desenharPredios(meu);

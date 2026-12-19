@@ -355,8 +355,16 @@
    "tipo": "pecas",
    "grupo": "salas"
   },
-  "mesa": {
+  "cadeira_alta": {
    "x": 128,
+   "y": 800,
+   "w": 64,
+   "h": 64,
+   "tipo": "pecas",
+   "grupo": "salas"
+  },
+  "mesa": {
+   "x": 192,
    "y": 800,
    "w": 96,
    "h": 96,
@@ -364,7 +372,7 @@
    "grupo": "salas"
   },
   "mesa_toalha": {
-   "x": 224,
+   "x": 288,
    "y": 800,
    "w": 64,
    "h": 32,
@@ -372,7 +380,7 @@
    "grupo": "salas"
   },
   "estante_larga": {
-   "x": 288,
+   "x": 352,
    "y": 800,
    "w": 96,
    "h": 64,
@@ -380,7 +388,7 @@
    "grupo": "salas"
   },
   "estante": {
-   "x": 384,
+   "x": 448,
    "y": 800,
    "w": 32,
    "h": 64,
@@ -388,7 +396,7 @@
    "grupo": "salas"
   },
   "planta": {
-   "x": 416,
+   "x": 480,
    "y": 800,
    "w": 32,
    "h": 32,
@@ -396,15 +404,15 @@
    "grupo": "salas"
   },
   "planta_2": {
-   "x": 448,
-   "y": 800,
+   "x": 0,
+   "y": 896,
    "w": 32,
    "h": 32,
    "tipo": "peca",
    "grupo": "salas"
   },
   "sofa": {
-   "x": 0,
+   "x": 32,
    "y": 896,
    "w": 96,
    "h": 32,
@@ -412,7 +420,7 @@
    "grupo": "salas"
   },
   "cama": {
-   "x": 96,
+   "x": 128,
    "y": 896,
    "w": 64,
    "h": 64,
@@ -420,7 +428,7 @@
    "grupo": "salas"
   },
   "balcao_cozinha": {
-   "x": 160,
+   "x": 192,
    "y": 896,
    "w": 96,
    "h": 32,
@@ -428,14 +436,6 @@
    "grupo": "salas"
   },
   "fogao": {
-   "x": 256,
-   "y": 896,
-   "w": 32,
-   "h": 64,
-   "tipo": "peca",
-   "grupo": "salas"
-  },
-  "oratorio": {
    "x": 288,
    "y": 896,
    "w": 32,
@@ -443,8 +443,16 @@
    "tipo": "peca",
    "grupo": "salas"
   },
-  "livro_intencoes": {
+  "oratorio": {
    "x": 320,
+   "y": 896,
+   "w": 32,
+   "h": 64,
+   "tipo": "peca",
+   "grupo": "salas"
+  },
+  "livro_intencoes": {
+   "x": 352,
    "y": 896,
    "w": 32,
    "h": 32,
@@ -452,7 +460,7 @@
    "grupo": "salas"
   },
   "palco_cortina": {
-   "x": 352,
+   "x": 384,
    "y": 896,
    "w": 64,
    "h": 96,
@@ -460,7 +468,7 @@
    "grupo": "salas"
   },
   "caixa_som": {
-   "x": 416,
+   "x": 448,
    "y": 896,
    "w": 32,
    "h": 32,
@@ -468,15 +476,15 @@
    "grupo": "salas"
   },
   "bandeirinhas_parede": {
-   "x": 448,
-   "y": 896,
+   "x": 0,
+   "y": 992,
    "w": 64,
    "h": 32,
    "tipo": "peca",
    "grupo": "salas"
   },
   "placa_construcao": {
-   "x": 0,
+   "x": 64,
    "y": 992,
    "w": 32,
    "h": 32,

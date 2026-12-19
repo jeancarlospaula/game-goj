@@ -94,22 +94,23 @@ O centro e as 3 variações precisam emendar entre si em qualquer combinação. 
 | Peça | Tamanho (tiles) | Posição no guia (col, linha) | O que é |
 |---|---|---|---|
 | `cadeira` | 4x1 | 0, 25 | Cadeira de madeira vista de 4 lados (de frente, de costas, esquerda, direita). |
-| `mesa` | 3x3 | 4, 25 | Mesa de madeira que cresce em qualquer tamanho (cantos, bordas e meio). |
-| `mesa_toalha` | 2x1 | 7, 25 | Mesa pequena do Salão com toalha e vasinho de flores. |
-| `estante_larga` | 3x2 | 9, 25 | Estante larga cheia de livros (encostada na parede de cima). |
-| `estante` | 1x2 | 12, 25 | Estante estreita de livros. |
-| `planta` | 1x1 | 13, 25 | Planta num vaso de barro (2 versões pode ficar na mesma célula seguinte). |
-| `planta_2` | 1x1 | 14, 25 | Outra planta (samambaia ou palmeirinha). |
-| `sofa` | 3x1 | 0, 28 | Sofá vermelho: ponta esquerda, meio, ponta direita. |
-| `cama` | 2x2 | 3, 28 | Cama de casal com colcha (azul), travesseiros e cabeceira de madeira. |
-| `balcao_cozinha` | 3x1 | 5, 28 | Balcão de cozinha com pia: esquerda, meio, direita. |
-| `fogao` | 1x2 | 8, 28 | Fogão a lenha de ferro com fogo aceso. |
-| `oratorio` | 1x2 | 9, 28 | Oratório de madeira com imagem e vela. |
-| `livro_intencoes` | 1x1 | 10, 28 | Livro de Intenções aberto num atril. |
-| `palco_cortina` | 2x3 | 11, 28 | Cortina vermelha do palco (lado esquerdo; o direito é o espelho). |
-| `caixa_som` | 1x1 | 13, 28 | Caixa de som preta. |
-| `bandeirinhas_parede` | 2x1 | 14, 28 | Varal de bandeirinhas coloridas com luzinhas (repete na horizontal). |
-| `placa_construcao` | 1x1 | 0, 31 | Plaquinha de madeira com informações (dentro das construções). |
+| `cadeira_alta` | 2x2 | 4, 25 | Cadeira de madeira na escala dos personagens, com encosto alto: de frente e de costas (1 tile de largura, 1,5 de altura). |
+| `mesa` | 3x3 | 6, 25 | Mesa de madeira que cresce em qualquer tamanho (cantos, bordas e meio). |
+| `mesa_toalha` | 2x1 | 9, 25 | Mesa pequena do Salão com toalha e vasinho de flores. |
+| `estante_larga` | 3x2 | 11, 25 | Estante larga cheia de livros (encostada na parede de cima). |
+| `estante` | 1x2 | 14, 25 | Estante estreita de livros. |
+| `planta` | 1x1 | 15, 25 | Planta num vaso de barro (2 versões pode ficar na mesma célula seguinte). |
+| `planta_2` | 1x1 | 0, 28 | Outra planta (samambaia ou palmeirinha). |
+| `sofa` | 3x1 | 1, 28 | Sofá vermelho: ponta esquerda, meio, ponta direita. |
+| `cama` | 2x2 | 4, 28 | Cama de casal com colcha (azul), travesseiros e cabeceira de madeira. |
+| `balcao_cozinha` | 3x1 | 6, 28 | Balcão de cozinha com pia: esquerda, meio, direita. |
+| `fogao` | 1x2 | 9, 28 | Fogão a lenha de ferro com fogo aceso. |
+| `oratorio` | 1x2 | 10, 28 | Oratório de madeira com imagem e vela. |
+| `livro_intencoes` | 1x1 | 11, 28 | Livro de Intenções aberto num atril. |
+| `palco_cortina` | 2x3 | 12, 28 | Cortina vermelha do palco (lado esquerdo; o direito é o espelho). |
+| `caixa_som` | 1x1 | 14, 28 | Caixa de som preta. |
+| `bandeirinhas_parede` | 2x1 | 0, 31 | Varal de bandeirinhas coloridas com luzinhas (repete na horizontal). |
+| `placa_construcao` | 1x1 | 2, 31 | Plaquinha de madeira com informações (dentro das construções). |
 
 ## Praça, parque e rua
 

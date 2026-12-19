@@ -84,6 +84,7 @@ PECAS = [
     ('igreja', 'vaso_flores_altar', 1, 1, 'Vaso de flores brancas e vermelhas perto do altar.', 'peca'),
     # ---------------------------------------------------------------- salas e casas
     ('salas', 'cadeira', 4, 1, 'Cadeira de madeira vista de 4 lados (de frente, de costas, esquerda, direita).', 'pecas'),
+    ('salas', 'cadeira_alta', 2, 2, 'Cadeira de madeira na escala dos personagens, com encosto alto: de frente e de costas (1 tile de largura, 1,5 de altura).', 'pecas'),
     ('salas', 'mesa', 3, 3, 'Mesa de madeira que cresce em qualquer tamanho (cantos, bordas e meio).', 'pecas'),
     ('salas', 'mesa_toalha', 2, 1, 'Mesa pequena do Salão com toalha e vasinho de flores.', 'peca'),
     ('salas', 'estante_larga', 3, 2, 'Estante larga cheia de livros (encostada na parede de cima).', 'peca'),

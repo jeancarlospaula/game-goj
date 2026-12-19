@@ -112,7 +112,7 @@ function objeto(ctx, ch, t, x, y, dx, dy, onde, interior) {
     case 'L': return peca32(ctx, 'ambao', dx, dy);
     case 'k': return peca32(ctx, 'castical', dx, dy);
     case 'C': return peca32(ctx, 'cadeira_presidencial', dx, dy);
-    case 'o': { const f = seatFacing0(x, y, t, area); return cel(ctx, 'cadeira', f === 3 ? 1 : 0, 0, dx, dy); }
+    case 'o': { const f = seatFacing0(x, y, t, area); return cel(ctx, 'cadeira_alta', f === 3 ? 1 : 0, 0, dx, dy - R, 1, 2); }   // encosto alto passa do tile
     case 'U': return peca32(ctx, 'pia_batismal', dx, dy);
     case 'P': {
       if (area === 'igreja') return peca32(ctx, x < 29 ? 'imagem_nossa_senhora' : 'imagem_santo', dx, dy - R);
@@ -384,6 +384,11 @@ const ALTAR = (() => { for (let y = 0; y < H; y++) { const x = [...Array(W).keys
 export function altarNaFrente(ctx) {
   if (!pronto32() || !ALTAR) return null;
   return { ord: ALTAR.y - 0.4, f: () => peca32(ctx, 'altar', ALTAR.x * TILE, (ALTAR.y - 1) * TILE, ALTAR.w * TILE, 2 * TILE) };
+}
+// encosto da cadeira por cima de quem senta de costas para a tela (virado para o palco ou para a mesa)
+export function encostoCadeira32(ctx, tx, ty) {
+  const p = atlas?.cadeira_alta; if (!p) return;
+  ctx.drawImage(img, p.x + R, p.y, R, 2 * R, tx * TILE, (ty - 1) * TILE, TILE, 2 * TILE);
 }
 export function presepio32(ctx, tx, ty, info, now) {
   if (!pronto32() || !info) return false;

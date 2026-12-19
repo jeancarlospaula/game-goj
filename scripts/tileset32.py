@@ -771,6 +771,34 @@ def ambao():
     return t
 
 
+def cadeira_alta(lado):
+    """Cadeira na escala dos personagens (32x64, desenho nos 48 de baixo): encosto alto de ripas, assento e pernas.
+    'costas': vista de trás (o encosto fica na frente de quem senta); 'frente': o encosto fica atrás."""
+    t = Tela(32, 64)
+    t.sombra_chao(16, 61, 13, 2, 80)
+    def ripa(x, y0, y1, larg, cor, luz):
+        t.r(x, y0, larg, y1 - y0, cor); t.r(x, y0, 1, y1 - y0, luz)
+    if lado == 'costas':
+        for x in (5, 24):                                         # pernas de trás
+            t.r(x, 44, 3, 18, MAD[1]); t.r(x, 44, 1, 18, MAD[2])
+        t.r(4, 38, 24, 6, MAD[2]); t.r(4, 38, 24, 1, MAD[4])       # beirada do assento
+        ripa(5, 28, 46, 3, MAD[2], MAD[3]); ripa(24, 28, 46, 3, MAD[2], MAD[3])   # montantes do encosto
+        t.r(5, 28, 22, 4, MAD[3]); t.r(5, 28, 22, 1, MAD[5]); t.r(5, 31, 22, 1, MAD[1])   # travessa de cima
+        for x in (10, 15, 20):                                    # ripas
+            ripa(x, 32, 36, 2, MAD[2], MAD[4])
+        t.r(5, 34, 22, 3, MAD[2]); t.r(5, 34, 22, 1, MAD[4])       # travessa de baixo
+    else:
+        ripa(5, 26, 40, 3, MAD[1], MAD[2]); ripa(24, 26, 40, 3, MAD[1], MAD[2])   # encosto atrás do assento
+        t.r(5, 26, 22, 4, MAD[2]); t.r(5, 26, 22, 1, MAD[4])
+        for x in (10, 15, 20):
+            ripa(x, 30, 34, 2, MAD[1], MAD[3])
+        t.r(3, 34, 26, 9, MAD[3]); t.r(3, 34, 26, 2, MAD[5]); t.r(3, 42, 26, 1, MAD[1])   # assento
+        for x in (4, 25):                                         # pernas da frente
+            t.r(x, 43, 3, 19, MAD[2]); t.r(x, 43, 1, 19, MAD[4])
+    t.im = contorno_fino(t.im, OUT); t.px = t.im.load()
+    return t
+
+
 def cadeira_presidencial():
     t = Tela(32, 32)
     t.sombra_chao(16, 30, 12, 2)
@@ -2981,6 +3009,7 @@ def gerar():
     colocar('vaso_flores_altar', vaso_flores())
     # --- salas
     colocar_lista('cadeira', [cadeira(l) for l in ('frente', 'costas', 'esquerda', 'direita')])
+    colocar_lista('cadeira_alta', [cadeira_alta('frente'), cadeira_alta('costas')])
     colocar('mesa', mesa3x3())
     colocar('mesa_toalha', mesa_toalha())
     colocar('estante_larga', estante(3, 2))
