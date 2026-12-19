@@ -65,12 +65,14 @@ function construir(lit) {
   const fase = (t, id, titulo) => fases.push({ t, id, titulo });
 
   // Ministros se preparam num canto do presbitério (a sacristia fica atrás dele)
-  ator('C1', 'Coroinha', 'coroinha', 40, 7);
-  ator('A2', 'Acólito', 'acolito', 40, 7);
-  ator('A1', 'Acólito', 'acolito', 40, 7);
-  ator('C2', 'Coroinha', 'coroinha', 40, 7);
-  ator('D', 'Diácono', 'diacono', 40, 7);
-  ator('P', 'Padre', 'padre', 40, 7);
+  // cada um tem o seu lugar no canto (ninguém fica em cima do outro); quem sai primeiro fica mais perto da passagem
+  const SACRISTIA = { C1: [40, 7], A2: [39, 7], A1: [40, 6], C2: [39, 6], D: [40, 5], P: [39, 5] };
+  ator('C1', 'Coroinha', 'coroinha', ...SACRISTIA.C1);
+  ator('A2', 'Acólito', 'acolito', ...SACRISTIA.A2);
+  ator('A1', 'Acólito', 'acolito', ...SACRISTIA.A1);
+  ator('C2', 'Coroinha', 'coroinha', ...SACRISTIA.C2);
+  ator('D', 'Diácono', 'diacono', ...SACRISTIA.D);
+  ator('P', 'Padre', 'padre', ...SACRISTIA.P);
 
   // ---------- preparação (antes da hora): formam a procissão na porta da igreja
   const formacao = { C1: [29, 15], A2: [28, 16], A1: [29, 16], C2: [30, 16], D: [29, 17], P: [29, 18] }; // no fundo do corredor central
@@ -89,10 +91,10 @@ function construir(lit) {
   t = andar('A1', 0, [[29, 10], [31, 8], [37, 7], [37, 4]]); segura('A1', t, null); senta('A1', t + 1); parar('A1', t, 0);
   t = andar('A2', 0, [[28, 10], [26, 8], [20, 7], [20, 4]]); segura('A2', t, null); senta('A2', t + 1); parar('A2', t, 0);
   t = andar('C2', 0, [[30, 10], [32, 8], [38, 7], [38, 4]]); segura('C2', t, null); senta('C2', t + 1); parar('C2', t, 0);
-  t = andar('D', 0, [[29, 11], [29, 7]]); t = parar('D', t + 2, 3);                    // inclinação diante do altar
+  t = andar('D', 0, [[29, 11], [29, 8], [28, 7]]); t = parar('D', t + 2, 3);           // inclinação diante do altar (à esquerda do padre)
   t = andar('D', t, [[26, 6], [26, 4], [28, 4]]); parar('D', t, 0); diz('D', t, '✝', 3); segura('D', t + 1, null); // beija o altar e deixa o Evangeliário
   t = andar('D', t + 3, [[34, 4], [35, 4]]); parar('D', t, 0);
-  t = andar('P', 0, [[29, 12], [29, 7]]); t = parar('P', t + 2, 3);
+  t = andar('P', 0, [[29, 12], [30, 9], [30, 7]]); t = parar('P', t + 2, 3);
   t = andar('P', t, [[32, 6], [32, 4], [30, 4]]); parar('P', t, 0); diz('P', t, '✝', 3);
   t = andar('P', t + 3, [[34, 5], [36, 5]]); parar('P', t, 0);
 
@@ -145,7 +147,7 @@ function construir(lit) {
   // ceroferários e turiferário acompanham o Evangeliário
   senta('A2', 378, false); segura('A2', 378, 'vela'); andar('A2', 378, [[21, 5], [21, 6]], 0.8); parar('A2', 385, 0);
   senta('C2', 376, false); segura('C2', 376, 'vela'); andar('C2', 376, [[38, 6], [24, 6], [23, 6]], 0.6); parar('C2', 392, 0);
-  senta('C1', 380, false); segura('C1', 380, 'turibulo'); andar('C1', 380, [[21, 5], [21, 7], [23, 7]], 0.8); parar('C1', 390, 3);
+  senta('C1', 380, false); segura('C1', 380, 'turibulo'); andar('C1', 380, [[20, 5], [20, 7], [23, 7]], 0.8);   // contorna o acólito que já está com a vela parar('C1', 390, 3);
   fase(tEv + 2, 'evangelho', `Evangelho${ev?.referencia ? ' · ' + ev.referencia : ''}`);
   diz('D', tEv + 2, 'O Senhor esteja convosco.', 4); diz('C2', tEv + 6, 'Ele está no meio de nós.', 4);
   diz('D', tEv + 11, ev?.titulo || 'Proclamação do Evangelho de Jesus Cristo.', 6); diz('C1', tEv + 17, 'Glória a vós, Senhor.', 4);
@@ -191,9 +193,9 @@ function construir(lit) {
 
   // ---------- LITURGIA EUCARÍSTICA
   fase(860, 'ofertorio', 'Preparação das oferendas');
-  t = andar('D', 858, [[23, 4], [30, 4]], 0.5); parar('D', t, 0);
-  t = andar('A1', 860, [[37, 5], [32, 5], [32, 4]], 0.6); segura('A1', 860, 'calice'); parar('A1', t, 1); segura('A1', t + 3, null);
-  t = andar('P', 862, [[34, 5], [32, 6], [32, 4], [29, 4]], 0.6); parar('P', t, 0);
+  t = andar('D', 858, [[23, 4], [28, 4]], 0.5); parar('D', t, 0);                     // à esquerda do padre
+  t = andar('A1', 860, [[37, 6], [32, 6], [32, 5]], 0.6); segura('A1', 860, 'calice'); parar('A1', t, 1); segura('A1', t + 3, null);   // pela frente, sem passar pelo padre
+  t = andar('P', 862, [[34, 5], [33, 4], [29, 4]], 0.6); parar('P', t, 0);
   t = andar('A1', 878, [[32, 5], [37, 5], [37, 4]], 0.6); parar('A1', t, 0);
   diz('P', 880, 'Bendito sejais, Senhor, Deus do universo, pelo pão que recebemos de vossa bondade…', 9);
   diz('C2', 890, 'Bendito seja Deus para sempre!', 4);
@@ -239,7 +241,7 @@ function construir(lit) {
   fase(tC, 'comunhao', 'Comunhão · aproxime-se do padre para a comunhão espiritual');
   // contornam o altar pela direita (não atravessam a mesa)
   t = andar('P', tC, [[32, 4], [32, 6], [29, 8], [29, 9]], 0.7); parar('P', t, 0); segura('P', t, 'hostia');
-  t = andar('D', tC + 1, [[32, 4], [32, 6], [30, 8], [30, 9]], 0.7); parar('D', t, 0);
+  t = andar('D', tC + 1, [[26, 4], [26, 6], [30, 8], [30, 9]], 0.7); parar('D', t, 0);   // o diácono vai pelo outro lado
   for (const [id, x, y] of [['A2', 20, 4], ['C2', 38, 4], ['C1', 21, 4], ['A1', 37, 4]]) {
     const tt = andar(id, tC + 2, [[x, 7], [x, y]], 0.6); parar(id, tt, 0); senta(id, tt + 0.5);
   }
@@ -269,14 +271,21 @@ function construir(lit) {
   andar('A1', 1458, [[37, 7], [31, 8], [29, 10]], 0.5);
   andar('A2', 1458, [[20, 7], [26, 8], [28, 10]], 0.6);
   andar('C2', 1458, [[38, 7], [32, 8], [30, 10]], 0.5);
-  andar('D', 1470, [[26, 4], [26, 6], [29, 7], [29, 11]], 0.6);
-  andar('P', 1472, [[32, 6], [29, 7], [29, 12]], 0.6);
-  const tSai = 1490;
-  for (const id of Object.keys(linha)) {
+  andar('D', 1470, [[26, 4], [26, 6], [27, 7], [27, 11], [29, 11]], 0.6);   // pela lateral: não atravessa a fila
+  andar('P', 1472, [[32, 6], [31, 7], [31, 12], [29, 12]], 0.6);
+  // Saída em fila indiana pelo corredor central e pela lateral até a sacristia: cada um entra no corredor
+  // (em x = 29, na altura do padre) quando o da frente já está 1,6 tile adiante, então ninguém anda dentro do outro.
+  const tSai = 1490, sptSai = 0.8, espaco = 1.6, ordemSai = ['P', 'D', 'A1', 'A2', 'C2', 'C1'];
+  // na volta, quem chega primeiro vai para o fundo do canto (quem vem depois não precisa passar por ele)
+  const FIM_SAIDA = { P: [39, 5], D: [40, 5], A1: [40, 6], A2: [39, 6], C2: [39, 7], C1: [40, 7] };
+  const yJunta = linha.P[1];
+  ordemSai.forEach((id, k) => {
     const [lx, ly] = linha[id];
-    const tt = andar(id, tSai, [[lx, 17], [40, 17], [40, 9], [40, 7]], 0.8); // descem o corredor e voltam para a sacristia
+    const ateJuntar = Math.abs(lx - 29) + (yJunta - ly);                    // passos até o ponto onde todos se juntam
+    const inicio = tSai + k * espaco * sptSai - ateJuntar * sptSai;
+    const tt = andar(id, inicio, [[29, ly], [29, 17], [40, 17], [40, 9], [40, 8], FIM_SAIDA[id]], sptSai); // descem o corredor e voltam, cada um ao seu lugar
     parar(id, tt, 0);
-  }
+  });
 
   for (const a of Object.values(A)) {
     a.falas.sort((x, y) => x.t - y.t);
