@@ -1353,7 +1353,8 @@ function draw(now) {
     .sort((a, b) => a.ry - b.ry);
   // prédios e enfeites da praça entram na mesma ordem de profundidade (quem passa atrás fica escondido)
   const fundo = C === CIDADE && pronto32() ? [
-    ...FACHADAS.map(f => ({ ord: f.y1 + 0.6, f: () => desenharNaPraca(ctx, f.s32, f.cx, f.by) })),
+    // a linha de baixo do prédio é a da porta, onde dá para ficar parado: quem está nela aparece na frente do prédio
+    ...FACHADAS.map(f => ({ ord: f.y1 - 0.4, f: () => desenharNaPraca(ctx, f.s32, f.cx, f.by) })),
     ...ENFEITES.map(d => ({ ord: d.base + 0.6, f: () => desenharNaPraca(ctx, d.s32, d.cx, d.by) })),
     ...lotesComProfundidade,
     // árvores e postes (só os que estão perto da tela)
