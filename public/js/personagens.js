@@ -264,7 +264,10 @@ export function quadro({ pele = 0, cabelo = 0, penteado = 'curto', camisa = 1, r
     if (lado) {
       faixa(H0 - 5, 5, 10); faixa(H0 - 4, 4, 11); faixa(H0 - 3, 3, 12); faixa(H0 - 2, 3, 12); faixa(H0 - 1, 3, 12);
       if (!semFranja) { faixa(H0, 3, 12); poe(11, H0 + 1); poe(12, H0 + 1); }
-      for (let y = H0; y <= H0 + 6; y++) faixa(y, 3, 5);       // nuca e trás da cabeça
+      // trás da cabeça: desce em curva (sem canto reto onde encontra a testa) e afina na nuca
+      faixa(H0, 3, semFranja ? 8 : 12); faixa(H0 + 1, 3, 7); faixa(H0 + 2, 3, 6);
+      for (let y = H0 + 3; y <= H0 + 5; y++) faixa(y, 3, 5);
+      faixa(H0 + 6, 4, 5);
       return;
     }
     faixa(H0 - 5, 5, 10); faixa(H0 - 4, 3, 12); faixa(H0 - 3, 2, 13); faixa(H0 - 2, 2, 13); faixa(H0 - 1, 2, 13);
@@ -275,7 +278,7 @@ export function quadro({ pele = 0, cabelo = 0, penteado = 'curto', camisa = 1, r
   const p = padre ? 'padre' : penteado;
   if (p === 'padre') {
     if (costas) { faixa(H0 - 4, 4, 11); for (let y = H0 - 3; y <= H0 + 5; y++) faixa(y, 3, 12); }
-    else if (lado) { faixa(H0 - 4, 5, 10); faixa(H0 - 3, 4, 11); faixa(H0 - 2, 4, 6); for (let y = H0 - 1; y <= H0 + 5; y++) faixa(y, 3, 5); }
+    else if (lado) { faixa(H0 - 4, 5, 10); faixa(H0 - 3, 4, 11); faixa(H0 - 2, 3, 8); faixa(H0 - 1, 3, 7); faixa(H0, 3, 6); for (let y = H0 + 1; y <= H0 + 4; y++) faixa(y, 3, 5); faixa(H0 + 5, 4, 5); }
     else { faixa(H0 - 4, 5, 10); faixa(H0 - 3, 3, 12); faixa(H0 - 2, 2, 4); faixa(H0 - 2, 11, 13); for (let y = H0 - 1; y <= H0 + 3; y++) { poe(2, y); poe(13, y); } }
   } else if (p === 'careca') {
     // sem cabelo: o crânio fica à mostra, com um brilho
