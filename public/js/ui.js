@@ -1072,7 +1072,7 @@ export function openLote(app, lotId) {
       : h('p', { class: 'muted' }, 'Ninguém doou tijolos ainda.');
     if (b.done) {
       const minha = b.ownerId === app.me.id;
-      const loja = minha ? h('div', {}, h('h3', {}, '🎨 Decorar a casa'),
+      const loja = minha ? h('div', {}, h('h3', {}, d.pessoal ? '🎨 Decorar a casa' : `🎨 Decorar: ${d.nome}`),
         h('div', { class: 'catalog' }, Object.entries(DECORACOES).map(([item, it]) => {
           const tem = (b.decor || []).includes(item);
           return h('button', { class: 'build-card' + (tem ? ' off' : ''), disabled: tem || bricks < it.custo,
