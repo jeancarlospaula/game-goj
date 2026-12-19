@@ -79,6 +79,8 @@
     /* blocos lado a lado (texto + imagem) */
     .lado { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; }
     .lado.inverte > :first-child { order: 2; }
+    .quadro-pixel.largo { display: block; width: 100%; margin: 28px auto 8px; }
+    .tempos.tres { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: 24px; }
     .quadro-pixel { border: 3px solid var(--madeira); border-radius: 10px; box-shadow: 0 0 0 3px var(--ouro), 0 10px 0 rgba(0,0,0,.2); overflow: hidden; image-rendering: pixelated; }
     .celular { width: min(330px, 100%); margin: 0 auto; border: 10px solid #1a120a; border-radius: 34px; overflow: hidden; box-shadow: 0 0 0 3px var(--madeira2), 0 14px 0 rgba(0,0,0,.18); background: #1a120a; }
     .celular img { aspect-ratio: 390 / 760; object-fit: cover; object-position: top; width: 100%; }
@@ -141,7 +143,7 @@
 
   <main id="topo">
     <section class="hero">
-      <div class="fundo" role="img" aria-label="A praça da cidade do Servos à noite, com a Igreja Matriz, luzes de Natal e dois irmãos caminhando"></div>
+      <div class="fundo" role="img" aria-label="A praça da cidade do Servos à noite, com a Igreja Matriz iluminada, a árvore de Natal e dois irmãos em frente à igreja"></div>
       <div class="wrap">
         <span class="selo">Grupo de Oração Jovem Coração de Maria</span>
         <h1>Rezar e construir <em>juntos</em>, todo dia</h1>
@@ -159,7 +161,7 @@
         <div class="centro">
           <span class="kicker">A missão de cada dia</span>
           <h2>Três momentos de oração, cada um no seu lugar da cidade</h2>
-          <p class="lead">Todo dia é uma fase nova. Você anda pela cidade com o seu personagem e reza em cada lugar. O jogo guia cada passo, do começo ao fim.</p>
+          <p class="lead">Todo dia é uma fase nova. Você anda pela cidade com o seu personagem, entra na Igreja Matriz, no Salão Paroquial e no Centro de Pastoral, e reza em cada lugar. O jogo guia cada passo, do começo ao fim.</p>
         </div>
         <div class="missoes">
           <article class="missao">
@@ -212,18 +214,34 @@
         <div>
           <span class="kicker">A cidade cresce</span>
           <h2>Com os tijolos, o grupo constrói a cidade da paróquia</h2>
-          <p class="lead">Casas, padaria, horta, fonte, coreto, roda gigante, lago para pescar... Cada um tem a sua casinha, e as obras do bairro são feitas em mutirão.</p>
+          <p class="lead">Casas, padaria, capela, horta, fonte, coreto, roda gigante, lago para pescar... Cada um tem a sua casinha, e as obras do bairro são feitas em mutirão.</p>
           <ul class="pontos">
-            <li><span class="e">🏠</span><span><b>A sua casa:</b> você paga no máximo metade, o resto vem dos irmãos. Depois é só decorar e mobiliar.</span></li>
-            <li><span class="e">🌉</span><span><b>Novas ruas:</b> quando o bairro enche, a cidade cresce para o sul e abre novos terrenos.</span></li>
+            <li><span class="e">🏠</span><span><b>A sua casa:</b> você paga no máximo metade, o resto vem dos irmãos. Depois é só entrar, mobiliar, decorar e pintar com as cores que quiser.</span></li>
+            <li><span class="e">🌉</span><span><b>Novas ruas:</b> quando o bairro enche, a cidade cresce para o sul e abre novos terrenos, entre trilhas, lagos e a mata.</span></li>
             <li><span class="e">🏅</span><span><b>O seu caminho:</b> títulos de Peregrino a Apóstolo, medalhas e um álbum com o santo ou a festa de cada dia que você rezou.</span></li>
           </ul>
         </div>
-        <img class="quadro-pixel" src="conheca/bairro.webp" alt="O Bairro da Paróquia de dia, com o rio, a ponte de madeira e casas coloridas" loading="lazy">
+        <img class="quadro-pixel" src="conheca/bairro.webp" alt="O Bairro da Paróquia de dia: trilhas de terra, um lago com ponte de madeira e uma ilhota, casas de várias cores e irmãos passeando" loading="lazy">
       </div>
     </section>
 
     <section class="alt">
+      <div class="wrap">
+        <div class="centro">
+          <span class="kicker">Do seu jeito</span>
+          <h2>O seu personagem e a sua casa, com a sua cara</h2>
+          <p class="lead">Cada irmão monta o seu personagem e deixa a casa do jeito que gosta. Tudo se ganha rezando, com os tijolos.</p>
+        </div>
+        <img class="quadro-pixel largo" src="conheca/personagens.webp" alt="Cinco casas pintadas de cores diferentes e oito personagens na rua de terra, cada um com um penteado, uma roupa e um acessório" loading="lazy">
+        <div class="tempos tres">
+          <div class="tempo"><div class="e">💇</div><b>Personagem</b><small>Pele, oito penteados, roupas e cores. Na loja, terço, véu, boné, chapéu e coroa</small></div>
+          <div class="tempo"><div class="e">🖌️</div><b>Pintura</b><small>Escolha a cor do telhado e da parede da sua casa e veja a prévia antes de pintar</small></div>
+          <div class="tempo"><div class="e">🛋️</div><b>Por dentro</b><small>Entre na sua casa e mobilie: cama, cozinha, mesa, estante, oratório e mais</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
       <div class="wrap">
         <div class="centro">
           <span class="kicker">O ano litúrgico</span>
@@ -241,7 +259,7 @@
       </div>
     </section>
 
-    <section>
+    <section class="alt">
       <div class="wrap">
         <div class="centro">
           <span class="kicker">Para começar</span>
@@ -251,12 +269,12 @@
         <div class="passos">
           <div class="passo"><h3>Abra o link</h3><p>Entre em <b>game.gojcoracaodemaria.com</b> pelo celular ou pelo computador.</p></div>
           <div class="passo"><h3>Entre com o Google</h3><p>Um toque em “Continuar com o Google”. Se alguém te convidou, use o código dessa pessoa: vocês dois ganham tijolos.</p></div>
-          <div class="passo"><h3>Monte o seu personagem</h3><p>Escolha pele, cabelo e roupa, e comece a missão de hoje. No celular, dá para colocar o jogo na tela inicial.</p></div>
+          <div class="passo"><h3>Monte o seu personagem</h3><p>Escolha pele, penteado, roupa e cores, e comece a missão de hoje. No celular, dá para colocar o jogo na tela inicial.</p></div>
         </div>
       </div>
     </section>
 
-    <section class="alt">
+    <section>
       <div class="wrap">
         <div class="centro"><span class="kicker">Perguntas</span><h2>Dúvidas comuns</h2></div>
         <div class="faq">
