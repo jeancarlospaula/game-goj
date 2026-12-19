@@ -196,7 +196,8 @@ function build() {
   set(18, 3, 'P'); set(40, 3, 'P');
   for (const x of [20, 24, 34, 38]) set(x, 2, 'G');
   for (const y of [11, 15]) { set(17, y, 'G'); set(41, y, 'G'); }
-  for (const y of [10, 12, 14, 16, 18]) { rect(19, y, 8, 1, 'p'); rect(32, y, 8, 1, 'p'); }
+  // bancos: dois de cada lado do corredor central, com uma passagem entre eles
+  for (const y of [10, 12, 14, 16, 18]) for (const x of [19, 23, 33, 37]) rect(x, y, 3, 1, 'p');
   set(38, 19, 'U');               // pia batismal
   set(41, 13, 'F'); set(41, 14, 'F'); // confessionário embutido na parede da direita
   set(19, 19, 'k');
