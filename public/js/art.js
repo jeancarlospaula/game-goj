@@ -1041,7 +1041,7 @@ function desenharDecoracao(ctx, x, y, item, now) {
 }
 
 // ------------------------------------------------------------------ enfeites dos tempos litúrgicos
-// Presépio da praça: peças conforme a novena; no Natal, o Menino; na Epifania, os Reis Magos
+// Presépio da praça: completo desde o Advento; no Natal, o Menino; na Epifania, os Reis Magos
 export function drawPresepio(ctx, tx, ty, info, now) {
   if (!info) return;
   const x = tx * TILE - 24, y = ty * TILE - 20;

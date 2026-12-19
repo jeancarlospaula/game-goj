@@ -8,7 +8,7 @@ import { lotById, lotLiberado } from './map.js';
 import { MOVEIS_CASA } from './interiores.js';
 import { podeOferecer, abrirInstalar } from './instalar.js';
 import { estadoPush, ativarPush, desativarPush } from './notificacoes.js';
-import { tempoLiturgico, NOVENA, NOVENA_INICIO, ORACAO_NOVENA, PECAS_PRESEPIO, ESTACOES, MEDITACAO_ESTACAO, ORACAO_ESTACAO } from './calendario.js';
+import { tempoLiturgico, NOVENA, NOVENA_INICIO, ORACAO_NOVENA, ESTACOES, MEDITACAO_ESTACAO, ORACAO_ESTACAO } from './calendario.js';
 
 export const $ = sel => document.querySelector(sel);
 
@@ -927,7 +927,7 @@ export function openHelp() {
     h('h3', {}, '🏗️ Construir a cidade'),
     h('p', {}, `No Bairro da Paróquia, escolha um lote e comece uma obra. A sua casa: você paga no máximo metade, o resto vem dos irmãos. Obras comunitárias com ${MUTIRAO_MIN}+ pessoas viram mutirão (cada tijolo vale 2). Quando as ruas de cima estiverem quase cheias, a cidade cresce para o sul.`),
     h('h3', {}, '⛪ Missa e tempos litúrgicos'),
-    h('p', {}, 'Das 6h às 22h, a cada 2 horas, tem missa na Igreja Matriz. A cidade acompanha o ano litúrgico: coroa do Advento, Novena de Natal (15 a 23/12) montando o presépio, Natal, Reis Magos, Via Sacra nas sextas da Quaresma, Páscoa, Mês de Maria… e anoitece às 18h.'),
+    h('p', {}, 'Das 6h às 22h, a cada 2 horas, tem missa na Igreja Matriz. A cidade acompanha o ano litúrgico: coroa do Advento, presépio e Novena de Natal (15 a 23/12), Natal, Reis Magos, Via Sacra nas sextas da Quaresma, Páscoa, Mês de Maria… e anoitece às 18h.'),
     h('h3', {}, '👤 Meu caminho'),
     h('p', {}, 'Títulos (Peregrino → Discípulo → Servo → Missionário → Apóstolo), medalhas, o Álbum com a festa ou o santo de cada dia que você rezou, a loja de acessórios e o seu código de convite.'),
     ...(podeOferecer() ? [h('h3', {}, '📲 Jogo no celular'),
@@ -1228,7 +1228,7 @@ export function openPresepio(app) {
       h('blockquote', {}, n.texto),
       h('p', { class: 'guide' }, 'Reze com calma:'),
       h('blockquote', {}, ORACAO_NOVENA),
-      h('p', { class: 'muted small center' }, `Presépio: ${pr?.pecas || 0} de 9 peças. Hoje ${pr?.hoje ?? 0} de ${pr?.precisa ?? 1} irmãos necessários rezaram — quando metade do grupo reza, chega a peça de hoje: ${PECAS_PRESEPIO[tl.novena - 1]}. Rezar a novena: +${RECOMPENSAS.novena} 🧱.`),
+      h('p', { class: 'muted small center' }, `${pr?.hoje ? `Hoje ${pr.hoje} ${pr.hoje === 1 ? 'irmão já rezou' : 'irmãos já rezaram'} a novena. ` : ''}Rezar a novena: +${RECOMPENSAS.novena} 🧱.`),
       h('div', { class: 'actions' }, me.novena ? h('p', { class: 'ok' }, '✔ Você já rezou a novena hoje.') : amem)), { onClose: () => clearInterval(timer) });
     return;
   }
@@ -1237,7 +1237,7 @@ export function openPresepio(app) {
       h('div', { class: 'big-emoji' }, '🕯️'),
       h('h3', { class: 'center' }, 'O presépio espera o Menino Jesus'),
       h('blockquote', {}, '“Preparai o caminho do Senhor, endireitai suas veredas.” (Mc 1,3)'),
-      h('p', { class: 'center' }, `De ${NOVENA_INICIO} a 23 de dezembro rezamos aqui a Novena de Natal. A cada dia em que metade do grupo reza, chega uma peça do presépio: ${PECAS_PRESEPIO.join(', ').toLowerCase()}. Rezar a novena vale +${RECOMPENSAS.novena} 🧱.`),
+      h('p', { class: 'center' }, `De ${NOVENA_INICIO} a 23 de dezembro rezamos aqui, diante do presépio, a Novena de Natal. Cada dia de novena vale +${RECOMPENSAS.novena} 🧱.`),
       h('p', { class: 'guide center' }, 'Faça um momento de silêncio e prepare o seu coração para o Natal.'),
       h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: closeModal }, 'Amém'))));
     return;

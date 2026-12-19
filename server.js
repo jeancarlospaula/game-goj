@@ -645,13 +645,10 @@ function presepio(date) {
   const ano = anoDaNovena(date);
   const mes = date.slice(5, 7);
   const dia = Number(date.slice(8)), ateReis = mes === '01' && dia <= 6;
-  // fica na praça o Advento inteiro e o Natal até o dia de Santos Reis (6 de janeiro); as figuras chegam com a novena
+  // fica na praça o Advento inteiro e o Natal até o dia de Santos Reis (6 de janeiro), já com todas as figuras;
+  // o Menino chega no Natal e os Reis Magos no dia 6. A novena é uma missão à parte (dá tijolos), não monta o presépio.
   if (lit.id !== 'advento' && !(lit.id === 'natal' && (mes === '12' || ateReis))) return null;
-  const precisa = Math.max(1, Math.ceil(ativos().length / 2));
-  let pecas = 0;
-  for (let d = 1; d <= 9; d++) if ((db.novena[ano]?.[d]?.length || 0) >= precisa) pecas++;
-  if (lit.id === 'natal') pecas = 9; // no Natal, o presépio fica completo
-  return { pecas, menino: lit.id === 'natal', reis: !!lit.reis || (ateReis && dia === 6), precisa, antesDaNovena: lit.id === 'advento' && (mes !== '12' || dia < NOVENA_INICIO), hoje: lit.novena ? (db.novena[ano]?.[lit.novena]?.length || 0) : null };
+  return { pecas: 9, menino: lit.id === 'natal', reis: !!lit.reis || (ateReis && dia === 6), antesDaNovena: lit.id === 'advento' && (mes !== '12' || dia < NOVENA_INICIO), hoje: lit.novena ? (db.novena[ano]?.[lit.novena]?.length || 0) : null };
 }
 
 function resumoSemana(date) {
