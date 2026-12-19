@@ -12,6 +12,18 @@ import { tempoLiturgico, NOVENA, NOVENA_INICIO, ORACAO_NOVENA, PECAS_PRESEPIO, E
 
 export const $ = sel => document.querySelector(sel);
 
+// Confirmação no próprio botão (a janelinha do navegador nem sempre aparece, como no navegador do app):
+// o 1º toque troca o texto do botão pela pergunta; o 2º, em até 5 segundos, faz a ação. Depois volta ao normal.
+export function confirmar(ev, pergunta, acao) {
+  const b = ev?.currentTarget instanceof HTMLElement ? ev.currentTarget : null;
+  if (!b) return acao();
+  const volta = () => { clearTimeout(b._conf); b.dataset.confirmando = ''; b.classList.remove('confirmando'); if (b._orig != null) b.innerHTML = b._orig; };
+  if (b.dataset.confirmando === '1') { volta(); return acao(); }
+  b._orig = b.innerHTML; b.dataset.confirmando = '1'; b.classList.add('confirmando');
+  if (b.textContent.trim().length <= 2) { b._orig = null; toast(`${pergunta} Toque de novo para confirmar.`); }   // botão de ícone: a pergunta vai num aviso
+  else b.textContent = `${pergunta} Toque de novo para confirmar`;
+  b._conf = setTimeout(volta, 5000);
+}
 const escolhaPintura = {};   // cores escolhidas no painel de pintura da casa, por lote (até pintar ou trocar de novo)
 export function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -489,7 +501,7 @@ export function openTerco(app) {
   window.addEventListener('keydown', onKey);
 
   const fora = h('button', { class: 'link' }, 'Já rezei o terço hoje fora do jogo (em grupo ou sozinho)');
-  fora.onclick = () => { if (confirm('Confirmar que você já rezou o Terço completo hoje?')) finish(); };
+  fora.onclick = ev => confirmar(ev, 'Você já rezou o Terço completo hoje?', finish);
 
   const body = h('div', { class: 'terco' },
     h('div', { class: 'terco-head' }, h('strong', {}, mist.nome), h('small', {}, formatDate(s.today))),
@@ -553,7 +565,7 @@ export function openQuadro(app) {
         h('button', { class: 'mini', disabled: !m.avisos, title: m.avisos ? 'Manda uma notificação de teste para o celular' : 'Ainda não ativou os avisos no celular', onclick: () => app.send({ t: 'admin', action: 'pushTeste', userId: m.id }) }, m.avisos ? '🔔 Aviso de teste' : '🔕 Sem avisos'),
         h('button', { class: 'mini', title: 'Membros pausados não contam para concluir a fase', onclick: () => app.send({ t: 'admin', action: 'toggleActive', userId: m.id }) }, m.active ? 'Pausar' : 'Ativar'),
         m.id !== app.me.id ? h('button', { class: 'mini', onclick: () => app.send({ t: 'admin', action: 'toggleAdmin', userId: m.id }) }, m.isAdmin ? '− coord.' : '+ coord.') : '',
-        m.id !== app.me.id ? h('button', { class: 'mini danger', onclick: () => { if (confirm(`Remover ${m.name} do jogo? Essa ação não pode ser desfeita.`)) app.send({ t: 'admin', action: 'remove', userId: m.id }); } }, 'Remover') : '')) : '';
+        m.id !== app.me.id ? h('button', { class: 'mini danger', onclick: ev => confirmar(ev, `Remover ${m.name} do jogo? Não dá para desfazer.`, () => app.send({ t: 'admin', action: 'remove', userId: m.id })) }, 'Remover') : '')) : '';
     return h('div', { class: 'mcard' + (m.done ? ' feito' : '') + (m.active && !m.descansando && !m.sumido ? '' : ' inativo') + (m.id === app.me.id ? ' eu' : '') },
       adm,
       h('div', { class: 'mcard-av' }, avatarThumb(m.avatar, 3), h('i', { class: 'dot' + (m.online ? ' on' : ''), title: m.online ? 'Online agora' : 'Offline' }),
@@ -1046,7 +1058,7 @@ export function openLote(app, lotId) {
         const disabled = !!motivo || obrasMinhas >= MAX_OBRAS_POR_PESSOA;
         return h('button', {
           class: 'build-card' + (disabled ? ' off' : ''), disabled,
-          onclick: () => { if (confirm(`Começar a obra: ${d.nome}? Ela vai precisar de ${d.custo} tijolos.`)) app.send({ t: 'build', lotId, type }); },
+          onclick: ev => confirmar(ev, `Começar ${d.nome} (${d.custo} 🧱)?`, () => app.send({ t: 'build', lotId, type })),
         }, h('span', { class: 'e' }, d.emoji), h('b', {}, d.nome), h('small', {}, motivo || `${d.custo} 🧱`), h('span', { class: 'd' }, d.desc));
       })),
       ativos < 10 ? h('p', { class: 'muted small' }, `✉️ Algumas construções precisam de mais membros no grupo. Convide pessoas pelo seu código em 👤 Meu caminho.`) : '');
@@ -1064,7 +1076,7 @@ export function openLote(app, lotId) {
         h('div', { class: 'catalog' }, Object.entries(DECORACOES).map(([item, it]) => {
           const tem = (b.decor || []).includes(item);
           return h('button', { class: 'build-card' + (tem ? ' off' : ''), disabled: tem || bricks < it.custo,
-            onclick: () => { if (confirm(`Comprar ${it.nome} por ${it.custo} tijolos?`)) app.send({ t: 'comprar', tipo: 'decoracao', item, lotId }); } },
+            onclick: ev => confirmar(ev, `Comprar ${it.nome} por ${it.custo} 🧱?`, () => app.send({ t: 'comprar', tipo: 'decoracao', item, lotId })) },
           h('span', { class: 'e' }, { cerca: '🏡', flores: '🌼', luzes: '💡', arvore: '🌳' }[item]), h('b', {}, it.nome), h('small', {}, tem ? '✔ Já tem' : `${it.custo} 🧱`));
         }))) : '';
       // pintura da casa: o dono escolhe telhado e parede, vê a prévia e paga em tijolos
@@ -1101,7 +1113,7 @@ export function openLote(app, lotId) {
         h('div', { class: 'catalog' }, Object.entries(MOVEIS_CASA).map(([item, it]) => {
           const tem = (b.moveis || []).includes(item);
           return h('button', { class: 'build-card' + (tem ? ' off' : ''), disabled: tem || bricks < it.custo,
-            onclick: () => { if (confirm(minha ? `Comprar ${it.nome} por ${it.custo} tijolos?` : `Dar ${it.nome} de presente para ${b.ownerName} por ${it.custo} tijolos?`)) app.send({ t: 'comprar', tipo: 'movel', item, lotId }); } },
+            onclick: ev => confirmar(ev, minha ? `Comprar ${it.nome} por ${it.custo} 🧱?` : `Dar ${it.nome} de presente (${it.custo} 🧱)?`, () => app.send({ t: 'comprar', tipo: 'movel', item, lotId })) },
           h('span', { class: 'e' }, it.emoji), h('b', {}, it.nome), h('small', {}, tem ? '✔ Já tem' : minha ? `${it.custo} 🧱` : `🎁 ${it.custo} 🧱`));
         }))) : '';
       body = h('div', {}, h('p', { class: 'muted' }, d.desc),
@@ -1162,7 +1174,7 @@ export function openLote(app, lotId) {
           : h('p', { class: 'note' }, bricks <= 0 ? 'Você está sem tijolos. ' : 'Você já fez a sua parte nesta casa. Agora é a vez dos irmãos! ', h('button', { class: 'link', onclick: () => openTijolos(app) }, 'Como ganhar tijolos')),
         h('h3', {}, 'Quem está ajudando'), lista,
         (b.startedBy === app.me.id || me.isAdmin)
-          ? h('p', { class: 'center' }, h('button', { class: 'link', onclick: () => { if (confirm('Cancelar esta obra? Os tijolos doados voltam para quem doou.')) app.send({ t: 'cancelBuild', lotId }); } }, 'Cancelar obra'))
+          ? h('p', { class: 'center' }, h('button', { class: 'link', onclick: ev => confirmar(ev, 'Cancelar esta obra? Os tijolos voltam para quem doou.', () => app.send({ t: 'cancelBuild', lotId })) }, 'Cancelar obra'))
           : '');
     }
   }
@@ -1323,7 +1335,7 @@ export async function openPerfil(app, data) {
           h('small', {}, tem ? (usando ? 'Usando' : 'Comprado') : `${it.custo} 🧱`),
           h('span', { class: 'd' }, tem
             ? h('button', { class: 'mini', onclick: () => app.send({ t: 'equipar', item: usando ? null : item }) }, usando ? 'Tirar' : 'Usar')
-            : h('button', { class: 'mini', disabled: data.bricks < it.custo, onclick: () => { if (confirm(`Comprar ${it.nome} por ${it.custo} tijolos?`)) app.send({ t: 'comprar', tipo: 'acessorio', item }); } }, 'Comprar')));
+            : h('button', { class: 'mini', disabled: data.bricks < it.custo, onclick: ev => confirmar(ev, `${it.custo} 🧱?`, () => app.send({ t: 'comprar', tipo: 'acessorio', item })) }, 'Comprar')));
       })),
       h('p', { class: 'muted small' }, data.minhaCasa ? '🏠 Para decorar a sua casa, vá até ela no Bairro da Paróquia.' : '🏠 Quando sua casa ficar pronta, você poderá decorá-la.'));
   } else {
@@ -1332,13 +1344,13 @@ export async function openPerfil(app, data) {
     const restam = Math.max(0, tn.max - tn.usadas);
     const campoNome = h('input', { value: data.nome || app.me?.name || '', maxlength: 20, 'aria-label': 'Seu nome' });
     if (!restam) campoNome.disabled = true;
-    const salvarNome = () => {
+    const salvarNome = ev => {
       const novo = campoNome.value.trim().replace(/\s+/g, ' ');
       if (novo === data.nome) return toast('Esse já é o seu nome.');
       if (novo.length < 2) return toast('Escolha um nome com pelo menos 2 letras.');
-      if (confirm(`Trocar seu nome para “${novo}”?\n\nVocê pode trocar ${tn.max} vezes a cada ${tn.dias} dias${restam === 1 ? ' (esta é a última por enquanto)' : ''}.`)) app.send({ t: 'renomear', name: novo });
+      confirmar(ev, `Trocar para “${novo}”${restam === 1 ? ' (última troca por enquanto)' : ''}?`, () => app.send({ t: 'renomear', name: novo }));
     };
-    campoNome.onkeydown = e => { if (e.key === 'Enter') salvarNome(); };
+    campoNome.onkeydown = e => { if (e.key === 'Enter') campoNome.parentNode.querySelector('button')?.click(); };
     conteudo = h('div', {},
       h('h3', {}, '✏️ Seu nome'),
       h('div', { class: 'linha-form' }, campoNome, h('button', { class: 'mini', disabled: !restam, onclick: salvarNome }, 'Salvar')),
@@ -1365,7 +1377,7 @@ export async function openPerfil(app, data) {
       h('p', {}, `Doente, viajando ou num dia muito difícil? Você pode tirar até ${DESCANSOS_POR_MES} dias por mês. Nesse dia a fase não depende de você e a sequência do grupo não quebra. Usados este mês: ${data.descansosUsados}/${DESCANSOS_POR_MES}.`),
       data.descansandoHoje
         ? h('button', { onclick: () => app.send({ t: 'descanso', ativar: false }) }, 'Cancelar o descanso de hoje')
-        : h('button', { disabled: data.cumpriuHoje || data.descansosUsados >= DESCANSOS_POR_MES, onclick: () => { if (confirm('Tirar o dia de hoje para descansar?')) app.send({ t: 'descanso', ativar: true }); } }, data.cumpriuHoje ? 'Você já cumpriu as missões hoje 🙏' : 'Tirar o dia de hoje para descansar'));
+        : h('button', { disabled: data.cumpriuHoje || data.descansosUsados >= DESCANSOS_POR_MES, onclick: ev => confirmar(ev, 'Tirar o dia de hoje para descansar?', () => app.send({ t: 'descanso', ativar: true })) }, data.cumpriuHoje ? 'Você já cumpriu as missões hoje 🙏' : 'Tirar o dia de hoje para descansar'));
   }
   const panel = openModal('Meu caminho', h('div', { class: 'perfil' }, tabs, conteudo), { wide: true });
   panel.dataset.painel = 'perfil';

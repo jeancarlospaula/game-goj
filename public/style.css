@@ -567,3 +567,5 @@ small.titulo { color: var(--muted); font-size: 11px; }
 .cor-casa.on { border: 3px solid #3b2414; box-shadow: 0 0 0 2px #ffe9b0; }
 .pintar-casa .primary { width: 100%; margin-top: 4px; }
 .pintar-casa .primary.confirmar { background: #e0a32e; color: #3b2414; }
+/* confirmação no próprio botão */
+button.confirmando { background: #e0a32e !important; color: #3b2414 !important; border-color: #b5781a !important; white-space: normal; }

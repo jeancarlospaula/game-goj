@@ -459,9 +459,7 @@ function elMsg(m) {
   const el = h('div', { class: 'msg' + (mine ? ' mine' : ''), 'data-n': m.n },
     h('span', { class: 'hora' }, horaDe(m.ts)), h('b', {}, m.name + ': '), m.text);
   if (app.me?.isAdmin && m.n) {
-    el.append(h('button', { class: 'apagar', title: 'Apagar para todos', onclick: () => {
-      if (confirm(`Apagar a mensagem de ${m.name} para todos?\n\n“${m.text}”`)) app.send({ t: 'chatApagar', n: m.n });
-    } }, '🗑'));
+    el.append(h('button', { class: 'apagar', title: 'Apagar para todos', onclick: ev => UI.confirmar(ev, 'Apagar para todos?', () => app.send({ t: 'chatApagar', n: m.n })) }, '🗑'));
   }
   return el;
 }
@@ -1922,8 +1920,8 @@ $('#btn-help').onclick = () => UI.openHelp();
 $('#btn-avatar').onclick = () => app.me && UI.openAvatar(app);
 $('#btn-quadro').onclick = () => app.openPanel('quadro');
 $('#btn-perfil').onclick = () => app.openPanel('perfil');
-$('#btn-logout').onclick = async () => {
-  if (!confirm('Sair da sua conta neste aparelho?')) return;
+$('#btn-logout').onclick = ev => UI.confirmar(ev, 'Sair da conta?', sairDaConta);
+async function sairDaConta() {
   await desativarPush(app).catch(() => {}); // os avisos desta conta param de chegar neste aparelho
   app.send({ t: 'logout', token: app.token });
   localStorage.removeItem('token');
