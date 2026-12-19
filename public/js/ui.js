@@ -1073,8 +1073,19 @@ export function openLote(app, lotId) {
         const sel = (escolhaPintura[lotId] ||= { telhado: b.cor?.telhado || 'vermelho', parede: b.cor?.parede || 'creme' });
         const previa = h('canvas', { width: 192, height: 160, class: 'previa-casa' });
         const desenhar = () => { const g = previa.getContext('2d'); g.clearRect(0, 0, 192, 160); const cv = casaPintada(sel); if (cv) g.drawImage(cv, 0, 0); };
-        const botao = h('button', { class: 'primary', onclick: () => { if (confirm(`Pintar a casa por ${CORES_CASA.custo} tijolos?`)) app.send({ t: 'comprar', tipo: 'pintura', lotId, ...sel }); } }, `Pintar por ${CORES_CASA.custo} 🧱`);
-        const atualizar = () => { botao.disabled = (b.cor?.telhado === sel.telhado && b.cor?.parede === sel.parede) || bricks < CORES_CASA.custo; };
+        // confirmação no próprio botão (a janelinha do navegador nem sempre aparece): o 1º toque pergunta, o 2º pinta
+        let confirmando = false;
+        const rotulo = () => (confirmando ? `Confirmar: pintar por ${CORES_CASA.custo} 🧱?` : `Pintar por ${CORES_CASA.custo} 🧱`);
+        const botao = h('button', { class: 'primary', onclick: () => {
+          if (!confirmando) { confirmando = true; botao.textContent = rotulo(); botao.classList.add('confirmar'); return; }
+          confirmando = false; botao.textContent = 'Pintando…'; botao.disabled = true;
+          app.send({ t: 'comprar', tipo: 'pintura', lotId, ...sel });
+        } }, rotulo());
+        const atualizar = () => {
+          confirmando = false; botao.textContent = rotulo(); botao.classList.remove('confirmar');
+          botao.disabled = (b.cor?.telhado === sel.telhado && b.cor?.parede === sel.parede) || bricks < CORES_CASA.custo;
+          if (bricks < CORES_CASA.custo) botao.textContent = `Faltam ${CORES_CASA.custo - bricks} 🧱 para pintar`;
+        };
         const linha = (tipo, cores) => h('div', { class: 'cores-casa' }, Object.entries(cores).map(([k, [nome, cor]]) => h('button', {
           class: 'cor-casa' + (sel[tipo] === k ? ' on' : ''), title: nome, 'aria-label': nome, style: `background:${cor}`,
           onclick: ev => { sel[tipo] = k; ev.currentTarget.parentNode.querySelectorAll('.cor-casa').forEach(x => x.classList.toggle('on', x === ev.currentTarget)); desenhar(); atualizar(); },

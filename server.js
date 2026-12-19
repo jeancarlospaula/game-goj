@@ -1471,6 +1471,7 @@ const handlers = {
       if (b.cor?.telhado === m.telhado && b.cor?.parede === m.parede) return erro(ws, 'A casa já está com essas cores.');
       if ((u.bricks || 0) < CORES_CASA.custo) return erro(ws, `Faltam ${CORES_CASA.custo - (u.bricks || 0)} tijolos.`);
       u.bricks -= CORES_CASA.custo; b.cor = { telhado: m.telhado, parede: m.parede };
+      send(ws, { t: 'toast', text: `🖌️ Casa pintada: telhado ${CORES_CASA.telhados[m.telhado][0].toLowerCase()} e parede ${CORES_CASA.paredes[m.parede][0].toLowerCase()}!` });
     } else return;
     save();
     broadcastState();
