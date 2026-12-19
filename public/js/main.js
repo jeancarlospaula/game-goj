@@ -1285,7 +1285,10 @@ function draw(now) {
           ctx.restore();
         },
       });
-    } else if (novo) lotesComProfundidade.push({ ord: lot.y + lot.h - 1 + 0.6, f: desenhar });
+    } else if (novo) lotesComProfundidade.push({ ord: lot.y + lot.h - 1 + 0.6, f: () => {
+      desenhar();
+      if (tempoHoje().enfeitesNatal && comLuzesDeNatal(b)) luzesFachada32(ctx, ...luzesDoLote(lot), now);   // luzinhas na beirada do telhado
+    } });
     else desenhar();
   }
 
@@ -1644,6 +1647,9 @@ function drawLighting(now, ents) {
   const { dark, tint } = skyAt(horaAtual);
   const w = canvas.width, hgt = canvas.height;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // dentro da Igreja, do Salão ou do Centro de Pastoral as luzes estão acesas: a noite não escurece a sala
+  // (nem as paredes); o lado de fora já fica todo escuro
+  if (VISUAL_NOVO && meuPredio()) return;
   if (tint) { ctx.fillStyle = `rgba(${tint[0]},${tint[1]},${tint[2]},${tint[3]})`; ctx.fillRect(0, 0, w, hgt); }
   if (dark <= 0.01) return;
 
@@ -1705,6 +1711,10 @@ function drawLighting(now, ents) {
     ctx.save(); ctx.setTransform(scale, 0, 0, scale, -camX * scale, -camY * scale);
     FACHADAS.forEach((f, i) => luzesFachada32(ctx, LUZES_NATAL[i][0], LUZES_NATAL[i][1], LUZES_NATAL[i][2] * TILE - 4, now, true));
     for (const p of PONTES32) luzesPonte32(ctx, p, now, true);
+    for (const lot of LOTS) {
+      if ((lot.y + 4) * TILE < camY || (lot.y - 2) * TILE > camY + viewH || !comLuzesDeNatal(predios()[lot.id])) continue;
+      luzesFachada32(ctx, ...luzesDoLote(lot), now, true);
+    }
     ctx.restore();
   }
 
@@ -1837,6 +1847,10 @@ function celebrate(info) {
 // luzinhas de Natal penduradas na beirada do telhado dos prédios da praça: [x inicial, x final, linha]
 // (a altura da parede de cada fachada, no desenho de 32 px, vem do tileset: igreja 132, salão 104, centro de pastoral 90)
 const PAREDE_FACHADA = { igreja: 132, salao: 104, pastoral: 90 };
+// construções dos jogadores que ganham luzinhas no Natal (as que têm telhado; fonte, poço, coreto e afins não)
+const comLuzesDeNatal = b => b?.done && !(b.type in MIOLO_ABERTO) && !['horta', 'lago', 'roda'].includes(b.type);
+// fio de luzinhas na beirada do telhado de uma construção do bairro: [x inicial, x final (tiles), linha (pixels)]
+const luzesDoLote = lot => [lot.x - 0.6, lot.x + lot.w + 0.6, lot.y * TILE + 2];
 const PORTA_FACHADA = { igreja: 96, salao: 72, pastoral: 62 };   // altura da porta no desenho de 32 px (a guirlanda fica em cima dela)
 const LUZES_NATAL = FACHADAS.map(f => [f.x0, f.x1 + 1, (f.by - PAREDE_FACHADA[f.id] / 2 + 6) / TILE]);
 const ARVORE_NATAL = { x: 37, y: 32 };
