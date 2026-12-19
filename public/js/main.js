@@ -11,7 +11,7 @@ import { renderInterior, VISUAL_NOVO } from './art.js';
 import { PREDIOS } from './exteriores.js';
 import { carregarTileset, tilesetPronto, desenharPeca } from './tileset.js';
 import { folhaPersonagem, folhaMinistro, colunaQuadro, PW, PH } from './personagens.js';
-import { predio32, carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32, altos32, desenharAlto, altarNaFrente, encostoCadeira32, luzesFachada32, guirlanda32, luzesPonte32, PONTES32 } from './render32.js';
+import { predio32, carregarTileset32, pronto32, renderMap32, renderInterior32, desenharNaPraca, tamanho32, presepio32, arvoreNatal32, luzesNatal32, bandeirinhas32, barraca32, altos32, desenharAlto, altarNaFrente, encostoCadeira32, luzesFachada32, guirlanda32, luzesPonte32, PONTES32, coroaAdvento32 } from './render32.js';
 import * as UI from './ui.js';
 import { iniciarVoz, onVozGrupo, onRtc, falando } from './voz.js';
 import { sugerirInstalar } from './instalar.js';
@@ -1294,7 +1294,7 @@ function draw(now) {
   const tl = tempoHoje();
   const v32 = VISUAL_NOVO && pronto32();
   if (app.state?.presepio && !(v32 && presepio32(ctx, LUGAR_PRESEPIO.x, LUGAR_PRESEPIO.y, app.state.presepio, now))) drawPresepio(ctx, LUGAR_PRESEPIO.x, LUGAR_PRESEPIO.y, app.state.presepio, now);
-  if (tl.id === 'advento') drawCoroaAdvento(ctx, 19, 6, tl.velas, now);
+  if (tl.id === 'advento' && !v32) drawCoroaAdvento(ctx, 19, 6, tl.velas, now);   // no visual Novo, vai na ordem de profundidade (abaixo)
   if (tl.id === 'quaresma' || tl.id === 'semanaSanta') drawVeuRoxo(ctx, 29, 2);
   if (tl.id === 'pascoa') drawCirio(ctx, 25, 6, now);
   if (tl.mes?.nome === 'Mês de Maria') drawFloresMaria(ctx, LUGAR_MARIA.x - 1, LUGAR_MARIA.y, now);
@@ -1366,6 +1366,8 @@ function draw(now) {
     ...ENFEITES.map(d => ({ ord: d.base + 0.6, f: () => desenharNaPraca(ctx, d.s32, d.cx, d.by) })),
     ...lotesComProfundidade,
     ...[altarNaFrente(ctx)].filter(Boolean),
+    // coroa do Advento no presbitério, junto à parede esquerda, embaixo da imagem de Nossa Senhora (fora do caminho dos ministros)
+    ...(tempoHoje().id === 'advento' ? [{ ord: 6.55, f: () => coroaAdvento32(ctx, 18, 6, tempoHoje().velas, now) }] : []),
     // árvores e postes (só os que estão perto da tela)
     ...(VISUAL_NOVO && pronto32() ? altos32().filter(a => a.x + a.w > camX - 8 && a.x < camX + viewW + 8 && a.y + a.h > camY - 8 && a.y < camY + viewH + 8)
       .map(a => ({ ord: a.ord, f: () => desenharAlto(ctx, a) })) : []),

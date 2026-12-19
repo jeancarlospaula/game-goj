@@ -519,6 +519,32 @@ export function luzesPonte32(ctx, p, now = 0, brilho = false) {
     for (let y = ya + 2; y < yb; y += 6, i++) lampada(ctx, gx + Math.sin(y / 6) * 1.2, y - 1, CORES_LUZ[i % CORES_LUZ.length], (Math.floor(now / 500) + i) % 3 !== 0, brilho);
   });
 }
+// Coroa do Advento num suporte de madeira, na escala dos personagens (tx, ty: tile onde fica o pé do suporte).
+// As velas acendem uma por semana: 1ª, 2ª, a rosa na 3ª (Gaudete) e a 4ª. A chama tremula e brilha.
+export function coroaAdvento32(ctx, tx, ty, velas, now = 0) {
+  const p = atlas?.coroa_advento; if (!p) return false;
+  const cx = tx * TILE + 8, chao = (ty + 1) * TILE - 2, tam = 26, x0 = cx - tam / 2, y0 = chao - 13 - tam * 0.75;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,12,6,0.35)'; ctx.fillRect(cx - 7, chao - 1, 14, 3);                       // sombra
+  ctx.fillStyle = '#4a2c18'; ctx.fillRect(cx - 6, chao - 14, 2, 14); ctx.fillRect(cx + 4, chao - 14, 2, 14); ctx.fillRect(cx - 1, chao - 14, 2, 13);   // pés
+  ctx.fillStyle = '#8a5a32'; ctx.fillRect(cx - 8, chao - 15, 16, 3); ctx.fillStyle = '#a8743f'; ctx.fillRect(cx - 8, chao - 15, 16, 1);   // tampo
+  ctx.drawImage(img, p.x, p.y, p.w, p.h, Math.round(x0), Math.round(y0), tam, tam);
+  for (let i = 0; i < Math.min(4, velas || 0); i++) {                                                // chamas das velas acesas
+    const vx = x0 + ([7, 13, 19, 25][i] / 32) * tam + 0.5, vy = y0 + ((8 + (i % 2) * 2) / 32) * tam;
+    const t = Math.sin(now / 120 + i * 1.7) * 0.5 + 0.5;
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(vx, vy - 3, 0, vx, vy - 3, 8 + t * 2);
+    g.addColorStop(0, 'rgba(255,190,90,0.7)'); g.addColorStop(1, 'rgba(255,190,90,0)');
+    ctx.fillStyle = g; ctx.fillRect(vx - 9, vy - 11, 18, 18);
+    ctx.globalCompositeOperation = 'source-over';
+    const fx = Math.round(vx), fy = Math.round(vy) - Math.round(t);          // chama: gota laranja com miolo claro
+    ctx.fillStyle = '#ff8a20'; ctx.fillRect(fx - 1, fy - 4, 3, 4); ctx.fillRect(fx, fy - 6, 1, 2);
+    ctx.fillStyle = '#ffd860'; ctx.fillRect(fx, fy - 4, 1, 3);
+    ctx.fillStyle = '#fffbe0'; ctx.fillRect(fx, fy - 2, 1, 1);
+  }
+  ctx.restore();
+  return true;
+}
 // Guirlanda de Natal com laço vermelho (x, y: centro, em pixels do mundo)
 export function guirlanda32(ctx, x, y, r = 7) {
   ctx.save();
