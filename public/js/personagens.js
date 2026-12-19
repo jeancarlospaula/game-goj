@@ -220,13 +220,18 @@ export function quadro({ pele = 0, cabelo = 0, penteado = 'curto', camisa = 1, r
 
   // ---------------- cabeça
   const rosto = [];
-  if (lado) { rosto.push([H0, 5, 10]); for (let y = H0 + 1; y <= H0 + 7; y++) rosto.push([y, 4, 11]); rosto.push([H0 + 8, 5, 10]); }
-  else { rosto.push([H0, 4, 11]); for (let y = H0 + 1; y <= H0 + 7; y++) rosto.push([y, 3, 12]); rosto.push([H0 + 8, 4, 11]); }
+  // a testa emenda no crânio na mesma largura (sem degrau dos lados, que aparecia como uma fenda na cabeça careca)
+  if (lado) { for (let y = H0; y <= H0 + 7; y++) rosto.push([y, 4, 11]); rosto.push([H0 + 8, 5, 10]); }
+  else { for (let y = H0; y <= H0 + 7; y++) rosto.push([y, 3, 12]); rosto.push([H0 + 8, 4, 11]); }
   const cranio = lado ? [[H0 - 4, 5, 10], [H0 - 3, 4, 11], [H0 - 2, 4, 11], [H0 - 1, 4, 11]] : [[H0 - 4, 5, 10], [H0 - 3, 4, 11], [H0 - 2, 3, 12], [H0 - 1, 3, 12]];
+  if (penteado === 'careca' && !padre) {                            // sem cabelo: cabeça mais baixa e com o topo redondo
+    cranio.splice(0, cranio.length, ...(lado ? [[H0 - 3, 6, 10], [H0 - 2, 5, 11], [H0 - 1, 4, 11]] : [[H0 - 3, 5, 10], [H0 - 2, 4, 11], [H0 - 1, 3, 12]]));
+  }
   g.r(6, H0 + 9, 4, T0 - H0 - 9, P.som);                                                              // pescoço
   for (const [y, a, b] of [...cranio, ...rosto]) for (let x = a; x <= b; x++) g.set(x, y, x === a ? P.luz : x === b || y === H0 + 8 ? P.som : P.base);
-  if (!lado) { g.r(2, H0 + 4, 1, 2, P.som); g.r(13, H0 + 4, 1, 2, P.som); } else g.r(6, H0 + 4, 1, 2, P.som);   // orelhas
-  if (costas && penteado === 'careca') g.set(5, H0 - 3, P.brilho);
+  if (!lado) { g.r(2, H0 + 4, 1, 2, P.som); g.r(13, H0 + 4, 1, 2, P.som); }                        // orelhas
+  else { g.set(6, H0 + 3, P.luz); g.set(6, H0 + 4, P.som); g.set(7, H0 + 4, P.base); g.set(6, H0 + 5, P.base); g.set(6, H0 + 6, P.som); }   // orelha de lado
+  if (costas && penteado === 'careca') g.set(5, H0 - 2, P.brilho);
 
   // rosto
   const fechados = pose === 'rezando';
@@ -274,7 +279,7 @@ export function quadro({ pele = 0, cabelo = 0, penteado = 'curto', camisa = 1, r
     else { faixa(H0 - 4, 5, 10); faixa(H0 - 3, 3, 12); faixa(H0 - 2, 2, 4); faixa(H0 - 2, 11, 13); for (let y = H0 - 1; y <= H0 + 3; y++) { poe(2, y); poe(13, y); } }
   } else if (p === 'careca') {
     // sem cabelo: o crânio fica à mostra, com um brilho
-    if (!costas) g.set(lado ? 7 : 5, H0 - 3, P.brilho);
+    if (!costas) { g.set(lado ? 7 : 5, H0 - 2, P.brilho); g.set(lado ? 8 : 6, H0 - 3, P.brilho); }
   } else if (p === 'cacheado') {
     const raio = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
     for (let y = H0 - 7; y <= H0 + 7; y++) for (let x = 0; x < 16; x++) {
