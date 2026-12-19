@@ -1664,10 +1664,16 @@ const server = http.createServer(async (req, res) => {
   if (p === '/conheca' || p === '/conheca/') p = '/conheca.html'; // página de divulgação
   const file = path.normalize(path.join(PUBLIC_DIR, p));
   if (!file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403); return res.end(); }
-  fs.readFile(file, (err, buf) => {
-    if (err) { res.writeHead(404); return res.end('Não encontrado'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(buf);
+  // etiqueta de versão (tamanho + data do arquivo): o navegador confere e, se nada mudou, não baixa de novo (304)
+  fs.stat(file, (errS, st) => {
+    if (errS || !st.isFile()) { res.writeHead(404); return res.end('Não encontrado'); }
+    const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' }); return res.end(); }
+    fs.readFile(file, (err, buf) => {
+      if (err) { res.writeHead(404); return res.end('Não encontrado'); }
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: etag, 'Content-Length': buf.length });
+      res.end(buf);
+    });
   });
 });
 

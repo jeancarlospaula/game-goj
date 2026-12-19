@@ -81,11 +81,22 @@ const ctx = canvas.getContext('2d');
 let mapCanvas = renderMap();
 // Tileset 32x32 (tudo desenhado pixel a pixel): os prédios e enfeites da praça usam sempre;
 // no visual Novo, o mapa, os interiores e as construções do bairro também
-carregarTileset32().then(ok32 => {
-  if (!ok32 || !VISUAL_NOVO) return;
-  mapCanvas = renderMap32();
-  cenasInteriores.clear();
-  if (C !== CIDADE) C = cenaDe(C.id);
+// tela de carregamento: barra do download do tileset, depois "montando a cidade", e some quando está pronto
+const telaCarregando = {
+  barra: p => { const b = $('#carregando-barra'); if (b) b.style.width = Math.max(6, Math.round(p * 90)) + '%'; },
+  texto: t => { const e = $('#carregando-txt'); if (e) e.textContent = t; },
+  some: () => { const el = $('#carregando'); if (!el) return; el.classList.add('some'); setTimeout(() => el.remove(), 400); },
+};
+carregarTileset32(telaCarregando.barra).then(ok32 => {
+  if (!ok32 || !VISUAL_NOVO) return telaCarregando.some();
+  telaCarregando.barra(1); telaCarregando.texto('Montando a cidade…');
+  setTimeout(() => {                                       // deixa a tela mostrar o texto antes do trabalho pesado
+    mapCanvas = renderMap32();
+    cenasInteriores.clear();
+    if (C !== CIDADE) C = cenaDe(C.id);
+    const b = $('#carregando-barra'); if (b) b.style.width = '100%';
+    requestAnimationFrame(() => requestAnimationFrame(telaCarregando.some));
+  }, 30);
 });
 
 const candles = [];

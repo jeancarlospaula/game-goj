@@ -8,12 +8,26 @@ export const R = 32;               // pixels de desenho por tile
 let img = null, atlas = null;
 export const pronto32 = () => !!(img && atlas);
 
-export async function carregarTileset32() {
+// progresso(fração 0..1) é chamado enquanto a imagem do tileset baixa (para a barra da tela de carregamento)
+async function baixarImagem(url, progresso) {
+  const r = await fetch(url);
+  const total = Number(r.headers.get('content-length')) || 0;
+  let blob;
+  if (r.body && total) {
+    const leitor = r.body.getReader(), partes = [];
+    let recebido = 0;
+    for (;;) { const { done, value } = await leitor.read(); if (done) break; partes.push(value); recebido += value.length; progresso?.(Math.min(1, recebido / total)); }
+    blob = new Blob(partes, { type: 'image/png' });
+  } else blob = await r.blob();
+  const url2 = URL.createObjectURL(blob);
+  return new Promise((ok, erro) => { const im = new Image(); im.onload = () => ok(im); im.onerror = erro; im.src = url2; });
+}
+export async function carregarTileset32(progresso) {
   if (pronto32()) return true;
   try {
     const [a, i] = await Promise.all([
       fetch('/img/tileset32/tileset.json').then(r => r.json()),
-      new Promise((ok, erro) => { const im = new Image(); im.onload = () => ok(im); im.onerror = erro; im.src = '/img/tileset32/tileset.png'; }),
+      baixarImagem('/img/tileset32/tileset.png', progresso),
     ]);
     atlas = a.pecas; img = i;
     return true;

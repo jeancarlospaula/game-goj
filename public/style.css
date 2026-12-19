@@ -12,7 +12,7 @@
   --sky: #3f6fb5;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #2f5a2a; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--ink); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1a120a; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--ink); }
 canvas#game { position: fixed; inset: 0; display: block; image-rendering: pixelated; touch-action: none; }
 button { font: inherit; cursor: pointer; }
 [hidden] { display: none !important; }
@@ -569,3 +569,13 @@ small.titulo { color: var(--muted); font-size: 11px; }
 .pintar-casa .primary.confirmar { background: #e0a32e; color: #3b2414; }
 /* confirmação no próprio botão */
 button.confirmando { background: #e0a32e !important; color: #3b2414 !important; border-color: #b5781a !important; white-space: normal; }
+
+/* tela de carregamento */
+#carregando { position: fixed; inset: 0; z-index: 9999; background: #1a120a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #ffe9b0; transition: opacity .35s; }
+#carregando img { image-rendering: pixelated; border-radius: 22px; box-shadow: 0 0 0 3px #6e4626, 0 0 0 6px #e0a32e; animation: respira 1.6s ease-in-out infinite; }
+#carregando b { font-size: 26px; letter-spacing: 1px; margin-top: 8px; }
+#carregando p { margin: 0; font-size: 15px; opacity: .85; }
+#carregando .barra { width: min(260px, 70vw); height: 12px; border: 2px solid #6e4626; border-radius: 4px; background: #2e1e12; overflow: hidden; }
+#carregando .barra i { display: block; height: 100%; width: 6%; background: repeating-linear-gradient(90deg, #f2c94c 0 8px, #e0a32e 8px 16px); transition: width .25s; }
+#carregando.some { opacity: 0; pointer-events: none; }
+@keyframes respira { 50% { transform: scale(1.05); } }

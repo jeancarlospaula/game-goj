@@ -31,6 +31,14 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- tela de carregamento: fica até o desenho da cidade estar pronto (no celular pode levar alguns segundos) -->
+  <div id="carregando" role="status" aria-live="polite">
+    <img src="icone-192.png" alt="" width="96" height="96">
+    <b>Servos</b>
+    <p id="carregando-txt">Carregando a cidade…</p>
+    <div class="barra"><i id="carregando-barra"></i></div>
+  </div>
+  <script>setTimeout(function () { var e = document.getElementById('carregando'); if (e) e.remove(); }, 20000); // garantia: nunca fica presa</script>
   <canvas id="game"></canvas>
 
   <div id="ui" hidden>
