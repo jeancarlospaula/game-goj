@@ -274,18 +274,16 @@ function construir(lit) {
   andar('C2', 1458, [[38, 7], [32, 8], [30, 9]], 0.5);
   andar('D', 1470, [[26, 4], [26, 6], [27, 7], [27, 11], [29, 11]], 0.6);   // pela lateral: não atravessa a fila
   andar('P', 1472, [[32, 6], [31, 7], [31, 13], [29, 13]], 0.6);
-  // Saída em fila indiana pelo corredor central e pela lateral até a sacristia: cada um entra no corredor
-  // (em x = 29, na altura do padre) quando o da frente já está 1,6 tile adiante, então ninguém anda dentro do outro.
+  // Saída em fila indiana pelo corredor central até a porta principal da igreja: cada um entra no corredor
+  // (em x = 29, na altura do padre) quando o da frente já está 2,2 tiles adiante, e some ao passar pela porta.
   const tSai = 1490, sptSai = 0.8, espaco = 2.2, ordemSai = ['P', 'D', 'A1', 'A2', 'C2', 'C1'];
-  // na volta, quem chega primeiro vai para o fundo do canto (quem vem depois não precisa passar por ele)
-  const FIM_SAIDA = { P: [39, 5], D: [40, 5], A1: [40, 6], A2: [39, 6], C2: [39, 7], C1: [40, 7] };
-  const yJunta = linha.P[1];
+  const yJunta = linha.P[1], yPorta = 20;
   ordemSai.forEach((id, k) => {
     const [lx, ly] = linha[id];
     const ateJuntar = Math.abs(lx - 29) + (yJunta - ly);                    // passos até o ponto onde todos se juntam
     const inicio = tSai + k * espaco * sptSai - ateJuntar * sptSai;
-    const tt = andar(id, inicio, [[29, ly], [29, 17], [40, 17], [40, 9], [40, 8], FIM_SAIDA[id]], sptSai); // descem o corredor e voltam, cada um ao seu lugar
-    parar(id, tt, 0);
+    const tt = andar(id, inicio, [[29, ly], [29, yPorta]], sptSai);
+    A[id].sai = tt;                                                        // passou pela porta: não aparece mais
   });
 
   for (const a of Object.values(A)) {
@@ -335,7 +333,7 @@ export function faseAtual(r, t) {
 }
 
 export function atoresNoMomento(r, t) {
-  return r.atores.map(a => {
+  return r.atores.filter(a => a.sai == null || t < a.sai).map(a => {   // quem já saiu pela porta não aparece
     const kf = a.kf;
     let i = 0;
     while (i < kf.length - 1 && kf[i + 1].t <= t) i++;
