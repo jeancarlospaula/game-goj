@@ -577,6 +577,8 @@ export function openQuadro(app) {
       h('div', { class: 'mchips' }, chip(m.lectio, '📜', 'Lectio'), chip(m.terco, '📿', 'Terço'), chip(m.quiz != null, '✏️', 'Quiz', m.quiz != null ? `${m.quiz}/5` : '')),
       h('small', { class: 'mcard-status' }, status),
       h('small', { class: 'mcard-visto' }, m.online ? '🟢 Online agora' : vistoEm(m.ultimoAcesso, s.tz)),
+      // auditoria: último aparelho usado (só a coordenação recebe essa informação)
+      app.me?.isAdmin && app.dispositivos?.[m.id] ? h('small', { class: 'mcard-disp', title: `Último aparelho usado · ${vistoEm(app.dispositivos[m.id].em, s.tz).replace('Visto ', '')}` }, '📱 ' + app.dispositivos[m.id].nome) : '',
       podeLembrar ? h('button', { class: 'mini lembrar', disabled: jaLembrei || meusLembretes >= RECOMPENSAS.lembretesPorDia, title: `Se ${m.name} cumprir as missões hoje, você ganha +${RECOMPENSAS.lembrete} 🧱`, onclick: () => app.send({ t: 'lembrar', userId: m.id }) }, jaLembrei ? '💛 Lembrado' : '💛 Lembrar') : '',
       podePedirAvisos ? h('button', { class: 'mini pedir-avisos', title: `Abre o WhatsApp com o passo a passo para ${m.name} ligar os avisos no celular`, onclick: () => pedirAvisosNoWhatsApp(m) }, '📲 Pedir para ativar 🔔') : '',
       podeChamar ? h('button', { class: 'mini whats', title: `Abre o WhatsApp com um convite para ${m.name} voltar. Se voltar e cumprir as missões em até ${RECOMPENSAS.chamarSumidoDias} dias, você ganha +${RECOMPENSAS.chamarSumido} 🧱`, onclick: () => chamarNoWhatsApp(app, m) }, jaChamei ? '📲 Chamado · de novo' : '📲 Chamar no WhatsApp') : '',

@@ -324,6 +324,7 @@ function onMessage(m) {
     case 'welcome': {
       app.token = m.token; localStorage.setItem('token', m.token);
       app.me = m.me; app.state = estadoDeTeste(m.state);
+      descreverDispositivo().then(nome => nome && app.send({ t: 'dispositivo', nome })).catch(() => {});   // auditoria: aparelho usado
       syncClock(m.state);
       players.clear();
       local = makeEntity(m.me);
@@ -363,6 +364,7 @@ function onMessage(m) {
       break;
     }
     case 'leave': players.delete(m.id); updateOnline(); break;
+    case 'dispositivos': app.dispositivos = m.lista; if ($('#modal .panel h2')?.textContent === 'Quadro das Fases') UI.openQuadro(app); break;
     case 'porta': // o servidor confirmou a passagem pela porta
       if (local && (local.x !== m.x || local.y !== m.y) && !path.length) Object.assign(local, { x: m.x, y: m.y, rx: m.x, ry: m.y, fx: m.x, fy: m.y, d: m.d, moving: false });
       break;
@@ -615,6 +617,34 @@ function irParaMissao(id) {
   let best = null;
   for (const [x, y] of portas || []) { const p = findPath(local.x, local.y, x, y); if (p && (!best || p.length < best.length)) best = p; }
   if (best) { path = best; pendingInteract = null; const [x, y] = best[best.length - 1] || [local.x, local.y]; spawnClickMark(x, y); UI.toast(eu !== 'fora' ? 'Chegando na porta: toque em "Sair" 🙂' : 'Chegando na porta: toque em "Entrar" 🙂'); }
+}
+
+// ------------------------------------------------------------------ dispositivo (só para auditoria da coordenação)
+// O navegador não informa o nome que a pessoa deu ao aparelho: descreve o modelo (quando o Android informa),
+// o sistema, o navegador e se o jogo foi aberto pelo atalho instalado. Ex.: "SM-A515F · Android 13 · Chrome".
+async function descreverDispositivo() {
+  const ua = navigator.userAgent || '';
+  let modelo = '', so = '';
+  const uad = navigator.userAgentData;
+  if (uad?.getHighEntropyValues) {
+    try {
+      const v = await uad.getHighEntropyValues(['model', 'platformVersion']);
+      modelo = (v.model || '').trim();
+      if (uad.platform === 'Android') so = 'Android ' + (v.platformVersion || '').split('.')[0];
+      else if (uad.platform === 'Windows') so = Number((v.platformVersion || '0').split('.')[0]) >= 13 ? 'Windows 11' : 'Windows 10';
+      else if (uad.platform) so = uad.platform === 'macOS' ? 'Mac' : uad.platform;
+    } catch { /* sem dicas do navegador: fica com o texto do navegador */ }
+  }
+  if (!so) {
+    const m = ua.match(/Android (\d+)/) || ua.match(/(?:iPhone|CPU) OS (\d+)/);
+    so = /iPhone/.test(ua) ? `iPhone · iOS ${m?.[1] || ''}`.trim() : /iPad/.test(ua) ? `iPad · iPadOS ${m?.[1] || ''}`.trim()
+      : /Android/.test(ua) ? `Android ${m?.[1] || ''}`.trim() : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac'
+      : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : '';
+  }
+  const nav = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
+    : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+  const instalado = matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
+  return [modelo, so, nav, instalado ? 'app instalado' : ''].filter(Boolean).join(' · ').slice(0, 80);
 }
 
 // ------------------------------------------------------------------ minimapa

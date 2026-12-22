@@ -149,7 +149,8 @@ GOOGLE_CLIENT_ID=SEU_ID.apps.googleusercontent.com
 O `npm start` lê o `.env` sozinho. A “chave secreta do cliente” (`GOCSPX-...`) não é usada.
 
 - Não é preciso “chave secreta”: o servidor confere a assinatura do Google em cada login.
-- O jogo guarda só o identificador da conta Google, o e-mail e a data de nascimento (que só a própria pessoa vê).
+- O jogo guarda só o identificador da conta Google, o e-mail, a data de nascimento (que só a própria pessoa vê) e o
+  tipo de aparelho da última entrada (ex.: "Android 13 · Chrome"), que só a coordenação vê no Quadro das Fases (auditoria).
 - O Google só permite o login em `localhost` ou em endereços `https://`. Pelo IP da rede Wi-Fi (`http://192.168...`),
   o botão não funciona; para o grupo jogar de casa, hospede o jogo com `https`.
 

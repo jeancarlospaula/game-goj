@@ -754,6 +754,18 @@ function enterGame(ws, user, token) {
   broadcast({ t: 'join', player: publicPlayer(ws) }, ws);
   broadcastState();
   atualizarVoz(); // pode ter entrado já dentro do Salão
+  if (user.isAdmin) enviarDispositivos(ws);
+}
+
+// lista "último dispositivo de cada um" só para quem é da coordenação (não vai no estado que todos recebem)
+function listaDispositivos() {
+  const l = {};
+  for (const u of Object.values(db.users)) if (u.dispositivo) l[u.id] = u.dispositivo;
+  return l;
+}
+function enviarDispositivos(alvo = null) {
+  const msg = { t: 'dispositivos', lista: listaDispositivos() };
+  for (const [w, c] of conns) if ((!alvo || w === alvo) && c?.uid && db.users[c.uid]?.isAdmin) send(w, msg);
 }
 
 function dropConn(ws) {
@@ -857,6 +869,16 @@ const handlers = {
     if (Object.values(db.users).some(x => x.googleSub === pend.sub)) return send(ws, { t: 'authError', msg: 'Essa conta Google já está no jogo. Entre pelo botão do Google.' });
     const u = criarConta(ws, { ...m, googleSub: pend.sub, googleEmail: pend.email });
     if (u) cadastrosGoogle.delete(m.ticket);
+  },
+
+  // dispositivo usado nesta entrada (o jogo informa ao entrar): só para auditoria, visto só pela coordenação
+  dispositivo(ws, m) {
+    const u = quem(ws); if (!u) return;
+    const nome = String(m.nome || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 80);
+    if (!nome) return;
+    u.dispositivo = { nome, em: Date.now() };
+    save();
+    enviarDispositivos();
   },
 
   logout(ws, m) {

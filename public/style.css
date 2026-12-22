@@ -579,3 +579,4 @@ button.confirmando { background: #e0a32e !important; color: #3b2414 !important; 
 #carregando .barra i { display: block; height: 100%; width: 6%; background: repeating-linear-gradient(90deg, #f2c94c 0 8px, #e0a32e 8px 16px); transition: width .25s; }
 #carregando.some { opacity: 0; pointer-events: none; }
 @keyframes respira { 50% { transform: scale(1.05); } }
+.mcard-disp { display: block; font-size: 11px; color: #8a6a4a; margin-top: 2px; overflow-wrap: anywhere; }
